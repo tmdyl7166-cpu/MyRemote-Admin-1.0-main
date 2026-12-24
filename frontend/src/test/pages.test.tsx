@@ -11,6 +11,7 @@ import EvidenceCenterPage from '../pages/EvidenceCenterPage'
 import DashboardPage from '../pages/DashboardPage'
 import ReportsPage from '../pages/ReportsPage'
 import CapabilityCenterPage from '../pages/CapabilityCenterPage'
+import OperationModesPage from '../pages/OperationModesPage'
 
 const ADMIN = { id: 'u1', username: 'admin', email: 'a@test.local', is_superuser: true, is_active: true, roles: [], role: 'admin' as const }
 const OBSERVER = { id: 'u2', username: 'viewer', email: 'v@test.local', is_superuser: false, is_active: true, roles: [], role: 'observer' as const }
@@ -468,5 +469,142 @@ describe('攻方能力中心（A1/A3 界面）', () => {
     await userEvent.click(screen.getByRole('tab', { name: /工具接入/ }))
     const submit = await screen.findByRole('button', { name: /导入并分析/ })
     expect(submit).toBeDisabled()
+  })
+})
+
+const MODE_POLICY = (mode: 'L1' | 'L2' | 'L3', label: string, rank: number) => ({
+  mode,
+  label,
+  rank,
+  purpose: `${label}用途`,
+  requires_laboratory: rank > 1,
+  requires_environment_active: true,
+  requires_snapshot_backend: rank === 3,
+  requires_restore_verified_within_hours: rank === 3 ? 24 : null,
+  allowed_isolation_kinds: ['loopback', 'container'],
+  max_parallel_executions: rank,
+  max_steps_per_task: rank * 12,
+  evidence_policy: rank === 1 ? 'summary' : 'per_step',
+  defense_correlation: rank === 3 ? 'required' : 'optional',
+  requires_reason: rank > 1,
+  requires_budget: rank > 1,
+})
+
+const OPERATION_MODE_LAB = {
+  id: 'lab-1',
+  laboratory_id: 'LAB-TEST01',
+  name: 'Web 应用防御实验室',
+  description: null,
+  environment_id: 'e-1',
+  environment_ref: 'ENV-TEST01',
+  environment_name: '隔离环境',
+  isolation_kind: 'container',
+  max_mode: 2,
+  snapshot_backend: 'none',
+  snapshot_reference: null,
+  restore_verified_at: null,
+  restore_verified_by: null,
+  restore_evidence: null,
+  budget: { max_requests_per_task: 20, max_steps: 40, max_parallel: 2 },
+  status: 'active',
+  current_mode: 'L1' as const,
+  mode_policy_version: 'MPV-TEST0001',
+  mode_since: '2026-12-24T06:00:00',
+  mode_reason: '初始导入',
+  created_at: '2026-12-24T05:00:00',
+  available_modes: {
+    L1: { mode: 'L1' as const, label: '普通模式', available: true, blockers: [], policy: MODE_POLICY('L1', '普通模式', 1) },
+    L2: { mode: 'L2' as const, label: '破限模式', available: true, blockers: [], policy: MODE_POLICY('L2', '破限模式', 2) },
+    L3: {
+      mode: 'L3' as const,
+      label: '超限模式',
+      available: false,
+      blockers: [{ name: 'snapshot_backend_present', detail: 'L3 需要真实可销毁靶场后端（docker/vm）与快照标识；当前为 none 或缺失' }],
+      policy: MODE_POLICY('L3', '超限模式', 3),
+    },
+  },
+}
+
+const OPERATION_MODE_OVERVIEW = {
+  total: 1,
+  modes: [MODE_POLICY('L1', '普通模式', 1), MODE_POLICY('L2', '破限模式', 2), MODE_POLICY('L3', '超限模式', 3)],
+  items: [OPERATION_MODE_LAB],
+  operator: { username: 'admin', is_superuser: true, can_switch: true },
+}
+
+describe('攻防模式控制（三级执行策略）', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    setupAuth()
+  })
+
+  it('管理员看到三档差异、L3 因缺可销毁后端被阻断，并可发起真实切换', async () => {
+    const fetchMock = mockRoutes((url, init) => {
+      if (url.includes('/operation-modes/history')) return json({ total: 1, items: [
+        {
+          history_id: 'OMH-1',
+          laboratory_id: 'LAB-TEST01',
+          laboratory_name: 'Web 应用防御实验室',
+          from_mode: null,
+          to_mode: 'L1',
+          reason: '初始导入',
+          actor_name: 'admin',
+          policy_version: 'MPV-TEST0001',
+          checks: [{ name: 'actor_is_superuser', passed: true, detail: '操作者为超级管理员' }],
+          created_at: '2026-12-24T06:00:00',
+        },
+      ] })
+      if (url.includes('/operation-modes/switch')) {
+        return json({
+          laboratory_id: 'LAB-TEST01',
+          from_mode: 'L1',
+          current_mode: 'L2',
+          policy_version: 'MPV-TEST0002',
+          policy: MODE_POLICY('L2', '破限模式', 2),
+          history_id: 'OMH-2',
+          checks: [],
+          laboratory: { ...OPERATION_MODE_LAB, current_mode: 'L2', mode_policy_version: 'MPV-TEST0002' },
+        })
+      }
+      if (url.includes('/operation-modes')) return json(OPERATION_MODE_OVERVIEW)
+      if (url.includes('/environments')) return json([])
+      return undefined
+    })
+
+    renderPage(<OperationModesPage />)
+    expect(await screen.findByText(/三档是策略差异，不是按钮皮肤/)).toBeInTheDocument()
+    expect(await screen.findByText(/L3 需要真实可销毁靶场后端/)).toBeInTheDocument()
+
+    const l3Button = screen.getByRole('button', { name: '切换到超限模式' })
+    expect(l3Button).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: '切换到破限模式' }))
+    const reason = await screen.findByPlaceholderText(/填写切换理由/)
+    await userEvent.type(reason, '在授权实验室内提高覆盖与多阶段仿真')
+    await userEvent.click(screen.getByRole('checkbox'))
+    await userEvent.click(screen.getByRole('button', { name: '确认切换' }))
+
+    await waitFor(() => {
+      expect(fetchMock.mock.calls.some((call) => String(call[0]).includes('/operation-modes/switch'))).toBe(true)
+    })
+  })
+
+  it('观察者看不到切换按钮的可用性，并显示只读提示', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => {
+      if (url.includes('/operation-modes/history')) return json({ total: 0, items: [] })
+      if (url.includes('/operation-modes')) {
+        return json({
+          ...OPERATION_MODE_OVERVIEW,
+          operator: { username: 'viewer', is_superuser: false, can_switch: false },
+        })
+      }
+      return undefined
+    }, OBSERVER)
+
+    renderPage(<OperationModesPage />)
+    expect(await screen.findByText(/当前身份为观察者/)).toBeInTheDocument()
+    const buttons = await screen.findAllByRole('button', { name: /切换到/ })
+    expect(buttons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
   })
 })

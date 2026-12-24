@@ -2,7 +2,7 @@
 
 > 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
 > 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
-> 迁移 head：`0010_capability_registry`（`migrate verify` 实测通过，2026-12-24 攻方能力目录 + 工具接入）
+> 迁移 head：`0013_operation_modes`（`migrate verify` 实测通过，2026-12-24 三级攻防模式）
 
 ---
 
@@ -10,19 +10,19 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 10 个：`0001_baseline_core` … `0007_task_steps`、`0008_credentials`、`0009_user_role`、`0010_capability_registry` |
-| ORM 模型表 | **20 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`） |
-| 库中实际表 | **22 张** = 20 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
+| Alembic 版本 | 13 个：`0001_baseline_core` … `0010_capability_registry`、`0011_environment_recognition`、`0012_reports`、`0013_operation_modes` |
+| ORM 模型表 | **25 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、`laboratories`、`mode_policy_versions`、`operation_mode_configs`、`operation_mode_history`） |
+| 库中实际表 | **27 张** = 25 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
 | 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 11 行（3 条 `available` + 8 条 `planned`） |
 | 裸 SQL 未纳管 | `migrations/001–013`，共 **13 个** SQL，运行库中**不存在**这些表 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`） |
 | 中文 Windows 兼容 | **本轮修复**：`migrate.py` 以 UTF-8 读 `alembic.ini`（原实现用 Alembic 默认 locale 编码，GBK 下崩溃） |
 
-> 22 张表的构成（实测 `sqlite_master` 计数）：`alembic_version` + 19 张业务 ORM 表 + `capability_catalog` + `tool_imports` + `network_evidence`（有表无模型的历史死表，未接管也未删除）。
+> 27 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **25 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports` 与 4 张模式表）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
 
 ---
 
-## 2. 实际表清单与列（22 张）
+## 2. 实际表清单与列（27 张）
 
 > 方括号内为迁移后的真实行数。
 
@@ -53,7 +53,7 @@
 |---|---|
 | `attack_scenarios` [8] | id, scenario_id, name, category, version, description, execution_conditions, allowed_tools, authorization_requirement, expected_result, evidence_requirements, risk_level, status, created_by, created_at, updated_at |
 | `test_tools` [3] | id, tool_id, name, category, purpose, version, plugin_key, runtime, environment_requirements, authorization_requirement, resource_limits, timeout_seconds, execution_status, enabled, risk_level, created_at, updated_at |
-| `test_tasks` [0] | id, task_id, campaign_id, name, description, platform, scope, technique, status, ai_agent_id, approved_at, approved_by, started_at, completed_at, evidence_requirements, priority, created_at, environment_id, scenario_id, tool_id, target, created_by, updated_at, submitted_at, paused_at, reject_reason, policy_decision |
+| `test_tasks` [3] | id, task_id, campaign_id, name, description, platform, scope, technique, status, ai_agent_id, approved_at, approved_by, started_at, completed_at, evidence_requirements, priority, created_at, environment_id, scenario_id, tool_id, target, created_by, updated_at, submitted_at, paused_at, reject_reason, policy_decision, **laboratory_id**, **operation_mode**, **mode_policy_version**（0013 新增 3 列） |
 | `task_executions` [0] | id, execution_id, task_id, runner_key, status, attempt_number, started_at, finished_at, output_summary, output, error, created_at |
 | `task_events` [0] | id, event_id, task_id, campaign_id, event_category, event_type, source, action, status, message, payload, evidence_ids, created_at |
 | `task_approvals` [0] | id, approval_id, task_id, action, actor_id, comment, created_at |
@@ -78,7 +78,20 @@
 > `capability_catalog.kind` 限定 `static_check` / `behavior_sim` / `isolated_validation`，用于区分"静态检查、行为模拟、隔离验证"，禁止用同一种执行方式冒充。
 > `tool_imports` 只登记上传文件的元信息与静态分析结论（`dependencies` / `risk_flags` / `capability_tags` 为 JSON），文件本体落 `var/tool_imports/<import_id>/`；`status` 取值 `pending_review` / `approved` / `rejected`；`health_check` 存 `adapter_ok` / `no_runner` / `not_adaptable` / `adapter_problem` 的结论与时间。**平台不执行导入文件**。
 
-### 2.6 框架表
+### 2.6 三级攻防模式（0013 新增，2026-12-24 实测列）
+
+| 表 | 行数 | 列 |
+|---|---|---|
+| `laboratories` | 1 | id, laboratory_id, name, description, environment_id, isolation_kind, max_mode, snapshot_backend, snapshot_reference, restore_verified_at, restore_verified_by, restore_evidence, budget, status, created_by, created_at, updated_at |
+| `mode_policy_versions` | 2 | id, version, mode, policy, policy_hash, created_by, created_at |
+| `operation_mode_configs` | 1 | id, config_id, laboratory_id（唯一）, current_mode, policy_version, mode_since, reason, updated_by, updated_at |
+| `operation_mode_history` | 2 | id, history_id, laboratory_id, from_mode, to_mode, reason, actor_id, actor_name, policy_version, checks, created_at |
+
+> 索引（实测 `sqlite_master`）：`laboratories` 上 `ix_laboratories_laboratory_id`、`ix_laboratories_environment_id`；`mode_policy_versions` 上 `ix_mode_policy_versions_version`、`ix_mode_policy_versions_mode`；`operation_mode_configs` 上 `ix_operation_mode_configs_config_id`、`ix_operation_mode_configs_laboratory_id`；`operation_mode_history` 上 `ix_operation_mode_history_history_id`、`ix_operation_mode_history_laboratory_id`、`ix_operation_mode_history_created_at`。
+> `mode_policy_versions` 只追加不修改：每次切换写一条 `MPV-` + `policy`(JSON) + `policy_hash`(sha256)；`operation_mode_configs` 一个实验室一行，存当前模式与当前版本；`operation_mode_history` 存 `from/to/reason/actor/checks` 供审计。
+> `test_tasks` 的三列在**任务创建时冻结**，之后不随实验室当前模式变化；执行前由 `policy_engine` 的 9.2 段比对，不一致即拒绝。
+
+### 2.7 框架表
 
 | 表 | 列 |
 |---|---|
@@ -98,6 +111,8 @@
 | DB-6 | 开发库默认落在仓库根 `test_database.db` | 与测试用例共用同名文件，易被误清空/误提交 | 改为 `data/dev.db` 并加入 `.gitignore`（已在忽略清单，但路径仍在根目录） |
 | DB-7 | `test_environments.credential_ref` 未加 FK 约束（SQLite `ALTER TABLE ADD COLUMN` 无法直接加外键） | 引用可能指向已被删除的凭据（接口返回 `credential: null`，不会崩溃，但存在悬挂引用） | 后续用 batch 迁移重建表补 FK，或在服务层加"引用存在性校验 + 清理任务"；当前由 `bind` 接口与查询时的 `db.get` 兜底 |
 
+| DB-8 | `operation_mode_configs.laboratory_id` 已在模型层 `unique=True`（建表即唯一索引），但 `laboratories.environment_id` **没有**唯一约束，「一个环境只允许一个实验室」只由 `POST /laboratories` 服务层查重保证 | 绕过 API 直接写库仍可为同一环境插入两个实验室，模式语义会出现歧义 | 迁移 `0014+` 给 `laboratories.environment_id` 补唯一索引（batch 迁移），并在 `test_migrations.py` 加索引断言 |
+
 ---
 
 ## 4. 迁移操作手册（实测可用）
@@ -106,12 +121,14 @@
 cd D:\D\MyRemote-Admin-1.0-main
 $py = ".\backend\venv\Scripts\python.exe"
 
-& $py -m backend.db.migrate head       # 代码 head：0010_capability_registry
+& $py -m backend.db.migrate head       # 代码 head：0013_operation_modes
 & $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
 & $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
 ```
 
-**本轮实测记录**：
+**本轮实测记录（0013 批次）**：`migrate head` → `0013_operation_modes`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224134824` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **27 张表**；`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_configs` 1 行、`operation_mode_history` 2 行；降级路径已实测（先删索引再删列，否则 SQLite 报 `error in index ... after drop column`）。
+
+**历史实测记录**：
 
 - 0010 批次：`migrate head` → `0010_capability_registry`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224081504` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **22 张表**；`capability_catalog` 11 行、`tool_imports` 0 行（真实 API 冒烟后为 1 行，见 §2.5 方括号内实测值）。
 - 0009 批次：`migrate head` → `0009_user_role`；`migrate verify` → at head；`users.role` 已回填历史 `is_superuser=1` 账号为 `admin`。
@@ -122,7 +139,7 @@ $py = ".\backend\venv\Scripts\python.exe"
 
 ## 5. 变更纪律（后续必须遵守）
 
-1. 任何表结构变更只能通过新增 `0011+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
+1. 任何表结构变更只能通过新增 `0014+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
 2. 每次迁移必须同时更新本文件（表/列/索引）与 `FEATURE_ACCEPTANCE_MATRIX.md` 中对应功能的"数据库状态"列。
 3. 迁移脚本必须可在中文 Windows 与 UTF-8 环境双向下执行（已由 `migrate.py` 的 UTF-8 载入保证）。
 4. 涉及敏感字段（凭据、Token、私钥）时，迁移中必须显式声明脱敏或加密存储策略。

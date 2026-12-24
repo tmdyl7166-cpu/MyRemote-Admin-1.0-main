@@ -22,6 +22,7 @@ const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPag
 const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
 const PolicyPage = lazy(() => import('../pages/PolicyPage'))
 const ReportsPage = lazy(() => import('../pages/ReportsPage'))
+const OperationModesPage = lazy(() => import('../pages/OperationModesPage'))
 const SettingsPage = lazy(() => import('../pages/SettingsPage'))
 
 function PageFallback() {
@@ -80,6 +81,7 @@ export default function AppRoutes() {
           <Route path="blockchain" element={<BlockchainWalletPage />} />
           <Route path="policy" element={<PolicyPage />} />
           <Route path="reports" element={<ReportsPage />} />
+          <Route path="operation-modes" element={<OperationModesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>

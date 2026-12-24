@@ -461,3 +461,15 @@
 | A2 环境识别落地 | 迁移 `0011` + `POST /environments/{id}/recognize`；实测 `Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项 | 2.4 由「未达标」升为「部分」；主动连接器仍缺 |
 | 报告中心已落地（第 10 步） | 迁移 `0012_reports` + 4 条接口 + `/reports` 真实页；实测 `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B） | 十步 1–10 全部跑通；剩余缺口是统一发现模型与防御事件关联 |
 | 能力体系判定 | A1 完成、A2 完成被动识别层、A3 第一层、其余 8 项未实现 | 完成 2.5/11 |
+
+### 12.7 第五批次后的差距变化（2026-12-24，三级攻防模式）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 三级模式控制器 | 迁移 `0013_operation_modes`（4 表 + `test_tasks` 3 列）；`services/operation_modes.py` 三档冻结策略 + 11 项切换检查 + 6 项任务闸门；`api/v1/operation_modes.py` 5 接口（切换仅超管） | 攻方能力从"单档执行"升级为"分级执行"，AS-15 达成 |
+| 策略版本冻结 | `L1→L2` → `MPV-7782D8A8`；`L2→L1` → `MPV-4522E97A`；`policy_hash` 64 位；`operation_mode_history` 2 条含 actor/reason/checks | 满足"每次切换留策略版本与执行证据" |
+| 任务冻结与降级闸门 | `TASK-EC61438D` 冻结 L2；实验室降级后提交 403，`mode_policy_current=false`（任务 MPV-7782D8A8 / 当前 MPV-4522E97A） | 旧任务不会偷跑在新策略下 |
+| L3 真实阻断 | 本机 `restore-test` 409（`snapshot_backend=none`）；L3 切换 409 且列出 5 项失败检查 | 没有可销毁靶场就不允许 L3，拒绝可解释 |
+| 工具链 | 真机探测仅 `git` 存在；`docker`/`nmap`/`zap`/`syft`/`grype`/`wazuh-agent` 全部缺失 | 工具集成 = 0，契约与顺序已写进 `docs/planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md` |
+| 仍缺（按影响排序） | ① 模式参数未驱动执行器并发/步骤/证据频率；② 无防御事件与关联（`defense_events`、`task_defense_correlations`）；③ 无统一发现模型（`findings`）；④ 无工具安装登记与试跑（`tool_installations`、`tool_execution_records`） | 三级模式"策略层"已通，"执行层"与"防御侧"未通 |
+| 基线数字 | 后端 206 passed；前端 22 passed；head `0013_operation_modes`；27 张表；77 路径 / 86 装饰器；矩阵 54 项 43.1% | 数字全部来自实测，不用文件数推算 |

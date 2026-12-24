@@ -15,10 +15,10 @@
 |---|---|---|
 | 九条最终定位 | 达标 3 条、部分 4 条、未达标 2 条 | 未达成"最终完成标准"；2.4 环境识别、2.6 监控仍为部分 |
 | 攻方能力 A1–A11 | A1 完成、A2 完成（被动识别层）、A3 完成第一层、A4–A11 未实现 | 完成 2.5 / 11 |
-| 功能验收矩阵 | 53 项：24 达成 / 8 部分 / 21 未开始 → **42.5%** | 阶段 B 中段 |
+| 功能验收矩阵 | 54 项：25 达成 / 8 部分 / 21 未开始 → **43.1%** | 阶段 B 中段 |
 | 可执行能力 | 11 条能力中 3 条绑真实 runner，8 条如实标 `planned`；识别结果给出「当前环境可执行 2 项」 | 能力调用与任务执行均已实测 |
 | 任务级端到端 | **已跑通 10/10 步**（`TASK-0D17D035` → `EXECUTED` → `RPT-19FA11904A`，4 步、1 执行、2 证据、Markdown/HTML 导出） | 可复现；报告数据与执行记录逐项一致 |
-| 代码与测试 | 72 个 API 路径、83 个路由装饰器、23 张表；后端 **199** / 前端 20 / 监控 48 全绿 | 可运行、可回归 |
+| 代码与测试 | 77 个 API 路径、86 个路由装饰器、27 张表；后端 **206** / 前端 22 / 监控 48 全绿 | 可运行、可回归 |
 | Git / CI | 仓库无 `.git/`，无 workflow | BLOCKED |
 
 **最重要的新发现（本轮实测）**：不是"没做任务功能"，而是**任务创建时的策略检查按设计拒绝了本次执行**——项目未登记授权信息（`project_authorization`）、环境未激活（`environment_active`）、目标未固定解析地址（`target_dns_pinned`，`verified_ips` 为空）、工具要求环境已通过隔离校验、场景要求的环境类型为 `container/isolated_network/vm` 而当前是 `local`。另外实测确认：任务的 `target` 字段必须传**已登记目标 ID**，传 URL 会被判"目标未登记"。
@@ -36,7 +36,7 @@
 | 未达标 | 无实现，或仅有文字设计 |
 | BLOCKED | 受外部条件限制（缺 Git、缺真实靶场、缺凭据）无法验证 |
 
-完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（53 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
+完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（54 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
 
 ---
 
@@ -45,7 +45,7 @@
 ### 2.1 产品形态：管理员自用的授权安全测试与防御验证平台（不做第三方交付、不做安装包、不做 SaaS 多租户）
 
 - 现状：仓库内无打包/安装器工程（无 PyInstaller/Inno Setup/NSIS 脚本）、无租户表、无计费与开户流程；服务以 `uvicorn` + `vite` 本机运行。
-- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 23 张表中无 `tenant`/`plan`/`subscription` 类表。
+- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 27 张表中无 `tenant`/`plan`/`subscription` 类表。
 - 判定：**达标（范围已按此收敛）**。但"长期运行"侧的服务管理、备份恢复尚未建设（见 2.8）。
 
 ### 2.2 用户权限：管理员全权 + 观察用户只读
@@ -58,7 +58,7 @@
 
 - 现状：`/admin/dashboard` 返回全真实计数（项目/环境/目标/任务/工具/凭据/能力），未实现模块显式 `implemented=false`；前端 Dashboard 顶部聚合面板接此接口；新增 `/capabilities` 攻方能力中心（能力目录 + 真实调用 + 工具导入/审批）。
 - 缺口：18 个页面中 **7 个仍是占位页**（BlockchainWallet、DefenseIntelligence、LinkSimulation、OptimizationCenter、Reports、TestApplicationFactory、VulnerabilityAnalysis）；任务页未接 `/steps` 与 `/execute-async`；凭据中心无前端页面；环境页无"识别/激活"动作。
-- 证据：`app.openapi()` 72 条路径；前端 20 条路由 / 19 个真实页面 / 6 个占位（`ModuleStatusPage`；`/reports` 已换成真实页）。
+- 证据：`app.openapi()` 77 条路径；前端 19 个页面路由 / 6 个占位（`ModuleStatusPage`；`/reports`、`/operation-modes` 均为真实页）。
 - 判定：**部分**。
 
 ### 2.4 环境连接中心：动态添加本地/远程 Windows、Linux、Web、API、Docker、VM、移动设备，登记后自动做连接检查、系统识别、依赖检查、能力识别、给出可用 Runner 与工具
@@ -187,13 +187,30 @@
 | 副作用 | 只写 `recognition` / `recognized_at`；`status` 仍 `active`、`isolation_verified` 不变 |
 | 界面 | 环境页「识别」按钮 → 抽屉展示依赖 / 目标 / 能力三张表（截图 `docs/acceptance/environment-recognition-20261224.png`） |
 
+## 4.5 三级攻防模式控制器（本轮新增，状态 TESTED）
+
+设计定稿与真机工具盘点见 `docs/planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md`。
+
+| 项 | 实测证据 |
+|---|---|
+| 模式差异 | `MODE_POLICIES` 三档：并发 1/2/4、步骤上限 12/40/80、证据 `summary`/`per_step`/`per_step_full`、防御关联 `optional`/`best_effort`/`required`；L2/L3 另需实验室 + 预算 + 理由，L3 还需可销毁后端 + 24h 内恢复验证 |
+| 切换前置检查 | 11 项；真机 L3 被拒时逐项返回 `laboratory_max_mode`、`isolation_kind_allowed`、`snapshot_backend_present`、`restore_verified_recent`、`restore_evidence_present` 为 False |
+| 策略版本冻结 | `L1→L2` 生成 `MPV-7782D8A8`（`policy_hash` 64 位），`L2→L1` 生成 `MPV-4522E97A`；历史 2 条含 actor/reason/checks |
+| 任务冻结与闸门 | `TASK-EC61438D` 冻结 L2 + `MPV-7782D8A8` + 实验室；降级后提交 403，明细 `mode_policy_current=false`（任务 MPV-7782D8A8 / 当前 MPV-4522E97A）、`mode_config_matches=false` |
+| 恢复验证不伪造 | `POST /laboratories/LAB-594B794B/restore-test` → 409「未登记可销毁后端（snapshot_backend=none），无法执行恢复验证；L3 不可用」 |
+| 权限 | 切换与登记实验室仅超级管理员（`get_current_active_superuser`）；观察者 403 |
+| 界面 | `/operation-modes`：实验室信息、三档卡片与 blockers、切换 Modal（理由 + 确认勾选）、切换历史逐条检查；截图 `docs/acceptance/operation-modes-20261224.png` |
+| 未实现（明确） | 模式参数尚未驱动执行器并发/步骤/证据频率；L2/L3 无专用 Runner 与靶场场景；防御侧事件与关联未接入 |
+
+---
+
 ## 5. 功能完成度（唯一数据源）
 
-`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 53 项，加权 **42.5%**（24 达成 / 8 部分 / 21 未开始）。
+`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 54 项，加权 **43.1%**（25 达成 / 8 部分 / 21 未开始）。
 
 | 子系统 | 项数 | 达成 | 部分 | 未开始 | 完成度 |
 |---|---|---|---|---|---|
-| Attack Simulation（攻方能力） | 14 | 13 | 1 | 0 | 78.6% |
+| Attack Simulation（攻方能力） | 15 | 14 | 1 | 0 | 78.7% |
 | Tool Registry（工具注册/接入） | 7 | 6 | 0 | 1 | 68.6% |
 | Evidence Center（证据） | 6 | 5 | 0 | 1 | 76.7% |
 | Optimization Center | 3 | 0 | 1 | 2 | 11.7% |
@@ -211,11 +228,11 @@
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **72** 条（含 `/tasks/{task_ref}/reports`、`/reports`、`/reports/{report_ref}`、`/reports/{report_ref}/download`）；`@router.*` 装饰器 **83** 个；服务分组 13 个（`/api/v1/status` 已含 `reports`） |
-| 数据 | 迁移 head `0012_reports`；**23 张表**（21 ORM + `alembic_version` + 无模型死表 `network_evidence`），新增 `reports`（`report_id`/`content`/`content_hash`/`step_count`/`evidence_count` + 5 索引）；`reports` 表 1 行 |
-| 数据量 | 项目 1、环境 1（active）、目标 2（1 启用）、任务 2（1 `EXECUTED` / 1 `PLANNED`）、步骤 4、执行 1、证据 2、工具 3、能力 11、场景 8、导入 1、用户 2 |
-| 测试 | 后端 **199 passed / 147.81 s**（新增 `test_reports.py` 6 条）；前端 **20 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（21.72 s） |
-| 前端 | 20 条路由 / 18 页 / 7 个占位页；环境页新增识别按钮与结果抽屉（依赖/目标/能力），`tsc` 与浏览器实测均通过 |
+| API | `app.openapi()['paths']` **77** 条（含 `/operation-modes`、`/operation-modes/switch`、`/operation-modes/history`、`/laboratories`、`/laboratories/{laboratory_ref}/restore-test`）；`@router.*` 装饰器 **86** 个；服务分组 14 个（`/api/v1/status` 已含 `operation_modes`） |
+| 数据 | 迁移 head `0013_operation_modes`；**27 张表**（25 ORM + `alembic_version` + 无模型死表 `network_evidence`），新增 `laboratories`/`mode_policy_versions`/`operation_mode_configs`/`operation_mode_history`，`test_tasks` 加 3 列；`reports` 1 行、`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_history` 2 行 |
+| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 2（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 11、场景 8、导入 1、用户 2 |
+| 测试 | 后端 **206 passed / 178.64 s**（新增 `test_operation_modes.py` 7 条）；前端 **22 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（21.11 s） |
+| 前端 | 19 个页面路由 / 13 个已接真实 API / 6 个占位页；环境页新增识别按钮与结果抽屉（依赖/目标/能力），`tsc` 与浏览器实测均通过 |
 | 能力 | 11 条（3 `available` + 8 `planned`），`runner_available` 与 `executable` 双字段防"看起来能跑" |
 | 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |
 
@@ -262,7 +279,7 @@
 ## 9. 可复现命令
 
 ```powershell
-# 后端测试（199 项）
+# 后端测试（206 项）
 cd D:\D\MyRemote-Admin-1.0-main
 .\backend\venv\Scripts\python.exe -m pytest backend\tests -q
 
@@ -272,7 +289,7 @@ cd D:\D\MyRemote-Admin-1.0-main
 # 前端
 cd frontend; npm run test:ci; npm run build
 
-# 监控（矩阵解析，应为 53 项 / 42.5%）
+# 监控（矩阵解析，应为 54 项 / 43.1%）
 cd ..\development-monitor; .\.venv\Scripts\python.exe -m pytest -q
 
 # 路由与能力事实
@@ -288,5 +305,5 @@ $env:PYTHONPATH="D:\D\MyRemote-Admin-1.0-main"
 - 4.2 的第 10 步「生成报告」已于同批次补齐并实测（`RPT-19FA11904A`）：报告内容全部来自真实执行记录与证据哈希，`integrity` 6 项自检通过，未写入任何手填结论；证据 2 条同属 `EXE-4D5A300E26CF`（原始 HTTP 响应 + 发现集），不是两次执行。
 - A2 的「识别」与「激活」是两件事：识别只写 `recognition`，激活只由 `/check` 决定。界面文案与测试都按这个口径断言。
 - 能力层"可执行"的证据来自真实 HTTP 调用（`web.http_baseline` 对 8020 返回 `executed`、HTTP 200、1 次请求），不等于任务层可执行。
-- 53 项矩阵与 42.5% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
+- 54 项矩阵与 43.1% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
 - 观察者只读的"人工验收签字"未做，只能给自动化与实测证据。

@@ -787,3 +787,108 @@ export interface ApiReport {
   /** 列表接口不返回；详情接口返回 */
   content?: ReportContent | null
 }
+
+
+// --- 三级攻防模式控制器（Alembic 0013 / GET /api/v1/operation-modes） ---
+
+export type OperationMode = 'L1' | 'L2' | 'L3'
+
+export interface ApiModePolicy {
+  mode: OperationMode
+  label: string
+  rank: number
+  purpose: string
+  requires_laboratory: boolean
+  requires_environment_active: boolean
+  requires_snapshot_backend: boolean
+  requires_restore_verified_within_hours: number | null
+  allowed_isolation_kinds: string[]
+  max_parallel_executions: number
+  max_steps_per_task: number
+  evidence_policy: string
+  defense_correlation: string
+  requires_reason: boolean
+  requires_budget: boolean
+  format_version?: number
+}
+
+export interface ApiModeCheck {
+  name: string
+  passed: boolean
+  detail: string
+}
+
+export interface ApiModeAvailability {
+  mode: OperationMode
+  label: string
+  available: boolean
+  blockers: Array<{ name: string; detail: string }>
+  policy: ApiModePolicy
+}
+
+export interface ApiLaboratory {
+  id: string
+  laboratory_id: string
+  name: string
+  description: string | null
+  environment_id: string
+  environment_ref: string | null
+  environment_name: string | null
+  isolation_kind: string
+  max_mode: number
+  snapshot_backend: string
+  snapshot_reference: string | null
+  restore_verified_at: string | null
+  restore_verified_by: string | null
+  restore_evidence: Record<string, unknown> | null
+  budget: Record<string, number> | null
+  status: string
+  current_mode: OperationMode | null
+  mode_policy_version: string | null
+  mode_since: string | null
+  mode_reason: string | null
+  created_at: string | null
+  available_modes?: Record<OperationMode, ApiModeAvailability>
+}
+
+export interface ApiOperationModeOverview {
+  total: number
+  modes: ApiModePolicy[]
+  items: ApiLaboratory[]
+  operator: { username: string; is_superuser: boolean; can_switch: boolean }
+}
+
+export interface ApiModeHistoryItem {
+  history_id: string
+  laboratory_id: string | null
+  laboratory_name: string | null
+  from_mode: OperationMode | null
+  to_mode: OperationMode
+  reason: string | null
+  actor_name: string | null
+  policy_version: string | null
+  checks: ApiModeCheck[]
+  created_at: string | null
+}
+
+export interface ApiModeSwitchResult {
+  laboratory_id: string
+  from_mode: OperationMode | null
+  current_mode: OperationMode
+  policy_version: string
+  policy: ApiModePolicy
+  history_id: string
+  checks: ApiModeCheck[]
+  laboratory: ApiLaboratory
+}
+
+export interface LaboratoryCreatePayload {
+  name: string
+  description?: string | null
+  environment_id: string
+  isolation_kind: string
+  max_mode: number
+  snapshot_backend: string
+  snapshot_reference?: string | null
+  budget?: Record<string, number> | null
+}

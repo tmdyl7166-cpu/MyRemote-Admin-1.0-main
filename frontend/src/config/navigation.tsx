@@ -15,6 +15,7 @@ import {
   RiseOutlined,
   WalletOutlined,
   SafetyCertificateOutlined,
+  ExperimentOutlined,
   FileDoneOutlined,
   SettingOutlined,
 } from '@ant-design/icons'
@@ -173,6 +174,15 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <SafetyCertificateOutlined />,
     group: 'governance',
     description: 'Policy Engine 规则、角色权限矩阵与高风险审批队列',
+  },
+  {
+    key: 'operation-modes',
+    path: '/operation-modes',
+    labelEn: 'Operation Modes',
+    labelZh: '攻防模式',
+    icon: <ExperimentOutlined />,
+    group: 'governance',
+    description: '超级管理员独占的 L1/L2/L3 三级执行策略与切换审计',
   },
   {
     key: 'reports',

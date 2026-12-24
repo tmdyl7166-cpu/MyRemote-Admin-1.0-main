@@ -5,13 +5,13 @@
 
 ---
 
-> **对最终落地声明的判定（2026-12-24）**：见 `FINAL_DECLARATION_COMPLIANCE.md` —— 九条定位达标 3 / 部分 3 / 未达标 3；任务级端到端实测被创建前策略拦在第 5 步（`project_authorization`、`environment_active`、`target_dns_pinned`、工具隔离校验、场景环境类型 5 项 False）。
+> **对最终落地声明的判定（2026-12-24）**：见 `FINAL_DECLARATION_COMPLIANCE.md` —— 九条定位按最新实测重判；任务级端到端流程已在真实任务上走通 10 步（见 §6），剩余缺口是统一发现模型与防御事件关联。
 
 **文档位置（2026-12-24 起）**：全部项目文档已从仓库根目录迁入 `docs/`：状态与验收在 `docs/status/`、路线与计划在 `docs/planning/`、架构与数据在 `docs/architecture/`、阶段报告在 `docs/reports/phases/`、截图在 `docs/acceptance/`；索引见 `docs/README.md`。根目录只保留 `README.md`。迁移前备份：`D:\D\docs-root-backup-20261224.zip`。
 
 ## 1. 一句话结论
 
-MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略的后端 + 前端骨架**，执行侧只有 3 个受限 Runner；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **32.6%（48 项 / 0 告警）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
+MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略的后端 + 前端骨架**，执行侧只有 3 个受限 Runner；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **43.1%（54 项 / 0 告警）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
 
 ---
 
@@ -20,9 +20,9 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 能力 | 状态 | 证据 |
 |---|---|---|
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...,"capabilities","tool_intake"]}` |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0012_reports`；`verify` → at head，exit 0；库中 23 张表（新增 `reports`，5 个索引；`reports` 表已 1 行真实报告） |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **199 passed, 0 failed**（2026-12-24 报告中心批次实测 147.81s；在 A2 的 193 条上新增报告 6 条） |
-| 前端测试 | 通过 | `npm run test:ci` → **20 passed / 4 files**（55.46s；新增报告页 2 条：真实列表+完整性自检、观察者隐藏生成入口） |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0013_operation_modes`；`verify` → at head，exit 0；库中 **27 张表**（新增 `laboratories` / `mode_policy_versions` / `operation_mode_configs` / `operation_mode_history`）；`reports` 1 行、`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_history` 2 行 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **206 passed, 0 failed**（2026-12-24 三级模式批次实测 178.64s；在 199 条上新增模式控制器 7 条） |
+| 前端测试 | 通过 | `npm run test:ci` → **22 passed / 4 files**（65.49s；新增攻防模式页 2 条：三档差异+L3 阻断+真实切换请求、观察者只读） |
 | 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（25.18s）；`npx tsc --noEmit` 无输出；环境页新增识别抽屉（依赖/目标/能力三张表） |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
@@ -33,6 +33,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 管理员控制台聚合 | 前后端已连通 | `GET /admin/dashboard`、`/admin/system` 真实表计数；首页"管理员控制台 · 真实聚合"面板已消费该接口，浏览器实测项目 1 / 环境 1 / 工具 3；截图 `docs/acceptance/` |
 | 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
 | 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown|html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
+| 三级攻防模式控制器 | 前后端已连通（超级管理员独占） | `0013_operation_modes` 迁移；`GET /operation-modes`（三档可切换性+blockers）、`POST /operation-modes/switch`、`GET /operation-modes/history`、`POST /laboratories`、`POST /laboratories/{ref}/restore-test`；真机 `LAB-594B794B`：`L1→L2` 200 冻结 `MPV-7782D8A8`、`L3` 409（5 项检查失败）、`restore-test` 409（无 Docker）；任务冻结 L2 后降级 → 提交 403；`/operation-modes` 页浏览器实测，截图 `docs/acceptance/operation-modes-20261224.png`。**未实现**：模式参数尚未驱动执行器并发/证据频率、L3 无靶场、无防御关联 |
 | 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` 11 条（3 条真实可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求，422ms）；`planned` 能力返回 `not_implemented`；网络故障返回 `error` |
 | 工具接入中心 | 后端第一层，前端未接入 | `POST /tools/imports`（JSON/base64/本地路径，256 KiB 上限、sha256 幂等、只存不执行）+ 语言/依赖/风险识别 + `adapter_ok` 健康检查 + 管理员审批注册进 `test_tools` |
 | Git 版本管理 | **不可用（BLOCKED）** | 仓库无 `.git/`，`git status` 报 not a repository |
@@ -42,7 +43,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 3. 已实现的能力（按层）
 
-### 3.1 后端（83 个路由装饰器 / 运行态 72 条 path）
+### 3.1 后端（86 个路由装饰器 / 运行态 77 条 path）
 
 - 身份与权限：JWT 登录、`/auth/me`（含 `role`）、`role=admin/observer`；观察者写操作由中间件统一 403。
 - 项目管理：`/projects` 全 CRUD。
@@ -65,15 +66,16 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 - **已有** `task_steps` 步骤模型（`0007_task_steps`）：执行器按"策略校验 / 执行前纵深校验 / Runner 执行 / 证据归档"逐步落库，`step_started/step_finished` 写入事件流，`GET /tasks/{ref}/steps` 可查。
 - 能力层只放行 `isolated` / `strict` 隔离等级 + `authorized` 授权的环境；目标必须已在 `environment_targets` 登记。
 
-### 3.3 前端（20 条路由 / 18 个页面）
+### 3.3 前端（19 个页面路由 + 根/兜底重定向；其中 6 个仍为占位页）
 
-- 已接真实 API 的 11 个页面：登录、Dashboard、项目、环境、攻击模拟、任务、工具、证据、策略、设置、**攻方能力中心**（`/capabilities`）。
+- 已接真实 API 的 13 个页面：登录、Dashboard、项目、环境、攻击模拟、任务、工具、证据、策略、设置、攻方能力中心（`/capabilities`）、报告中心（`/reports`）、攻防模式（`/operation-modes`）。
 - **占位页 6 个**（`ModuleStatusPage`）：区块链钱包、防御情报、链接模拟、优化中心、测试应用工厂、漏洞分析（`/reports` 已替换为真实报告中心）。
 - 无 mock 业务数据、无假写入入口；后端缺口在页面上如实标注。
 
 ### 3.4 数据层
 
-- 21 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 23 张**（head `0012_reports`）。
+- 25 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 27 张**（head `0013_operation_modes`）。
+- 本轮新增 4 张模式相关表：`laboratories`、`mode_policy_versions`、`operation_mode_configs`、`operation_mode_history`；`test_tasks` 加 `laboratory_id`/`operation_mode`/`mode_policy_version` 三列。
 - 本轮新增 `capability_catalog`（11 行种子）、`tool_imports`（导入登记，只存元信息与静态分析结论）。
 - 13 个钱包相关裸 SQL **未纳管**，钱包子系统无库表。
 - 详见 `DATABASE_SCHEMA.md`。
@@ -89,6 +91,19 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 | 子系统 | 完成度 | 判定 |
 |---|---|---|
+| Attack Simulation | 78.7% | 具备"场景→任务→策略→执行→证据→报告"闭环；新增三级模式控制器（AS-15） |
+| Defense Intelligence | 7.0% | 占位页，仅 UDA 目录存在，无接口无表 |
+| Link Simulation | 8.8% | 占位页，无 Runner、无表 |
+| Test Application Factory | 8.8% | 占位页，无构建/产物能力 |
+| Vulnerability Analysis | 7.0% | 占位页，无漏洞模型 |
+| Tool Registry | 68.6% | 注册/查询/启停可用，缺统一执行引擎抽象与隔离试跑 |
+| Evidence Center | 76.7% | 哈希校验 + 下载 + 报告可用；网络证据表未接 |
+| Optimization Center | 11.7% | 占位页，无覆盖率/回归对比 |
+| Blockchain & Wallet Security | 7.0% | 占位页，13 个裸 SQL 未纳管 |
+
+**总体 43.1%**（54 项功能，0 告警）。该数字只由矩阵计算（`development-monitor` 的 `parse_matrix` 实测），**不来自文件数或页面数**。
+
+---|---|---|
 | Attack Simulation | 63.6% | 唯一具备"场景→任务→策略→执行→证据"闭环 |
 | Defense Intelligence | 5.8% | 占位页，仅 UDA 目录存在，无接口无表 |
 | Link Simulation | 8.8% | 占位页，无 Runner、无表 |
