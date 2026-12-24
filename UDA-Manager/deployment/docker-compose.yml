@@ -1,0 +1,172 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: uda-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-uda}
+      POSTGRES_USER: ${POSTGRES_USER:-uda}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - uda_data:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-uda} -d ${POSTGRES_DB:-uda}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: uda-redis
+    command: redis-server --appendonly yes
+    volumes:
+      - uda_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: uda-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD}
+    volumes:
+      - uda_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  turn:
+    image: coturn/coturn:latest
+    container_name: uda-turn
+    command: >
+      -c /etc/coturn/turnserver.conf
+    volumes:
+      - ./turn/turnserver.conf:/etc/coturn/turnserver.conf:ro
+    environment:
+      TURN_REALM: ${TURN_REALM:?Set TURN_REALM}
+      TURN_SECRET: ${TURN_SECRET:?Set TURN_SECRET}
+    ports:
+      - "3478:3478/tcp"
+      - "3478:3478/udp"
+      - "49152-49200:49152-49200/udp"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3478"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile
+    container_name: uda-api
+    environment:
+      UDA_API_ADDR: ${UDA_API_ADDR:-:8080}
+      UDA_DATABASE_URL: ${UDA_DATABASE_URL:-postgres://uda:uda@db:5432/uda?sslmode=disable}
+      UDA_JWT_SECRET: ${UDA_JWT_SECRET:?Set UDA_JWT_SECRET}
+      UDA_JWT_EXPIRE: ${UDA_JWT_EXPIRE:-12h}
+      UDA_ADMIN_USER: ${UDA_ADMIN_USER:-admin}
+      UDA_ADMIN_PASSWORD: ${UDA_ADMIN_PASSWORD:?Set UDA_ADMIN_PASSWORD}
+      UDA_ENROLLMENT_TOKEN: ${UDA_ENROLLMENT_TOKEN:?Set UDA_ENROLLMENT_TOKEN}
+      UDA_REDIS_ADDR: redis:6379
+      UDA_MINIO_ENDPOINT: minio:9000
+      UDA_MINIO_ACCESS_KEY: ${MINIO_ROOT_USER}
+      UDA_MINIO_SECRET_KEY: ${MINIO_ROOT_PASSWORD}
+      UDA_MINIO_BUCKET: ${UDA_MINIO_BUCKET:-uda}
+      UDA_TURN_SERVER: ${TURN_SERVER:-turn:3478}
+      UDA_TURN_SECRET: ${TURN_SECRET}
+      UDA_LOG_LEVEL: ${UDA_LOG_LEVEL:-info}
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  web:
+    build:
+      context: ..
+      dockerfile: deployment/docker/Dockerfile.web
+    container_name: uda-web
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-http://localhost:8080}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - api
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  nginx:
+    image: nginx:alpine
+    container_name: uda-nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/ssl:/etc/nginx/ssl:ro
+    ports:
+      - "80:80"
+      - "443:443"
+    depends_on:
+      - api
+      - web
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: uda-prometheus
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: uda-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GF_SECURITY_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GF_SECURITY_ADMIN_PASSWORD:?Set GF_SECURITY_ADMIN_PASSWORD}
+    ports:
+      - "3001:3000"
+    restart: unless-stopped
+    networks:
+      - uda-net
+
+volumes:
+  uda_data:
+  uda_redis_data:
+  uda_minio_data:
+
+networks:
+  uda-net:
+    driver: bridge

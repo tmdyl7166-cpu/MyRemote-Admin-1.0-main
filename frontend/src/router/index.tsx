@@ -1,0 +1,90 @@
+import { lazy, Suspense, type ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Spin } from 'antd'
+import { useAuth } from '../contexts/AuthContext'
+import AdminLayout from '../layouts/AdminLayout'
+
+// Phase 1.3：路由页面动态加载，避免所有页面打入首屏单一构建块
+const LoginPage = lazy(() => import('../pages/LoginPage'))
+const DashboardPage = lazy(() => import('../pages/DashboardPage'))
+const ProjectsPage = lazy(() => import('../pages/ProjectsPage'))
+const TasksPage = lazy(() => import('../pages/TasksPage'))
+const EnvironmentsPage = lazy(() => import('../pages/EnvironmentsPage'))
+const AttackSimulationPage = lazy(() => import('../pages/AttackSimulationPage'))
+const DefenseIntelligencePage = lazy(() => import('../pages/DefenseIntelligencePage'))
+const LinkSimulationPage = lazy(() => import('../pages/LinkSimulationPage'))
+const TestApplicationFactoryPage = lazy(() => import('../pages/TestApplicationFactoryPage'))
+const VulnerabilityAnalysisPage = lazy(() => import('../pages/VulnerabilityAnalysisPage'))
+const ToolRegistryPage = lazy(() => import('../pages/ToolRegistryPage'))
+const CapabilityCenterPage = lazy(() => import('../pages/CapabilityCenterPage'))
+const EvidenceCenterPage = lazy(() => import('../pages/EvidenceCenterPage'))
+const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPage'))
+const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
+const PolicyPage = lazy(() => import('../pages/PolicyPage'))
+const ReportsPage = lazy(() => import('../pages/ReportsPage'))
+const SettingsPage = lazy(() => import('../pages/SettingsPage'))
+
+function PageFallback() {
+  return (
+    <div style={{ minHeight: 240, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+      <Spin />
+      <span>正在加载页面…</span>
+    </div>
+  )
+}
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const { session, initializing } = useAuth()
+  const location = useLocation()
+  if (initializing) {
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+        <Spin />
+        <span>正在校验登录状态…</span>
+      </div>
+    )
+  }
+  if (!session) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  return <>{children}</>
+}
+
+export default function AppRoutes() {
+  return (
+    <Suspense fallback={<PageFallback />}>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/"
+          element={
+            <RequireAuth>
+              <AdminLayout />
+            </RequireAuth>
+          }
+        >
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="tasks" element={<TasksPage />} />
+          <Route path="environments" element={<EnvironmentsPage />} />
+          <Route path="attack-simulation" element={<AttackSimulationPage />} />
+          <Route path="defense-intelligence" element={<DefenseIntelligencePage />} />
+          <Route path="link-simulation" element={<LinkSimulationPage />} />
+          <Route path="app-factory" element={<TestApplicationFactoryPage />} />
+          <Route path="vulnerability" element={<VulnerabilityAnalysisPage />} />
+          <Route path="capabilities" element={<CapabilityCenterPage />} />
+          <Route path="tools" element={<ToolRegistryPage />} />
+          <Route path="evidence" element={<EvidenceCenterPage />} />
+          <Route path="optimization" element={<OptimizationCenterPage />} />
+          <Route path="blockchain" element={<BlockchainWalletPage />} />
+          <Route path="policy" element={<PolicyPage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      </Routes>
+    </Suspense>
+  )
+}

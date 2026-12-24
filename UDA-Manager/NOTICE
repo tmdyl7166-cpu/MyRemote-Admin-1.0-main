@@ -1,0 +1,37 @@
+# Third-Party Licenses
+
+This project uses the following third-party components:
+
+1. **Gin Web Framework** (MIT License)
+   - https://github.com/gin-gonic/gin
+
+2. **GORM** (MIT License)
+   - https://github.com/go-gorm/gorm
+
+3. **Bcrypt** (MIT License)
+   - https://github.com/dgryski/bcrypt
+
+4. **libpq (PostgreSQL driver)** (MIT License)
+   - https://github.com/lib/pq
+
+5. **JSON Schema** (MIT License)
+   - https://github.com/zircote/swagger-ui
+
+6. **Ant Design** (MIT License)
+   - https://github.com/ant-design/ant-design
+
+7. **React** (MIT License)
+   - https://github.com/facebook/react
+
+8. **Node.js** (MIT License)
+   - https://github.com/nodejs/node
+
+9. **Curl** (MIT-like License)
+   - https://curl.haxx.se/docs/copyright.html
+
+10. **Tengine/COTURN** (varies, see individual licenses)
+    - https://github.com/coturn/coturn
+
+For the full terms of each license, see the corresponding source code or license file.
+
+This product includes software developed by third-party developers.

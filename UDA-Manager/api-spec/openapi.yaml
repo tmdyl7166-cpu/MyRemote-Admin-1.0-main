@@ -1,0 +1,571 @@
+openapi: 3.0.3
+info:
+  title: UDA Manager API
+  description: 统一设备授权与远程管理平台 - 服务端 REST API
+  version: 1.0.0
+  contact:
+    name: UDA Manager Team
+    email: dev@uda-manager.example
+  license:
+    name: Apache-2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: http://localhost:8080
+    description: 本地开发环境
+  - url: https://api.uda-manager.example
+    description: 生产环境
+
+tags:
+  - name: auth
+    description: 身份认证
+  - name: devices
+    description: 设备管理
+  - name: authorization
+    description: 授权管理
+  - name: applications
+    description: 接入应用管理
+  - name: sessions
+    description: 远程会话
+  - name: screen
+    description: 屏幕共享
+  - name: files
+    description: 文件传输
+  - name: audit
+    description: 审计日志
+  - name: updates
+    description: 客户端更新
+  - name: notifications
+    description: 消息通知
+
+paths:
+  /health:
+    get:
+      summary: 健康检查
+      tags: [auth]
+      responses:
+        '200':
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  version:
+                    type: string
+                    example: 1.0.0
+  /api/v1/auth/login:
+    post:
+      summary: 管理员登录
+      tags: [auth]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  example: admin
+                password:
+                  type: string
+                  format: password
+                  example: ChangeMe123!
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    example: bearer
+                  expires_in:
+                    type: integer
+                    example: 43200
+        '401':
+          description: 用户名或密码错误
+
+  /api/v1/auth/me:
+    get:
+      summary: 获取当前用户信息
+      tags: [auth]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 用户信息
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  username:
+                    type: string
+                    example: admin
+                  role:
+                    type: string
+                    example: admin
+        '401':
+          description: 未授权
+
+  /api/v1/devices/register:
+    post:
+      summary: 设备注册
+      tags: [devices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - platform
+                - os_version
+                - agent_version
+                - owner_type
+                - public_key
+              properties:
+                name:
+                  type: string
+                  example: WORK-PC-01
+                platform:
+                  type: string
+                  example: windows
+                os_version:
+                  type: string
+                  example: 11.0.22621
+                agent_version:
+                  type: string
+                  example: 1.0.0
+                owner_type:
+                  type: string
+                  enum: [personal, company]
+                  example: company
+                public_key:
+                  type: string
+                  example: -----BEGIN PUBLIC KEY-----
+      responses:
+        '201':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_id:
+                    type: string
+                  device_key:
+                    type: string
+                  status:
+                    type: string
+                    example: offline
+
+  /api/v1/devices/{id}:
+    get:
+      summary: 查询设备详情
+      tags: [devices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+  /api/v1/authorization/requests:
+    post:
+      summary: 创建授权申请
+      tags: [authorization]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - device_id
+                - app_id
+                - permission
+              properties:
+                device_id:
+                  type: string
+                app_id:
+                  type: string
+                permission:
+                  type: string
+                  example: screen.share
+      responses:
+        '201':
+          description: 申请已创建
+
+  /api/v1/authorization/requests/{request_id}/decide:
+    post:
+      summary: 决定授权申请（同意/拒绝）
+      tags: [authorization]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: request_id
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - approved
+              properties:
+                approved:
+                  type: boolean
+                  example: true
+      responses:
+        '200':
+          description: 决策已记录
+
+  /api/v1/authorization/revoke:
+    post:
+      summary: 撤销设备授权
+      tags: [authorization]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - device_id
+                - permission
+              properties:
+                device_id:
+                  type: string
+                permission:
+                  type: string
+      responses:
+        '200':
+          description: 已撤销
+
+  /api/v1/authorization/devices/{device_id}/permissions/{permission}:
+    get:
+      summary: 检查设备授权状态
+      tags: [authorization]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: device_id
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: permission
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: 授权状态
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  granted:
+                    type: boolean
+
+  /api/v1/apps:
+    get:
+  /api/v1/sessions:
+    post:
+      summary: 创建远程会话
+      tags: [sessions]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: 会话已创建
+    get:
+      summary: 会话列表
+      tags: [sessions]
+      security:
+        - bearerAuth: []
+
+  /api/v1/sessions/{id}:
+    get:
+      summary: 会话详情
+      tags: [sessions]
+      security:
+        - bearerAuth: []
+    delete:
+      summary: 结束会话
+      tags: [sessions]
+      security:
+        - bearerAuth: []
+
+  /api/v1/screen/stream:
+    post:
+      summary: 请求屏幕流信令
+      tags: [screen]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 返回 ICE 服务器和流令牌
+
+  /api/v1/screen/capabilities/{device_id}:
+    get:
+      summary: 查询设备屏幕能力
+      tags: [screen]
+      security:
+        - bearerAuth: []
+
+  /api/v1/files/upload:
+    post:
+      summary: 文件上传
+      tags: [files]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 上传完成
+
+  /api/v1/files/download/{file_id}:
+    get:
+      summary: 文件下载链接
+      tags: [files]
+      security:
+        - bearerAuth: []
+
+  /api/v1/files/transfers:
+    get:
+      summary: 文件传输记录
+      tags: [files]
+      security:
+        - bearerAuth: []
+
+  /api/v1/audit/events:
+    get:
+      summary: 审计事件列表
+      tags: [audit]
+      security:
+        - bearerAuth: []
+
+  /api/v1/updates/check:
+    get:
+      summary: 检查客户端更新
+      tags: [updates]
+      responses:
+        '200':
+          description: 更新信息
+
+  /api/v1/updates/releases:
+    get:
+      summary: 发布版本列表
+      tags: [updates]
+      responses:
+        '200':
+          description: 版本列表
+
+  /api/v1/notifications:
+    get:
+      summary: 消息列表
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+    post:
+      summary: 发送消息
+      tags: [notifications]
+      security:
+        - bearerAuth: []
+      summary: 应用列表
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 应用列表
+    post:
+      summary: 创建接入应用
+      tags: [applications]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - app_id
+                - name
+              properties:
+                app_id:
+                  type: string
+                  example: app_ai_001
+                name:
+                  type: string
+                  example: AI 合成软件
+      responses:
+        '201':
+          description: 应用已创建
+
+  /api/v1/apps/{id}/permissions:
+    get:
+      summary: 查询应用权限
+      tags: [applications]
+      security:
+        - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: 使用登录接口获取的 Access Token
+
+  schemas:
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        platform:
+          type: string
+        status:
+          type: string
+        last_seen:
+          type: string
+          format: date-time
+    Permission:
+      type: object
+      properties:
+        code:
+          type: string
+        description:
+          type: string
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          type: integer
+        actor:
+          type: string
+        action:
+          type: string
+        target:
+          type: string
+        detail:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    post:
+      summary: 申请应用权限
+      tags: [applications]
+      security:
+        - bearerAuth: []
+          description: 设备详情
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+                  platform:
+                    type: string
+                  status:
+                    type: string
+                  last_seen:
+                    type: string
+                    format: date-time
+
+  /api/v1/devices/heartbeat:
+    post:
+      summary: 设备心跳
+      tags: [devices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - device_id
+                - device_key
+              properties:
+                device_id:
+                  type: string
+                device_key:
+                  type: string
+                agent_version:
+                  type: string
+      responses:
+        '200':
+          description: 心跳正常
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    example: true
+
+  /api/v1/devices:
+    get:
+      summary: 设备列表
+      tags: [devices]
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+        - in: query
+          name: page_size
+          schema:
+            type: integer
+            default: 20
+      responses:
+        '200':
+          description: 设备列表
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                  total:
+                    type: integer

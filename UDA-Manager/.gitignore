@@ -1,0 +1,43 @@
+# Go
+/vendor/
+*.exe
+.go.sum.backup
+backend/api
+
+# Node
+node_modules/
+admin-web/dist/
+admin-web/.vite/
+admin-web/package-lock.json
+*.local
+
+# Python
+__pycache__/
+*.pyc
+.env
+.venv/
+
+# C# / .NET
+bin/
+obj/
+*.nupkg
+publish/
+
+# iOS / Android
+*.xcodeproj/
+*.xcuserdata/
+ios-agent/Build/
+android-app/build/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+.DS_Store
+
+# Logs
+*.log
+
+# Environment
+.env
+.env.local

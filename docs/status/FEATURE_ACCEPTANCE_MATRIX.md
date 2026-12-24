@@ -1,0 +1,126 @@
+# FEATURE_ACCEPTANCE_MATRIX
+
+> 本文件是 **Live Development Monitor 唯一的完成度数据源**。
+> 监控页面显示的总体完成度、九大子系统百分比、项目差距分析全部由本表计算；
+> 不使用代码文件数、页面数或 Git 提交数当作完成率。
+
+## 1. 状态定义（列取值只能是以下 6 个之一）
+
+| 状态 | 含义 |
+| --- | --- |
+| `NOT_IMPLEMENTED` | 没有对应代码，或只有空目录 / 占位组件 |
+| `IN_PROGRESS` | 有代码在写，但不构成可用能力（含 `ModuleStatusPage` 占位页） |
+| `IMPLEMENTED` | 代码已完成，**尚未**被自动化测试覆盖 |
+| `TESTED` | 有自动化测试真实执行并通过（证据：测试文件 + 运行输出） |
+| `VERIFIED` | 已按最终落地声明做过端到端验收（含人工或 E2E 证据） |
+| `BLOCKED` | 因外部条件无法推进（例如本机无 `.git`、无 CI 凭据） |
+
+列含义：`前端` = 可交互页面是否真实接后端；`后端` = API/服务逻辑是否存在；
+`数据库` = ORM 表 / Alembic 迁移是否真实存在且可迁移；`测试` = 自动化测试覆盖；
+`验收` = 是否达到最终落地声明要求。
+
+## 2. 计分规则（与 `server/services/progress.py` 完全一致）
+
+- 验收 = `VERIFIED` → **1.0**
+- 验收 = `BLOCKED` → **0.0**
+- 测试 ∈ {TESTED, VERIFIED} 且 后端 ∈ {IMPLEMENTED, TESTED, VERIFIED} → **0.8**
+- 后端 = `TESTED` → **0.8**
+- 后端 = `IMPLEMENTED` → **0.6**
+- 后端或前端 = `IN_PROGRESS` → **0.35**
+- 仅前端已实现、后端未实现 → **0.15**（只算页面，不算能力）
+- 其余 → **0.0**
+- 子系统百分比 = 该子系统功能得分算术平均；总体百分比 = 全部功能得分算术平均。
+- `数据库` 列只做展示，不作为计分门槛（部分功能不需要持久化）。
+
+## 3. 功能清单
+
+| ID | 子系统 | 功能名称 | 前端 | 后端 | 数据库 | 测试 | 验收 | 证据/备注 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| AS-01 | Attack Simulation | 项目 / 环境 / 目标资产登记与隔离校验 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `backend/api/v1/projects.py`、`environments.py`；`test_environment_isolation.py`、`test_environment_scope.py` |
+| AS-02 | Attack Simulation | 场景库与场景可用性校验（8 条种子场景） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `api/v1/scenarios.py`；种子场景 NET/APP/DEF 目前借用 `web_security_runner`，属借用而非专用能力 |
+| AS-03 | Attack Simulation | 任务创建 / 人工审批 / 状态机流转 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `api/v1/tasks.py`、`test_task_workflow_api.py`；状态机缺 QUEUED/RUNNING/PARTIAL/UNKNOWN |
+| AS-04 | Attack Simulation | 策略引擎执行前检查（16 项） | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/policy_engine.py`、`test_policy_engine.py`；检查清单见 PROGRESS_GAP_ASSESSMENT §3 |
+| AS-05 | Attack Simulation | Web 安全探测 Runner（单次 GET + 8 项响应头） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/web_security.py`、`test_web_security_runner.py`；结果只写入任务详情，无独立页面 |
+| AS-06 | Attack Simulation | 认证授权探测 Runner（登录 / 受保护路径 / 错误凭据，≤6 请求） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/authz.py`、`test_authz_runner.py`；存在明文账号写入执行输出的 P1 问题（见差距文档 §6） |
+| AS-07 | Attack Simulation | 数据完整性 Runner（上传 / 下载 / SHA-256，≤4 请求） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/data_integrity.py`、`test_data_integrity_runner.py` |
+| AS-08 | Attack Simulation | 多步骤攻击链编排（task_steps 步骤模型） | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 全仓无 `task_steps` 表与步骤执行器；单次任务 = 单个 Runner 调用 |
+| AS-09 | Attack Simulation | 异步任务执行与并发调度 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | `POST /tasks/{ref}/execute` 在 `async def` 内同步调用 `execute_task()`，阻塞事件循环（P0） |
+| AS-10 | Attack Simulation | 攻击结果归一化输出模型 | NOT_IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | 结果存于 `task_executions.output` JSON，无统一 schema、无字段校验测试 |
+| AS-11 | Attack Simulation | 执行预算与人工审批闸门 | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `test_phase_1_2_3_budget.py`、`api/v1/tasks.py` 审批接口 |
+| AS-12 | Attack Simulation | 攻方能力统一目录与调用契约（`capability_catalog` + `POST /capabilities/{key}/invoke`） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 11 条能力（3 条 `available` 绑真实 runner、8 条 `planned`）；统一结果 `executed/blocked/not_implemented/error/dry_run`；真实调用本机 8020 → `executed`（HTTP 200、1 次请求、422ms）；`planned` 返回 `not_implemented`；网络故障收敛 `error`。前端 `/capabilities` 页已接入（浏览器实测 `executed`，HTTP 200 / 1 次请求 / 250ms） |
+| AS-13 | Attack Simulation | 能力执行前的授权/隔离/目标登记校验 | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | 未授权环境 `blocked`；目标未登记 422；任务绑定能力（authz/data）直调 `blocked` 并指向 `/tasks/{ref}/execute` |
+| DI-02 | Defense Intelligence | 防御检测规则库 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 仓库无规则 DSL、无规则加载器 |
+| DI-03 | Defense Intelligence | 告警 / 日志采集接入 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 Syslog/EDR/WAF 采集适配层 |
+| DI-04 | Defense Intelligence | 防御效果评估与绕过判定 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无评估模型 |
+| DI-05 | Defense Intelligence | 防御情报页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `DefenseIntelligencePage.tsx` 为 `ModuleStatusPage` 占位 |
+| DI-06 | Defense Intelligence | 攻防对抗复盘报告 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无复盘数据模型 |
+| LS-01 | Link Simulation | 钓鱼 / 社工链接模板库 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无模板表与模板渲染 |
+| LS-02 | Link Simulation | 授权环境内的链接投递与点击追踪 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无投递通道、无追踪端点 |
+| LS-03 | Link Simulation | 链接仿真页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `LinkSimulationPage.tsx` 为占位页 |
+| LS-04 | Link Simulation | 邮件 / 短信通道沙箱 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 SMTP/SMS 沙箱适配 |
+| AF-01 | Test Application Factory | 测试应用模板生成（脚手架） | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无模板目录、无生成器 |
+| AF-02 | Test Application Factory | 目标应用一键部署（容器化） | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 Dockerfile 生成与编排 |
+| AF-03 | Test Application Factory | 生成应用元数据登记到目标库 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无登记接口 |
+| AF-04 | Test Application Factory | 应用工厂页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `TestApplicationFactoryPage.tsx` 为占位页 |
+| VA-01 | Vulnerability Analysis | 漏洞知识库与匹配规则 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 CVE/规则库表结构 |
+| VA-02 | Vulnerability Analysis | 扫描结果解析与去重 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无扫描器接入、无解析器 |
+| VA-03 | Vulnerability Analysis | 漏洞复现验证编排 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 PoC 执行框架 |
+| VA-04 | Vulnerability Analysis | 风险评级与修复建议 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无评分模型 |
+| VA-05 | Vulnerability Analysis | 漏洞分析页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `VulnerabilityAnalysisPage.tsx` 为占位页 |
+| TR-01 | Tool Registry | 工具登记与「工具—场景」白名单校验 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `api/v1/tools.py`、`services/policy_engine.py`（工具登记/场景允许工具两项检查） |
+| TR-02 | Tool Registry | 工具环境要求校验（`environment_requirements`） | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `test_policy_engine.py::tool_environment_requirements` |
+| TR-03 | Tool Registry | Runner 注册表与能力发现 | IMPLEMENTED | TESTED | NOT_IMPLEMENTED | TESTED | TESTED | `services/runners/__init__.py` 注册 3 个 Runner；无持久化能力清单 |
+| TR-04 | Tool Registry | 工具注册管理页面 | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `ToolRegistryPage.tsx` + `test_phase_1_3_api_integration.py` |
+| TR-05 | Tool Registry | 第三方工具沙箱隔离执行 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 导入文件只落盘不执行（`var/tool_imports/<id>/`）；隔离试跑列入路线 §5.4，未做前不得声称"已试跑" |
+| TR-06 | Tool Registry | 工具导入与静态识别（语言/入口/依赖/风险/哈希） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `POST /tools/imports`：JSON base64 或本机 `source_path` 只读读取，256 KiB 上限，sha256 幂等；实测 91 B Python → `IMP-3E2B490D36`，`dependencies=["requests"]`、`capability_tags=["network","web"]` |
+| TR-07 | Tool Registry | 兼容性健康检查与管理员审批注册 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `health-check` 结论 `adapter_ok/no_runner/not_adaptable/adapter_problem`（实测 `response_cap_bytes=65536`）；`approve` 无 `adapter_ok` → 422；通过后注册进 `test_tools`（实测 `TOOL-WEB-001`），含风险特征则 `risk_level=high` |
+| EC-01 | Evidence Center | 执行证据采集与哈希 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `services/evidence_service.py`、`test_evidence_service.py` |
+| EC-02 | Evidence Center | 证据与任务 / 隔离环境关联（0006 迁移） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `alembic` `0006_isolation_evidence_link`；`/health` 返回该 revision |
+| EC-03 | Evidence Center | 证据链完整性校验 | NOT_IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | 有 SHA-256 存储，但无链式校验接口与篡改检测测试 |
+| EC-04 | Evidence Center | 证据导出与报告生成 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `ReportsPage.tsx` 为占位页；后端无报告生成器 |
+| EC-05 | Evidence Center | 证据中心页面 | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `EvidenceCenterPage.tsx` |
+| OC-01 | Optimization Center | 优化建议生成 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无规则/模型 |
+| OC-02 | Optimization Center | 历史执行指标统计 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无聚合表与统计接口 |
+| OC-03 | Optimization Center | 优化中心页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `OptimizationCenterPage.tsx` 为占位页 |
+| BC-01 | Blockchain & Wallet Security | 钱包账户 / 链 / 合约数据模型 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | `migrations/001–005` 为未纳入 Alembic 的裸 SQL，运行库中不存在；无 ORM 模型 |
+| BC-02 | Blockchain & Wallet Security | Permit / Permit2 签名风险分析 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 仅有 SQL 片段，无解析器与 API |
+| BC-03 | Blockchain & Wallet Security | TRON 权限与剪贴板劫持检测 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 同上，且 `SCN-WALLET-001.allowed_tools` 为空数组，无法执行 |
+| BC-04 | Blockchain & Wallet Security | 签名审计与消息完整性 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无审计服务 |
+| BC-05 | Blockchain & Wallet Security | 区块链安全页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `BlockchainWalletPage.tsx` 为占位页 |
+
+## 4. 平台基线（不计入九大子系统百分比，单独在差距文档追踪）
+
+| 项 | 状态 | 证据 |
+| --- | --- | --- |
+| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **178 passed / 0 failed / 131.24s**（2026-12-24 第四批次复跑实测；含步骤 4 项、凭据 8 项、权限与聚合 5 项、能力与接入 21 项） |
+| 前端构建与单测 | TESTED | `vitest` 17 passed（4 文件）；`npm run build`（`tsc --noEmit && vite build`）通过 |
+| 数据库迁移 | TESTED | head = `0010_capability_registry`；`migrate upgrade` / `verify` 实测通过；库中 22 张表；`capability_catalog` 11 行、`tool_imports` 已随真实冒烟写入 1 行 |
+| 执行引擎（步骤 / 异步 / 状态机） | TESTED | `task_steps` 落库 4 步（策略/预检/Runner/证据），`step_started`+`step_finished` 事件成对；`/execute-async` 202 → 收敛 EXECUTED；状态机含 QUEUED/RUNNING/PARTIAL；启动收敛僵尸任务为 UNKNOWN；墙钟型 flaky 用例已改断言并单文件复跑 20 passed |
+| 凭据引用中心（后端） | TESTED | `credentials` 表 + 7 条接口；明文秘密字段一律 422；422 响应不再回显提交值（全局脱敏）；轮换/停用/可用性均有专项测试 —— **前端页面未接入，不计为完整功能** |
+| 环境连接测试（TCP） | TESTED | `POST /environments/{id}/connect-test` 真实 socket 连接：开放端口 passed 带耗时、关闭端口 failed 带错误、未登记主机 422；响应固定标注 `credential_used=false`，不做认证结论 |
+| 角色权限（管理员 / 观察者） | TESTED | 后端：`users.role` + 中间件统一拦截，观察用户所有写方法 403（登录/改密除外）。前端：顶栏显示"管理员/观察者只读"、观察者首页隐藏"新建测试项目"并显示只读说明。真实浏览器验收：dev-observer 登录后无新建按钮，文案正确 |
+| 管理员控制台聚合 | TESTED | `GET /admin/dashboard`、`/admin/system` 全部真实表计数，未实现模块显式 `implemented=false`。前端首页已消费该接口：真实浏览器验收显示"项目 1 / 环境 1 / 工具 3 / 环境 pending_check × 1 / 数据来源 9 张表"，创建项目后计数由 0 变 1 |
+| 攻方能力统一接口（A1） | TESTED | 迁移 `0010_capability_registry`；`/capabilities` 4 接口；真实冒烟三态齐备（`executed` / `not_implemented` / `error`）；观察者调用 403；21 条专项测试 |
+| 工具接入中心第一层（A3） | TESTED | 导入 → 静态识别 → 健康检查 → 审批注册全链路真实跑通（`IMP-3E2B490D36` → `adapter_ok` → `approved` → `TOOL-WEB-001`）；未过检查审批 422；观察者导入 403；**隔离试跑与前端页面未做** |
+| 开发监控（非产品） | TESTED | `development-monitor` 自测 48 passed；仅监听 `127.0.0.1:8787`；文件监听/测试采集/AI 任务/Git 采集 4 条已实测，浏览器端可视化验收未做 |
+| 开发工具链 | NOT_IMPLEMENTED | `development-tools/` 不存在；环境体检、仓库扫描、质量 gate、E2E 均无脚本（见 `DEV_INFRA_AUDIT.md`） |
+| CI 流水线 | BLOCKED | 仓库无 `.git/`、无 `.github/`，文档所述 GitHub Actions 运行记录在本机不可复核 |
+| 版本管理（Git） | BLOCKED | 无 `.git/`；`git init` 需用户批准（见 `NEXT_DEVELOPMENT_ROADMAP.md` §2.1） |
+
+## 5. 变更纪律
+
+1. 任何功能状态变化，必须同时更新本表对应行，禁止只在代码里改而不改矩阵。
+2. 只有**真实执行并通过**的测试才能标 `TESTED`，禁止按"代码写完了"直接标。
+3. 只有按 `攻方最终落地能力说明.md` 完成端到端验收（含证据路径）才能标 `VERIFIED`。
+4. 每次更新在下方追加一行记录。
+
+## 6. 更新记录
+
+| 日期 | 变更 | 依据 |
+| --- | --- | --- |
+| 2026-12-24 | 首次建立矩阵，48 项功能，依据仓库实测盘点 | `PROGRESS_GAP_ASSESSMENT.md` v2.0、后端 140 passed、前端 15 passed、45 条 API 路径实测 |
+| 2026-12-24 | 第二批次：基线更新为 152 passed / head 0008 / 20 张表；新增"凭据引用中心（后端）""环境连接测试（TCP）"两行 | 后端全量实测 152 passed；`migrate verify` at `0008_credentials`；`test_credentials.py` 8 passed |
+| 2026-12-24 | 第三批次：基线 157 passed / head 0009；新增"角色权限（后端）""管理员控制台聚合（后端）"两行 | 后端全量实测 157 passed；`migrate verify` at `0009_user_role`；`test_admin_permissions.py` 5 passed |
+| 2026-12-24 | 第三批次收尾：清掉两条误判源——① flaky 墙钟断言改为行为断言（不再按秒判超时）② 监控上报端把 `suite=frontend` 误交 pytest 解析器、把"Test Files 4 passed"记成 4 条通过；两处各补回归 | 修完复跑 `--suite all`：backend 157 passed / frontend **15 passed**（不再误报 4）/ monitor 48 passed，三者 exit 0 |
+| 2026-12-24 | 第三批次界面：首页消费 `/admin/dashboard`；顶栏与首页按 `role` 显示"管理员/观察者只读"、观察者隐藏新建入口；前端测试 15→17 | 真实浏览器验收（dev-admin / dev-observer 各登录一次）：管理员面板显示项目 1 / 环境 1 / 工具 3 / pending_check × 1 / 9 张来源表；观察者无"新建测试项目"、显示只读说明；`npm run build` 通过 |
+| 2026-12-24 | 第四批次：基线 178 passed / head 0010 / 22 张表；新增 AS-12、AS-13、TR-06、TR-07 四行，TR-05 明确"只落盘不执行"；基线新增"攻方能力统一接口""工具接入中心第一层"两行 | 后端全量实测 178 passed（复跑 131.24s）；`migrate verify` at `0010_capability_registry`；`test_capability_registry.py` 21 passed；真实 API 冒烟（uvicorn 8010 + 本机静态 8020）通过 |

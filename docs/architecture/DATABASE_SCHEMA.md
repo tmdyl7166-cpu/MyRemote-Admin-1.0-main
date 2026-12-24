@@ -1,0 +1,128 @@
+# 数据库结构与迁移说明（DATABASE_SCHEMA）
+
+> 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
+> 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
+> 迁移 head：`0010_capability_registry`（`migrate verify` 实测通过，2026-12-24 攻方能力目录 + 工具接入）
+
+---
+
+## 1. 关键事实
+
+| 项 | 实测值 |
+|---|---|
+| Alembic 版本 | 10 个：`0001_baseline_core` … `0007_task_steps`、`0008_credentials`、`0009_user_role`、`0010_capability_registry` |
+| ORM 模型表 | **20 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`） |
+| 库中实际表 | **22 张** = 20 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
+| 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 11 行（3 条 `available` + 8 条 `planned`） |
+| 裸 SQL 未纳管 | `migrations/001–013`，共 **13 个** SQL，运行库中**不存在**这些表 |
+| 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`） |
+| 中文 Windows 兼容 | **本轮修复**：`migrate.py` 以 UTF-8 读 `alembic.ini`（原实现用 Alembic 默认 locale 编码，GBK 下崩溃） |
+
+> 22 张表的构成（实测 `sqlite_master` 计数）：`alembic_version` + 19 张业务 ORM 表 + `capability_catalog` + `tool_imports` + `network_evidence`（有表无模型的历史死表，未接管也未删除）。
+
+---
+
+## 2. 实际表清单与列（22 张）
+
+> 方括号内为迁移后的真实行数。
+
+### 2.1 身份与权限
+
+| 表 | 列 |
+|---|---|
+| `users` [0] | id, username, email, password_hash, is_superuser, is_active, **role**（admin/observer）, date_joined, last_login |
+| `roles` [0] | id, name, description, is_system_role |
+| `permissions` [0] | id, name, codename, description |
+| `user_roles` [0] | user_id, role_id, assigned_at |
+
+### 2.2 项目 / 环境 / 目标
+
+| 表 | 列 |
+|---|---|
+| `test_campaigns` [0] | id, campaign_id, name, description, scope, status, start_date, end_date, created_by, created_at |
+| `test_environments` [0] | id, environment_id, name, env_type, isolation_level, project_id, status, config, network_cidr, description, created_by, created_at, updated_at, authorization_status, authorized_by, authorization_reference, authorization_expires_at, isolation_verified, last_check_status, last_check_at, isolation_evidence, isolation_verified_at, **credential_ref** |
+| `environment_targets` [0] | id, target_id, environment_id, name, target_type, address, port, path, protocol, enabled, notes, created_by, created_at, verified_ips, verified_at |
+| `environment_checks` [0] | id, check_id, environment_id, status, checks, results, checked_by, checked_at |
+| `credentials` [0] | id, credential_id, name, kind, provider, reference, username, description, secret_fingerprint, status, project_id, created_by, created_at, updated_at, rotated_at, last_used_at, last_used_by |
+
+> `credentials` 只保存**秘密的存放位置**（凭据管理器目标名 / 环境变量名 / 文件路径 / 外部说明），不保存密码、私钥、Token 明文；`test_environments.credential_ref` 存 `credentials.id`。
+
+### 2.3 场景 / 工具 / 任务
+
+| 表 | 列 |
+|---|---|
+| `attack_scenarios` [8] | id, scenario_id, name, category, version, description, execution_conditions, allowed_tools, authorization_requirement, expected_result, evidence_requirements, risk_level, status, created_by, created_at, updated_at |
+| `test_tools` [3] | id, tool_id, name, category, purpose, version, plugin_key, runtime, environment_requirements, authorization_requirement, resource_limits, timeout_seconds, execution_status, enabled, risk_level, created_at, updated_at |
+| `test_tasks` [0] | id, task_id, campaign_id, name, description, platform, scope, technique, status, ai_agent_id, approved_at, approved_by, started_at, completed_at, evidence_requirements, priority, created_at, environment_id, scenario_id, tool_id, target, created_by, updated_at, submitted_at, paused_at, reject_reason, policy_decision |
+| `task_executions` [0] | id, execution_id, task_id, runner_key, status, attempt_number, started_at, finished_at, output_summary, output, error, created_at |
+| `task_events` [0] | id, event_id, task_id, campaign_id, event_category, event_type, source, action, status, message, payload, evidence_ids, created_at |
+| `task_approvals` [0] | id, approval_id, task_id, action, actor_id, comment, created_at |
+| `task_steps` [0] | id, step_id, task_id, execution_id, step_no, name, status, started_at, finished_at, duration_ms, log_ref, error, created_at, updated_at |
+| `policy_evaluations` [0] | id, evaluation_id, task_id, campaign_id, stage, decision, checks, reasons, evaluated_by, created_at |
+
+### 2.4 证据
+
+| 表 | 列 |
+|---|---|
+| `evidence_records` [0] | id, evidence_id, task_id, event_id, marker_id, file_hash, file_size, data_type, access_status, transfer_status, received_at, original_hash_at_capture, hash_verification_status, source_platform, source_device_id, captured_at, captured_by, storage_location, storage_path, execution_id |
+| `network_evidence` [0] | id, evidence_id, task_id, event_id, request_method, request_url, request_headers, request_body_hash, response_status_code, response_headers, response_body_hash, received_at, received_data_hash, hash_match, direction, destination_ip, destination_domain |
+
+### 2.5 攻方能力与工具接入（0010 新增）
+
+| 表 | 列 |
+|---|---|
+| `capability_catalog` [11] | id, capability_key, name, category, attack_stage, kind, risk_level, runner_key, status, description, input_contract, output_contract, evidence_types, requires_authorization, created_at, updated_at |
+| `tool_imports` [1] | id, import_id, filename, stored_path, size_bytes, sha256, language, entrypoint, dependencies, risk_flags, capability_tags, declared_plugin_key, declared_category, status, health_check, reviewer, reviewed_at, notes, created_by, created_at |
+
+> `capability_catalog.status` 只有 `available` / `planned` 两种：`available` 必须绑定真实 `runner_key`（否则 `/capabilities/inventory` 会把它列入 `misconfigured_available_capabilities`）；`planned` 必须无 runner，调用时固定返回 `not_implemented`。
+> `capability_catalog.kind` 限定 `static_check` / `behavior_sim` / `isolated_validation`，用于区分"静态检查、行为模拟、隔离验证"，禁止用同一种执行方式冒充。
+> `tool_imports` 只登记上传文件的元信息与静态分析结论（`dependencies` / `risk_flags` / `capability_tags` 为 JSON），文件本体落 `var/tool_imports/<import_id>/`；`status` 取值 `pending_review` / `approved` / `rejected`；`health_check` 存 `adapter_ok` / `no_runner` / `not_adaptable` / `adapter_problem` 的结论与时间。**平台不执行导入文件**。
+
+### 2.6 框架表
+
+| 表 | 列 |
+|---|---|
+| `alembic_version` [1] | version_num |
+
+---
+
+## 3. 结构与代码的一致性问题
+
+| ID | 问题 | 影响 | 建议 |
+|---|---|---|---|
+| DB-1 | `network_evidence` 表存在（由 `0001` 创建），但 `backend/db/models.py` **无对应 ORM 模型**，全仓库除迁移外无任何读写代码 | 表是"死表"：网络证据无法入库，证据中心实际只覆盖 `evidence_records` | 要么补 ORM 模型 + 写入路径，要么在后续迁移中显式删除，不能长期悬空 |
+| DB-2 | `migrations/001–013`（钱包测试账户/测试链/合约注册表/钱包与 Permit 用例/签名审计/TRON 权限快照与事件/剪贴板事件/消息完整性/钱包安全报告/allowance 快照）**未纳入 Alembic** | 区块链与钱包安全子系统的数据层**完全不存在**；`BlockchainWalletPage` 因此只能是占位页 | 在链路模拟/钱包模块立项时统一纳入 Alembic 版本化，禁止再新增裸 SQL |
+| DB-3 | ~~无 `task_steps` 表~~ **已解决（2026-12-24，Phase 1.4）**：`0007_task_steps` 新增步骤表，执行器按"策略校验 / 执行前纵深校验 / Runner 执行 / 证据归档"逐步落库，步骤状态、耗时、错误、execution_id 均可查询 | 已消除 | 后续：前端任务页接入步骤时间线（P14-2） |
+| DB-4 | `test_tasks.status` 为自由文本，无数据库级约束；状态集合已补充 `QUEUED / RUNNING / PARTIAL`（`services/events.py`），但库层仍不校验 | 非法状态仍可被直接写入 | 后续用 `0008` 迁移加 CHECK 约束或状态字典表 |
+| DB-5 | `task_executions.output` 明文保存执行输出（`authz_runner` 会把凭据写进去） | 敏感信息落库，违反"不采集展示凭据"底线 | 输出入库前脱敏 + 单独加密字段/文件存储 |
+| DB-6 | 开发库默认落在仓库根 `test_database.db` | 与测试用例共用同名文件，易被误清空/误提交 | 改为 `data/dev.db` 并加入 `.gitignore`（已在忽略清单，但路径仍在根目录） |
+| DB-7 | `test_environments.credential_ref` 未加 FK 约束（SQLite `ALTER TABLE ADD COLUMN` 无法直接加外键） | 引用可能指向已被删除的凭据（接口返回 `credential: null`，不会崩溃，但存在悬挂引用） | 后续用 batch 迁移重建表补 FK，或在服务层加"引用存在性校验 + 清理任务"；当前由 `bind` 接口与查询时的 `db.get` 兜底 |
+
+---
+
+## 4. 迁移操作手册（实测可用）
+
+```powershell
+cd D:\D\MyRemote-Admin-1.0-main
+$py = ".\backend\venv\Scripts\python.exe"
+
+& $py -m backend.db.migrate head       # 代码 head：0010_capability_registry
+& $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
+& $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
+```
+
+**本轮实测记录**：
+
+- 0010 批次：`migrate head` → `0010_capability_registry`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224081504` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **22 张表**；`capability_catalog` 11 行、`tool_imports` 0 行（真实 API 冒烟后为 1 行，见 §2.5 方括号内实测值）。
+- 0009 批次：`migrate head` → `0009_user_role`；`migrate verify` → at head；`users.role` 已回填历史 `is_superuser=1` 账号为 `admin`。
+- 0008 批次：`migrate head` → `0008_credentials`；新增 `task_steps`、`credentials`。
+- 产物：仓库根 `test_database.db`（约 320KB），升级前自动备份为 `test_database.db.bak-<时间戳>`，均已由 `.gitignore` 覆盖。
+
+---
+
+## 5. 变更纪律（后续必须遵守）
+
+1. 任何表结构变更只能通过新增 `0011+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
+2. 每次迁移必须同时更新本文件（表/列/索引）与 `FEATURE_ACCEPTANCE_MATRIX.md` 中对应功能的"数据库状态"列。
+3. 迁移脚本必须可在中文 Windows 与 UTF-8 环境双向下执行（已由 `migrate.py` 的 UTF-8 载入保证）。
+4. 涉及敏感字段（凭据、Token、私钥）时，迁移中必须显式声明脱敏或加密存储策略。

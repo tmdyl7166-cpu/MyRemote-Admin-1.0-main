@@ -1,0 +1,207 @@
+"""AI Red Team - FastAPI 主入口
+
+启动方式（从仓库根目录执行，确保 ./test_database.db 指向根目录数据库）：
+    python3 -m backend.db.migrate     # 先迁移数据库到 head（部署步骤）
+    python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+
+启动顺序要求：先迁移（migrate），再启动 API。API 启动时只校验数据库结构版本，
+不会自动建表 / 改表；数据库未迁移或版本落后时直接拒绝启动并给出明确提示。
+"""
+
+from contextlib import asynccontextmanager
+
+import uvicorn
+from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+
+from backend.core.config import settings
+from backend.db.base import engine
+from backend.db.migrate import MigrationError, verify_database_revision
+from backend.services.execution_runner import reconcile_stale_executions
+from backend.core.security import decode_token, is_admin_user
+from backend.db.base import SessionLocal
+from backend.db.models import Users
+from backend.api.v1.auth import router as auth_router
+from backend.api.v1.projects import router as projects_router
+from backend.api.v1.environments import router as environments_router
+from backend.api.v1.scenarios import router as scenarios_router
+from backend.api.v1.tools import router as tools_router
+from backend.api.v1.tasks import router as tasks_router
+from backend.api.v1.evidence import router as evidence_router
+from backend.api.v1.events import router as events_router
+from backend.api.v1.credentials import router as credentials_router
+from backend.api.v1.admin import router as admin_router
+from backend.api.v1.capabilities import router as capabilities_router
+from backend.api.v1.tool_intake import router as tool_intake_router
+
+# 启动时校验通过的数据库结构版本（健康检查返回，便于确认实际运行版本）
+_SCHEMA_REVISION: str | None = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _SCHEMA_REVISION
+    # 非开发环境禁止使用开发占位 SECRET_KEY
+    if settings.ENVIRONMENT.lower() not in ("development", "test") and settings.is_weak_secret_key:
+        raise RuntimeError(
+            "SECRET_KEY 仍为开发占位值或强度不足；非开发环境必须在 backend/.env 中配置强随机密钥。"
+        )
+    # 表结构由 Alembic 迁移管理：启动时仅校验版本，未迁移 / 落后则拒绝启动
+    try:
+        _SCHEMA_REVISION = verify_database_revision()
+    except MigrationError as exc:
+        raise RuntimeError(
+            f"数据库结构校验失败：{exc}（当前环境 {settings.ENVIRONMENT}）。"
+            "请先执行 `python3 -m backend.db.migrate` 完成迁移，再启动 API。"
+        ) from exc
+    print(f"[startup] database schema revision verified: {_SCHEMA_REVISION}")
+    # Phase 1.4：收敛上次进程残留的 QUEUED/RUNNING 任务（标记 UNKNOWN，不假设成功）
+    try:
+        stale = reconcile_stale_executions()
+        if stale:
+            print(f"[startup] reconciled {stale} stale queued/running task(s) -> UNKNOWN")
+    except Exception as exc:  # noqa: BLE001 - 收敛失败不阻塞启动
+        print(f"[startup] stale execution reconcile skipped: {exc.__class__.__name__}: {exc}")
+    yield
+
+
+app = FastAPI(
+    title="AI Red Team API",
+    version="1.0.0",
+    description="安全攻防测试平台后端 API",
+    lifespan=lifespan,
+)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(request, exc: RequestValidationError):
+    """校验失败时不回显提交的值。
+
+    默认 FastAPI 会在 422 的 `input` / `ctx` 里原样回显请求体内容；若调用方误把密码、
+    Token 塞进某个字段，错误响应本身就成了泄密渠道（还可能被日志记录下来）。
+    这里只保留字段位置与原因，丢弃 `input` / `ctx`。
+    """
+    errors = []
+    for err in exc.errors():
+        errors.append({k: v for k, v in err.items() if k not in ("input", "ctx")})
+    return JSONResponse(status_code=422, content={"detail": errors})
+
+
+WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# 观察用户也需要的写操作：登录、（改自己的密码）。其余写操作一律拒绝。
+OBSERVER_ALLOWED_WRITE_PATHS = {
+    "/api/v1/auth/login",
+    "/api/v1/auth/change-password",
+}
+
+
+@app.middleware("http")
+async def observer_read_only_guard(request, call_next):
+    """观察用户全局只读：任何写方法在进入业务接口前被拦住。
+
+    为什么放在中间件：现有写接口分布在 60+ 条路由上，逐个加依赖容易漏；
+    这里按"方法 + 角色"统一判定，未认证/无效令牌仍由各接口的鉴权依赖返回 401。
+    """
+    path = request.url.path
+    if (
+        request.method in WRITE_METHODS
+        and path.startswith("/api/v1")
+        and path not in OBSERVER_ALLOWED_WRITE_PATHS
+    ):
+        auth_header = request.headers.get("authorization") or ""
+        if auth_header.lower().startswith("bearer "):
+            payload = decode_token(auth_header[7:].strip())
+            subject = payload.get("sub")
+            if subject:
+                db = SessionLocal()
+                try:
+                    user = db.get(Users, subject)
+                    if user is not None and not is_admin_user(user):
+                        return JSONResponse(
+                            status_code=403,
+                            content={"detail": "观察用户仅有查看权限，不能执行管理或写操作"},
+                        )
+                finally:
+                    db.close()
+    return await call_next(request)
+
+# CORS —— 仅允许 backend/.env 中明确配置的前端访问地址（不再使用 *）
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
+)
+
+
+def _db_ok() -> bool:
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        return True
+    except Exception:
+        return False
+
+
+def _health_payload():
+    ok = _db_ok()
+    if ok:
+        return {"status": "ok", "database": "ok", "schema_revision": _SCHEMA_REVISION}
+    return {"status": "unavailable", "database": "unavailable", "schema_revision": _SCHEMA_REVISION}
+
+
+@app.get("/health")
+def health_check():
+    """健康检查（根路径）—— 真实探测数据库连接"""
+    payload = _health_payload()
+    if payload["status"] == "ok":
+        return payload
+    return JSONResponse(status_code=503, content=payload)
+
+
+@app.get("/api/v1/health")
+def api_health_check():
+    """健康检查（前端 checkBackend() 实际请求路径）"""
+    payload = _health_payload()
+    if payload["status"] == "ok":
+        return payload
+    return JSONResponse(status_code=503, content=payload)
+
+
+@app.get("/api/v1/status")
+def api_status():
+    """API 状态 —— 反映真实已注册的服务（不硬编码占位）"""
+    return {
+        "api_version": "v1",
+        "services": [
+            "auth", "projects", "environments", "scenarios",
+            "tools", "tasks", "evidence", "events", "credentials", "admin",
+            "capabilities", "tool_intake",
+        ],
+        "database": "ok" if _db_ok() else "unavailable",
+        "environment": settings.ENVIRONMENT,
+    }
+
+
+# 挂载业务路由
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(projects_router, prefix="/api/v1")
+app.include_router(environments_router, prefix="/api/v1")
+app.include_router(scenarios_router, prefix="/api/v1")
+# 工具接入中心必须先于 tools_router：否则 /tools/imports 会被 /tools/{tool_ref} 抢先匹配
+app.include_router(tool_intake_router, prefix="/api/v1")
+app.include_router(tools_router, prefix="/api/v1")
+app.include_router(tasks_router, prefix="/api/v1")
+app.include_router(evidence_router, prefix="/api/v1")
+app.include_router(events_router, prefix="/api/v1")
+app.include_router(credentials_router, prefix="/api/v1")
+app.include_router(capabilities_router, prefix="/api/v1")
+app.include_router(admin_router, prefix="/api/v1")
+
+
+if __name__ == "__main__":
+    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000)

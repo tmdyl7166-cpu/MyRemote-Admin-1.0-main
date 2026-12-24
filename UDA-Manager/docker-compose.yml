@@ -1,0 +1,28 @@
+services:
+ db:
+  image: postgres:16-alpine
+  environment:
+   POSTGRES_DB: uda
+   POSTGRES_USER: uda
+   POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+  volumes: [uda_data:/var/lib/postgresql/data]
+  healthcheck:
+   test: ["CMD-SHELL","pg_isready -U uda -d uda"]
+   interval: 5s
+   timeout: 3s
+   retries: 20
+  restart: unless-stopped
+ api:
+  build: {context: ., dockerfile: deployment/Dockerfile}
+  environment:
+   UDA_ADMIN_USER: ${UDA_ADMIN_USER:-admin}
+   UDA_ADMIN_PASSWORD: ${UDA_ADMIN_PASSWORD:?Set UDA_ADMIN_PASSWORD}
+   UDA_JWT_SECRET: ${UDA_JWT_SECRET:?Set UDA_JWT_SECRET}
+   UDA_ENROLLMENT_TOKEN: ${UDA_ENROLLMENT_TOKEN:?Set UDA_ENROLLMENT_TOKEN}
+   UDA_DATABASE_URL: postgresql+psycopg://uda:${POSTGRES_PASSWORD}@db:5432/uda
+  ports: ["8080:8080"]
+  depends_on:
+   db: {condition: service_healthy}
+  restart: unless-stopped
+volumes:
+ uda_data:

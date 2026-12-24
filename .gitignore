@@ -1,0 +1,85 @@
+# === Python 环境与缓存 ===
+# 虚拟环境 (确保 venv/.venv 不被提交)
+.venv/
+venv/
+env/
+ENV/
+
+# Python 字节码与缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.distutils
+.build/
+
+# Pip 操作缓存
+pip-wheel/
+pip-cache/
+
+# === 日志与临时文件 ===
+# 应用日志
+*.log
+*.log-*
+*.log.*
+
+# 备份与临时文件
+*.bak-*
+*.bak
+*.backup
+*.tmp
+*.temp
+*.swp
+*~.*
+
+# SQLite 数据库文件 (运行时生成)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite3
+
+# === 前端构建与缓存 ===
+# Node.js / 前端依赖
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/.parcel/
+frontend/.nyc_output/
+frontend/.turbo/
+
+# === IDE 与编辑器缓存 ===
+# VS Code
+.vscode/
+*.code-workspace
+
+# .idea (PhpStorm / IntelliJ / PyCharm)
+.idea/
+
+# === 证据与上传目录 ===
+# 本地证据存储 (仅本地运行，不提交)
+evidence/
+backend/evidence/
+
+# === 其他 ===
+# 可选的本地 AI 运行时 (llama.cpp 源码/构建保持在 repo 外部)
+llama.cpp/
+
+# 工具导入落盘目录 (只存待审脚本，不入库)
+var/
+
+# 本地机密 (从不提交)
+backend/.env
+.env
+.env.*
+!.env.example
+
+# === 根目录通用忽略 ===
+# OS 生成的文件
+.DS_Store
+Thumbs.db
+ehthumbs.db
+ehthumbs.{db,Index}
+Icon
+
+# git 相关
+.git/

@@ -1,0 +1,25 @@
+{
+  "name": "UDA Shared Protocol",
+  "version": "1.0.0",
+  "description": "统一 Agent 与服务端/本地 SDK 的通信协议定义",
+  "endpoints": {
+    "register": "POST /api/v1/devices/register",
+    "heartbeat": "POST /api/v1/devices/heartbeat",
+    "poll_tasks": "GET /api/v1/devices/{device_id}/tasks",
+    "report_result": "POST /api/v1/tasks/{task_id}/result",
+    "check_grant": "GET /api/v1/authorization/devices/{device_id}/permissions/{permission}"
+  },
+  "message_types": [
+    "heartbeat",
+    "task_poll",
+    "task_result",
+    "screen_stream_offer",
+    "input_event",
+    "file_transfer_chunk",
+    "session_indicator"
+  ],
+  "auth": {
+    "device_token": "X-Device-Token header (设备注册后获得的 device_id)",
+    "enrollment_token": "X-Enrollment-Token header (仅注册时使用)"
+  }
+}

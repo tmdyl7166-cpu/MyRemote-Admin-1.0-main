@@ -1,0 +1,1 @@
+fastapi==0.115.12\nuvicorn[standard]==0.34.0\nsqlalchemy==2.0.38\npsycopg[binary]==3.2.5\nPyJWT==2.10.1\npasslib[bcrypt]==1.7.4\npytest==8.3.4\nhttpx==0.28.1\nrequests==2.32.3\n
