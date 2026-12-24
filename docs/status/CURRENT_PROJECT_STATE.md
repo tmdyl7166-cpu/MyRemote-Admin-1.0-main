@@ -20,9 +20,9 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 能力 | 状态 | 证据 |
 |---|---|---|
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...,"capabilities","tool_intake"]}` |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0011_environment_recognition`；`verify` → at head，exit 0；库中 22 张表（`test_environments` 新增 `recognition`、`recognized_at`） |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **193 passed, 0 failed**（2026-12-24 A2 批次复跑实测 281.35s，含 21 条能力/接入 + 7 条环境识别用例） |
-| 前端测试 | 通过 | `npm run test:ci` → **19 passed / 4 files**（118.86s；能力中心 2 条：真实目录渲染、观察者导入按钮禁用）；环境识别界面由浏览器实测而非单测 |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0012_reports`；`verify` → at head，exit 0；库中 23 张表（新增 `reports`，5 个索引；`reports` 表已 1 行真实报告） |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **199 passed, 0 failed**（2026-12-24 报告中心批次实测 147.81s；在 A2 的 193 条上新增报告 6 条） |
+| 前端测试 | 通过 | `npm run test:ci` → **20 passed / 4 files**（55.46s；新增报告页 2 条：真实列表+完整性自检、观察者隐藏生成入口） |
 | 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（25.18s）；`npx tsc --noEmit` 无输出；环境页新增识别抽屉（依赖/目标/能力三张表） |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
@@ -32,6 +32,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 角色权限 | 前后端均已落地 | `users.role`（admin/observer）；观察用户所有写方法 403；顶栏与首页按角色显示"管理员/观察者只读"，观察者无新建入口 |
 | 管理员控制台聚合 | 前后端已连通 | `GET /admin/dashboard`、`/admin/system` 真实表计数；首页"管理员控制台 · 真实聚合"面板已消费该接口，浏览器实测项目 1 / 环境 1 / 工具 3；截图 `docs/acceptance/` |
 | 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
+| 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown|html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
 | 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` 11 条（3 条真实可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求，422ms）；`planned` 能力返回 `not_implemented`；网络故障返回 `error` |
 | 工具接入中心 | 后端第一层，前端未接入 | `POST /tools/imports`（JSON/base64/本地路径，256 KiB 上限、sha256 幂等、只存不执行）+ 语言/依赖/风险识别 + `adapter_ok` 健康检查 + 管理员审批注册进 `test_tools` |
 | Git 版本管理 | **不可用（BLOCKED）** | 仓库无 `.git/`，`git status` 报 not a repository |
@@ -41,7 +42,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 3. 已实现的能力（按层）
 
-### 3.1 后端（79 个路由装饰器 / 运行态 68 条 path）
+### 3.1 后端（83 个路由装饰器 / 运行态 72 条 path）
 
 - 身份与权限：JWT 登录、`/auth/me`（含 `role`）、`role=admin/observer`；观察者写操作由中间件统一 403。
 - 项目管理：`/projects` 全 CRUD。
@@ -67,12 +68,12 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 ### 3.3 前端（20 条路由 / 18 个页面）
 
 - 已接真实 API 的 11 个页面：登录、Dashboard、项目、环境、攻击模拟、任务、工具、证据、策略、设置、**攻方能力中心**（`/capabilities`）。
-- **占位页 7 个**（`ModuleStatusPage`）：区块链钱包、防御情报、链接模拟、优化中心、报告、测试应用工厂、漏洞分析。
+- **占位页 6 个**（`ModuleStatusPage`）：区块链钱包、防御情报、链接模拟、优化中心、测试应用工厂、漏洞分析（`/reports` 已替换为真实报告中心）。
 - 无 mock 业务数据、无假写入入口；后端缺口在页面上如实标注。
 
 ### 3.4 数据层
 
-- 20 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 22 张**（head `0011_environment_recognition`）。
+- 21 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 23 张**（head `0012_reports`）。
 - 本轮新增 `capability_catalog`（11 行种子）、`tool_imports`（导入登记，只存元信息与静态分析结论）。
 - 13 个钱包相关裸 SQL **未纳管**，钱包子系统无库表。
 - 详见 `DATABASE_SCHEMA.md`。
@@ -128,8 +129,8 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 ## 6. 与"最终落地声明"的差距（摘要，详见 `DEVELOPMENT_GAP_ANALYSIS.md`）
 
 - 阶段定位：声明书要求 A→F 六阶段，当前处于 **阶段 B 中段**（执行骨架刚成形，远未到多 Runner、多平台、报告与优化）。
-- 端到端十步流程（§26.6）：**只走通 4 步**（建项目→建环境→建场景→建任务），审批后真实执行→证据归档→报告→复验链未全通。
-- 缺失的整块能力：链接模拟、测试应用工厂、漏洞分析、防御情报集成、优化中心、钱包安全、报告导出、AI 辅助（按新原则**后置**）。
+- 端到端十步流程（§26.6）：**已在真实任务上走通 10 步**（授权登记→环境检查/激活→目标固定→建任务→审批→异步执行→4 步落库→证据哈希→报告生成/导出）；缺的是统一发现模型与防御事件关联。
+- 缺失的整块能力：链接模拟、测试应用工厂、漏洞分析、防御情报集成、优化中心、钱包安全、统一发现模型、防御事件关联、AI 辅助（按新原则**后置**）；报告导出已完成。
 
 ---
 

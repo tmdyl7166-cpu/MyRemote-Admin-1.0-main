@@ -78,8 +78,9 @@
 | EC-01 | Evidence Center | 执行证据采集与哈希 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `services/evidence_service.py`、`test_evidence_service.py` |
 | EC-02 | Evidence Center | 证据与任务 / 隔离环境关联（0006 迁移） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `alembic` `0006_isolation_evidence_link`；`/health` 返回该 revision |
 | EC-03 | Evidence Center | 证据链完整性校验 | NOT_IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | 有 SHA-256 存储，但无链式校验接口与篡改检测测试 |
-| EC-04 | Evidence Center | 证据导出与报告生成 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `ReportsPage.tsx` 为占位页；后端无报告生成器 |
+| EC-04 | Evidence Center | 证据导出与报告生成 | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 报告中心（第 10 步）已落地：`reports` 表 + `POST /tasks/{ref}/reports` + Markdown/HTML 导出；报告内容全部取自真实执行记录与证据哈希，详见 EC-06 |
 | EC-05 | Evidence Center | 证据中心页面 | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `EvidenceCenterPage.tsx` |
+| EC-06 | Evidence Center | 测试报告中心（第 10 步：生成 / 详情 / 历史 / 导出） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 迁移 `0012_reports`（`reports` 表 + 5 索引）；`POST /tasks/{task_ref}/reports`（仅管理员，非 EXECUTED→409）、`GET /reports`（按项目/任务筛选，非管理员仅见自己项目或自己生成的报告）、`GET /reports/{ref}`、`GET /reports/{ref}/download?format=markdown|html`；报告内 `integrity` 自检 6 项（任务 EXECUTED / 执行记录 / 执行归属 / 步骤完成 / 证据哈希 / 证据归属）；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `content_hash=06d88005…`），Markdown 3060 B、HTML 5182 B；6 条专项测试 + 前端 20 passed；截图 `docs/acceptance/reports-center-20261224.png` |
 | OC-01 | Optimization Center | 优化建议生成 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无规则/模型 |
 | OC-02 | Optimization Center | 历史执行指标统计 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无聚合表与统计接口 |
 | OC-03 | Optimization Center | 优化中心页面 | IN_PROGRESS | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | `OptimizationCenterPage.tsx` 为占位页 |
@@ -93,12 +94,13 @@
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
-| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **193 passed / 0 failed / 281.35s**（2026-12-24 A2 批次复跑实测；含步骤 4 项、凭据 8 项、权限与聚合 5 项、能力与接入 21 项、环境识别 7 项） |
-| 前端构建与单测 | TESTED | `npm run test:ci` → **19 passed / 4 files**（118.86s）；`npm run build`（`tsc --noEmit && vite build`）通过（25.18s）；`npx tsc --noEmit` 无输出 |
-| 数据库迁移 | TESTED | head = `0011_environment_recognition`；`migrate upgrade`（迁移前自动备份 `test_database.db.bak-20261224123101`）实测通过；库中 22 张表（未新增表，只给 `test_environments` 加两列）；`capability_catalog` 11 行、`tool_imports` 1 行、`environment_targets` 2 行 |
+| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **199 passed / 0 failed / 147.81s**（2026-12-24 报告中心批次复跑实测；在 A2 的 193 条之上新增报告 6 条） |
+| 前端构建与单测 | TESTED | `npm run test:ci` → **20 passed / 4 files**（55.46s）；`npm run build`（`tsc --noEmit && vite build`）通过（21.72s）；`npx tsc --noEmit` 无输出 |
+| 数据库迁移 | TESTED | head = `0012_reports`；`migrate upgrade`（迁移前自动备份 `test_database.db.bak-20261224131933`）实测通过；库中 23 张表（新增 `reports`）；`reports` 1 行、`capability_catalog` 11 行、`tool_imports` 1 行、`environment_targets` 2 行 |
 | 执行引擎（步骤 / 异步 / 状态机） | TESTED | `task_steps` 落库 4 步（策略/预检/Runner/证据），`step_started`+`step_finished` 事件成对；`/execute-async` 202 → 收敛 EXECUTED；状态机含 QUEUED/RUNNING/PARTIAL；启动收敛僵尸任务为 UNKNOWN；墙钟型 flaky 用例已改断言并单文件复跑 20 passed |
 | 凭据引用中心（后端） | TESTED | `credentials` 表 + 7 条接口；明文秘密字段一律 422；422 响应不再回显提交值（全局脱敏）；轮换/停用/可用性均有专项测试 —— **前端页面未接入，不计为完整功能** |
 | 环境识别（A2） | TESTED | 真实 HTTP 指纹（`Server: SimpleHTTP/0.6 Python/3.12.10`、标题 `Directory listing for /`）+ 依赖状态 + 11 条能力逐条可执行性判定；7 条专项测试（可达/不可达/观察者 403/404/停用 409/凭据缺口/无目标告警）；浏览器 dev-admin 实测识别成功并渲染结果面板 |
+| 测试报告中心（第 10 步） | TESTED | `reports` 表 + 4 条接口；真实生成 `RPT-19FA11904A`（`TASK-0D17D035`，4 步 / 2 证据，`integrity.passed=true`，`content_hash` 与内容自洽）；Markdown/HTML 导出可用；观察者生成 403、越权查看 403、未执行任务 409、重复生成保留历史；前端 `/reports` 页浏览器实测列表与完整性自检（截图 `docs/acceptance/reports-center-20261224.png`） |
 | 环境连接测试（TCP） | TESTED | `POST /environments/{id}/connect-test` 真实 socket 连接：开放端口 passed 带耗时、关闭端口 failed 带错误、未登记主机 422；响应固定标注 `credential_used=false`，不做认证结论 |
 | 角色权限（管理员 / 观察者） | TESTED | 后端：`users.role` + 中间件统一拦截，观察用户所有写方法 403（登录/改密除外）。前端：顶栏显示"管理员/观察者只读"、观察者首页隐藏"新建测试项目"并显示只读说明。真实浏览器验收：dev-observer 登录后无新建按钮，文案正确 |
 | 管理员控制台聚合 | TESTED | `GET /admin/dashboard`、`/admin/system` 全部真实表计数，未实现模块显式 `implemented=false`。前端首页已消费该接口：真实浏览器验收显示"项目 1 / 环境 1 / 工具 3 / 环境 pending_check × 1 / 数据来源 9 张表"，创建项目后计数由 0 变 1 |
@@ -127,3 +129,4 @@
 | 2026-12-24 | 第三批次界面：首页消费 `/admin/dashboard`；顶栏与首页按 `role` 显示"管理员/观察者只读"、观察者隐藏新建入口；前端测试 15→17 | 真实浏览器验收（dev-admin / dev-observer 各登录一次）：管理员面板显示项目 1 / 环境 1 / 工具 3 / pending_check × 1 / 9 张来源表；观察者无"新建测试项目"、显示只读说明；`npm run build` 通过 |
 | 2026-12-24 | A2 批次：基线 193 passed / head 0011；AS-08、AS-09 由 NOT_IMPLEMENTED 更正为 TESTED（此前矩阵与真实 `task_steps`/`execute-async` 不一致，本轮按实测更正）；新增 AS-14「环境连接与识别」行与「环境识别（A2）」基线段 | 后端全量 193 passed（281.35s）；`test_environment_recognition.py` 7 passed；`test_migrations.py` HEAD 改 0011 并断言两列；真实 API 识别 `ENV-D003D8BE` + 浏览器识别成功；`npm run build` 通过 |
 | 2026-12-24 | 第四批次：基线 178 passed / head 0010 / 22 张表；新增 AS-12、AS-13、TR-06、TR-07 四行，TR-05 明确"只落盘不执行"；基线新增"攻方能力统一接口""工具接入中心第一层"两行 | 后端全量实测 178 passed（复跑 131.24s）；`migrate verify` at `0010_capability_registry`；`test_capability_registry.py` 21 passed；真实 API 冒烟（uvicorn 8010 + 本机静态 8020）通过 |
+| 2026-12-24 | 报告中心批次：基线 199 passed / head 0012 / 23 张表；EC-04 由 IN_PROGRESS 升为 TESTED；新增 EC-06「测试报告中心」行与「测试报告中心（第 10 步）」基线段 | 后端全量 199 passed（147.81s）；`test_reports.py` 6 passed；`test_migrations.py` HEAD 改 0012 并断言 `reports` 表与索引；真实 API 生成 `RPT-19FA11904A` + 下载 md/html；前端 20 passed、build 通过；浏览器 dev-admin 实测 `/reports` 列表与详情完整性自检 |

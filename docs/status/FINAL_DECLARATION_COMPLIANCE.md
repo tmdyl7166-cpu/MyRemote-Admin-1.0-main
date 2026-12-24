@@ -9,16 +9,16 @@
 
 ## 0. 结论（先看这一段）
 
-**一句话判定：平台骨架、攻方能力目录、工具接入第一层、A2 环境识别已真实跑通；任务级端到端（建任务→审批→异步执行→4 步落库→证据哈希）已真实跑通至第 9 步，仍缺第 10 步报告生成与 2.8 运维、2.9 完整验收。**
+**一句话判定：平台骨架、攻方能力目录、工具接入第一层、A2 环境识别、第 10 步报告中心（生成 / 详情 / 历史 / Markdown+HTML 导出）已真实跑通；十步管理员流程已完整走通（`TASK-0D17D035` → `EXECUTED` → `RPT-19FA11904A`）；仍缺 2.8 运维、统一发现模型、防御事件关联，因此 2.9 完整验收仍未达标。**
 
 | 维度 | 现状 | 判定 |
 |---|---|---|
-| 九条最终定位 | 达标 3 条、部分 4 条、未达标 2 条 | 未达成"最终完成标准"，但 2.4 环境识别已由「未达标」升为「部分」 |
+| 九条最终定位 | 达标 3 条、部分 4 条、未达标 2 条 | 未达成"最终完成标准"；2.4 环境识别、2.6 监控仍为部分 |
 | 攻方能力 A1–A11 | A1 完成、A2 完成（被动识别层）、A3 完成第一层、A4–A11 未实现 | 完成 2.5 / 11 |
-| 功能验收矩阵 | 52 项：22 达成 / 9 部分 / 21 未开始 → **40.9%** | 阶段 B 中段 |
+| 功能验收矩阵 | 53 项：24 达成 / 8 部分 / 21 未开始 → **42.5%** | 阶段 B 中段 |
 | 可执行能力 | 11 条能力中 3 条绑真实 runner，8 条如实标 `planned`；识别结果给出「当前环境可执行 2 项」 | 能力调用与任务执行均已实测 |
-| 任务级端到端 | **已跑通 9/10 步**（`TASK-0D17D035` → `EXECUTED`，4 步、1 执行、证据 `EV-8A9DF6549077`）；第 10 步报告未实现 | 可复现，未完成最终验收 |
-| 代码与测试 | 68 个 API 路径、79 个路由装饰器、22 张表；后端 **193** / 前端 19 / 监控 48 全绿 | 可运行、可回归 |
+| 任务级端到端 | **已跑通 10/10 步**（`TASK-0D17D035` → `EXECUTED` → `RPT-19FA11904A`，4 步、1 执行、2 证据、Markdown/HTML 导出） | 可复现；报告数据与执行记录逐项一致 |
+| 代码与测试 | 72 个 API 路径、83 个路由装饰器、23 张表；后端 **199** / 前端 20 / 监控 48 全绿 | 可运行、可回归 |
 | Git / CI | 仓库无 `.git/`，无 workflow | BLOCKED |
 
 **最重要的新发现（本轮实测）**：不是"没做任务功能"，而是**任务创建时的策略检查按设计拒绝了本次执行**——项目未登记授权信息（`project_authorization`）、环境未激活（`environment_active`）、目标未固定解析地址（`target_dns_pinned`，`verified_ips` 为空）、工具要求环境已通过隔离校验、场景要求的环境类型为 `container/isolated_network/vm` 而当前是 `local`。另外实测确认：任务的 `target` 字段必须传**已登记目标 ID**，传 URL 会被判"目标未登记"。
@@ -36,7 +36,7 @@
 | 未达标 | 无实现，或仅有文字设计 |
 | BLOCKED | 受外部条件限制（缺 Git、缺真实靶场、缺凭据）无法验证 |
 
-完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（52 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
+完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（53 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
 
 ---
 
@@ -45,7 +45,7 @@
 ### 2.1 产品形态：管理员自用的授权安全测试与防御验证平台（不做第三方交付、不做安装包、不做 SaaS 多租户）
 
 - 现状：仓库内无打包/安装器工程（无 PyInstaller/Inno Setup/NSIS 脚本）、无租户表、无计费与开户流程；服务以 `uvicorn` + `vite` 本机运行。
-- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 22 张表中无 `tenant`/`plan`/`subscription` 类表。
+- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 23 张表中无 `tenant`/`plan`/`subscription` 类表。
 - 判定：**达标（范围已按此收敛）**。但"长期运行"侧的服务管理、备份恢复尚未建设（见 2.8）。
 
 ### 2.2 用户权限：管理员全权 + 观察用户只读
@@ -58,7 +58,7 @@
 
 - 现状：`/admin/dashboard` 返回全真实计数（项目/环境/目标/任务/工具/凭据/能力），未实现模块显式 `implemented=false`；前端 Dashboard 顶部聚合面板接此接口；新增 `/capabilities` 攻方能力中心（能力目录 + 真实调用 + 工具导入/审批）。
 - 缺口：18 个页面中 **7 个仍是占位页**（BlockchainWallet、DefenseIntelligence、LinkSimulation、OptimizationCenter、Reports、TestApplicationFactory、VulnerabilityAnalysis）；任务页未接 `/steps` 与 `/execute-async`；凭据中心无前端页面；环境页无"识别/激活"动作。
-- 证据：`app.openapi()` 68 条路径；前端 20 条路由 / 18 个页面 / 7 个占位（`ModuleStatusPage`）。
+- 证据：`app.openapi()` 72 条路径；前端 20 条路由 / 19 个真实页面 / 6 个占位（`ModuleStatusPage`；`/reports` 已换成真实页）。
 - 判定：**部分**。
 
 ### 2.4 环境连接中心：动态添加本地/远程 Windows、Linux、Web、API、Docker、VM、移动设备，登记后自动做连接检查、系统识别、依赖检查、能力识别、给出可用 Runner 与工具
@@ -77,7 +77,7 @@
 
 ### 2.6 实时监控：环境连接、节点、工具、队列、步骤、日志、错误、证据生成、API 调用、外部模块健康
 
-- 现状：任务事件流（`/tasks/{ref}/events`、`/executions`、`/status`）、执行步骤表 `task_steps`、4 worker 线程池与 `reconcile_stale_executions`；独立监控子项目 `development-monitor`（只监听 127.0.0.1:8787，SSE/WS + 矩阵计分，48 项测试通过；矩阵更新后监控实测 `overall=40.9`、52 项、0 告警）。
+- 现状：任务事件流（`/tasks/{ref}/events`、`/executions`、`/status`）、执行步骤表 `task_steps`、4 worker 线程池与 `reconcile_stale_executions`；独立监控子项目 `development-monitor`（只监听 127.0.0.1:8787，SSE/WS + 矩阵计分，48 项测试通过；矩阵更新后监控实测 `overall=42.5`、53 项、0 告警）。
 - 缺口：工具调用级实时流未接；前端无实时日志页（任务页未接 steps/events）；监控子项目是开发期工具，不是产品内监控页。
 - 判定：**部分**。
 
@@ -94,8 +94,8 @@
 
 ### 2.9 最终完成标准：管理员从统一控制台动态添加授权环境、连服务器、登记目标、接工具、配接口、建计划、排节点、启任务、看过程、收证据、管发现、关联防御事件、出报告；观察者全程只读；全部经真实环境/API/任务/完整流程验收
 
-- 现状（见第 4 节）：P0 解锁后十步中 **1–9 步已真实跑通**（含任务审批、异步执行、4 步落库、证据归档与 SHA-256），**第 10 步「出报告」未实现**（无 `reports` 表、`/reports` 为占位页）；「管发现」「关联防御事件」仍无模型。
-- 判定：**未达标**（差报告、发现、防御事件三块）。
+- 现状（见第 4 节）：十步 **1–10 步全部真实跑通**（含任务审批、异步执行、4 步落库、证据归档与 SHA-256、报告生成与 Markdown/HTML 导出）；报告内 `integrity` 自检 6 项全通过，导出文件可由管理员下载。「管发现」（统一发现模型）与「关联防御事件」仍无模型。
+- 判定：**未达标**（差发现模型与防御事件关联两块；报告已不再是缺口）。
 
 **九条汇总：达标 3 条（2.1 范围、2.2 权限、2.7 独立性）、部分 4 条（2.3 控制台、2.4 环境识别、2.5 接入、2.6 监控）、未达标 2 条（2.8 运维、2.9 最终完成标准）。**
 
@@ -114,8 +114,8 @@
 | A7 | 移动设备测试 | 未实现 | 否 | 目录占位：`mobile.android_app_static`、`mobile.ios_device_check` | ADB/iOS 设备识别、APK 静态分析、权限与网络配置检查 |
 | A8 | 公开威胁模拟库 | 未实现 | 否 | 目录占位：`vuln.public_threat_template` | 威胁条目字段、公开来源核实、模板化调度 |
 | A9 | 攻击链编排 | 未实现 | 否 | 目录占位：`chain.orchestration`；任务已有 `task_steps` 骨架 | 多步骤 DAG、条件、单步重跑、多次结果对比 |
-| A10 | 防御联动与证据 | 部分 | 部分 | `evidence_records` 表、`/tasks/{ref}/evidence`、任务事件流 | 证据产物落盘、告警/拦截关联、报告生成（`reports` 表不存在） |
-| A11 | 全系统集成验收 | 未达成 | 部分 | 十步中 1–9 步已真实跑通（含证据哈希），第 10 步报告缺失 | 报告生成（`reports` 表 + `/reports` 页）、发现模型、防御事件关联 |
+| A10 | 防御联动与证据 | 部分 | 部分 | `evidence_records` 表、`/tasks/{ref}/evidence`、任务事件流；`reports` 表 + 报告中心（生成/详情/历史/Markdown+HTML 导出，`integrity` 自检） | 告警/拦截关联（防御侧数据源未接入） |
+| A11 | 全系统集成验收 | 部分 | 部分 | 十步 1–10 步全部真实跑通：`TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity.passed=true`），报告页浏览器实测 | 统一发现模型、防御事件关联、2.8 运维能力 |
 
 **可直接执行的能力（3 条，全部为隔离验证类）**：`web.http_baseline`（真实 HTTP 探测，最多 2 请求 / 5 s 超时）、`identity.authz_matrix`、`data.integrity_probe`（后两条经任务执行器调用）。
 
@@ -174,7 +174,7 @@
 | 7 | 异步执行 | 通过 | `/execute-async` → **202**；状态 `ATTEMPTED → EXECUTED` |
 | 8 | 步骤与日志 | 通过 | `/steps` 4 条（`STEP-7C21F43ECD54` 策略校验 53ms，`log_ref=policy_evaluation_id=POL-4BB9E323DA81`） |
 | 9 | 执行与证据 | 通过 | `/executions` 1 条 `EXE-4D5A300E26CF`（`executed`，`output_summary="Web 基础安全配置检查完成：1 项通过，7 项未通过（共 8 项）"`，目标 `http://127.0.0.1:8020`）；`/evidence` 2 条：`EV-8A9DF6549077`（`raw_http_response`，`file_hash=856f5a4b…1860`）、`EV-EFFE4E8BB204`（`web_security_findings`），同属该执行；`/result` → `EXECUTED / executed=true` |
-| 10 | 生成报告 | **未实现** | 无 `reports` 表，`/reports` 为占位页 |
+| 10 | 生成报告 | **通过（201）** | `POST /tasks/TASK-0D17D035/reports` → `RPT-19FA11904A`：4 步 / 2 证据 / `integrity.passed=true` / `content_hash=06d88005…`；`GET /reports/{ref}/download?format=markdown|html` → 200（3060 B / 5182 B） |
 
 ### 4.3 A2 环境识别实测（2026-12-24 12:49）
 
@@ -189,13 +189,13 @@
 
 ## 5. 功能完成度（唯一数据源）
 
-`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 52 项，加权 **40.9%**（22 达成 / 9 部分 / 21 未开始）。
+`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 53 项，加权 **42.5%**（24 达成 / 8 部分 / 21 未开始）。
 
 | 子系统 | 项数 | 达成 | 部分 | 未开始 | 完成度 |
 |---|---|---|---|---|---|
 | Attack Simulation（攻方能力） | 14 | 13 | 1 | 0 | 78.6% |
 | Tool Registry（工具注册/接入） | 7 | 6 | 0 | 1 | 68.6% |
-| Evidence Center（证据） | 5 | 3 | 2 | 0 | 67.0% |
+| Evidence Center（证据） | 6 | 5 | 0 | 1 | 76.7% |
 | Optimization Center | 3 | 0 | 1 | 2 | 11.7% |
 | Link Simulation | 4 | 0 | 1 | 3 | 8.8% |
 | Test Application Factory | 4 | 0 | 1 | 3 | 8.8% |
@@ -211,10 +211,10 @@
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **68** 条（含新增 `/environments/{env_id}/recognize`）；`@router.*` 装饰器 **79** 个；服务分组 12 个 |
-| 数据 | 迁移 head `0011_environment_recognition`；**22 张表**（20 ORM + `alembic_version` + 无模型死表 `network_evidence`），`test_environments` 新增 `recognition`/`recognized_at` 两列 |
+| API | `app.openapi()['paths']` **72** 条（含 `/tasks/{task_ref}/reports`、`/reports`、`/reports/{report_ref}`、`/reports/{report_ref}/download`）；`@router.*` 装饰器 **83** 个；服务分组 13 个（`/api/v1/status` 已含 `reports`） |
+| 数据 | 迁移 head `0012_reports`；**23 张表**（21 ORM + `alembic_version` + 无模型死表 `network_evidence`），新增 `reports`（`report_id`/`content`/`content_hash`/`step_count`/`evidence_count` + 5 索引）；`reports` 表 1 行 |
 | 数据量 | 项目 1、环境 1（active）、目标 2（1 启用）、任务 2（1 `EXECUTED` / 1 `PLANNED`）、步骤 4、执行 1、证据 2、工具 3、能力 11、场景 8、导入 1、用户 2 |
-| 测试 | 后端 **193 passed / 281.35 s**；前端 **19 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（25.18 s） |
+| 测试 | 后端 **199 passed / 147.81 s**（新增 `test_reports.py` 6 条）；前端 **20 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（21.72 s） |
 | 前端 | 20 条路由 / 18 页 / 7 个占位页；环境页新增识别按钮与结果抽屉（依赖/目标/能力），`tsc` 与浏览器实测均通过 |
 | 能力 | 11 条（3 `available` + 8 `planned`），`runner_available` 与 `executable` 双字段防"看起来能跑" |
 | 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |
@@ -230,7 +230,7 @@
 | R-3 | P0 | ~~项目授权信息无录入接口~~ | 任何项目都无法通过创建前策略 | **接口已可用**（`POST /projects/{id}/authorization`，实测 200）；**界面录入仍缺**，管理员只能用 API |
 | R-4 | P1 | 场景类型声明不含 `local` | 本地环境走场景需靠 `_local_isolated_equivalent` 等同等效放行 | 已可放行（实测 `scenario_conditions` 通过）；界面尚未明确提示「local 属等同等效」，仍需产品决策 |
 | R-5 | P1 | `authz_runner` 明文凭据写入 `task_executions.output` | 违反"不展示凭据"约束 | 待修 |
-| R-6 | P1 | 13 个钱包裸 SQL 未纳管、`reports` 表不存在 | 报告与钱包能力无实现 | 待办 |
+| R-6 | P2 | 13 个钱包裸 SQL 未纳管 | 钱包链上能力无实现（报告中心已解除本条） | 待办 |
 | R-7 | P1 | 工具导入无隔离试跑、导入详情无页面 | A3 只到"适配关系注册" | 待办 |
 | R-8 | P2 | 7 个占位页、任务页未接 steps/events、凭据中心无页面 | 控制台不完整 | 待办 |
 | R-9 | P2 | `import_id` 与 `{import_ref}` 命名不一致；`GET /tools/imports/{ref}` 无前端 | 接口口径不统一 | 待办 |
@@ -253,7 +253,7 @@
 6. **A4 网络与域名测试**：第一条真实 runner（端口与服务识别，限定授权 CIDR、限速、留证据），走 A1 统一契约。
 7. **A2 主动连接器**：SSH/Agent 远程主机纳管、Docker/VM 自动发现、移动设备识别，与现有被动识别合并成独立「连接中心」页。
 8. **A9 编排**：在 `task_steps` 基础上做多能力 DAG、单步重跑、结果对比。
-9. **A10 报告与发现**：`reports` 表 + 生成接口 + `/reports` 页替换占位；发现（finding）模型；防御事件关联。
+9. **A10 发现与防御关联**：发现（finding）统一模型与页面；防御事件关联（告警/拦截）。报告中心已落地，不再是缺口。
 10. **2.8 运行维护**：Windows 服务托管、SQLite 定时备份与恢复演练、升级回滚流程。
 11. **R-2 Git 基线**：`git init -b main` + 首次基线提交（需管理员授权）。
 
@@ -262,7 +262,7 @@
 ## 9. 可复现命令
 
 ```powershell
-# 后端测试（193 项）
+# 后端测试（199 项）
 cd D:\D\MyRemote-Admin-1.0-main
 .\backend\venv\Scripts\python.exe -m pytest backend\tests -q
 
@@ -272,7 +272,7 @@ cd D:\D\MyRemote-Admin-1.0-main
 # 前端
 cd frontend; npm run test:ci; npm run build
 
-# 监控（矩阵解析，应为 52 项 / 40.9%）
+# 监控（矩阵解析，应为 53 项 / 42.5%）
 cd ..\development-monitor; .\.venv\Scripts\python.exe -m pytest -q
 
 # 路由与能力事实
@@ -285,8 +285,8 @@ $env:PYTHONPATH="D:\D\MyRemote-Admin-1.0-main"
 ## 10. 附：本报告的自我限制
 
 - 第 4 节 4.1 是 P0 解锁前的首轮（第 5 步被拒），4.2 是解锁后的复测（1–9 步真实跑通）。两轮都保留原始结论，未改写历史。
-- 4.2 的第 10 步「生成报告」**未实现**，报告里没有伪造报告字段；证据 2 条同属 `EXE-4D5A300E26CF`（原始 HTTP 响应 + 发现集），不是两次执行。
+- 4.2 的第 10 步「生成报告」已于同批次补齐并实测（`RPT-19FA11904A`）：报告内容全部来自真实执行记录与证据哈希，`integrity` 6 项自检通过，未写入任何手填结论；证据 2 条同属 `EXE-4D5A300E26CF`（原始 HTTP 响应 + 发现集），不是两次执行。
 - A2 的「识别」与「激活」是两件事：识别只写 `recognition`，激活只由 `/check` 决定。界面文案与测试都按这个口径断言。
 - 能力层"可执行"的证据来自真实 HTTP 调用（`web.http_baseline` 对 8020 返回 `executed`、HTTP 200、1 次请求），不等于任务层可执行。
-- 52 项矩阵与 40.9% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
+- 53 项矩阵与 42.5% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
 - 观察者只读的"人工验收签字"未做，只能给自动化与实测证据。
