@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
-// AI Red Team 管理后台（独立前端）
+// 夜灵 AI 全球攻防 管理后台（独立前端）
 // API 地址通过 VITE_API_BASE_URL 配置（默认 /api/v1，开发服务器代理到 http://localhost:8000）。
 export default defineConfig({
   plugins: [react()],

@@ -72,7 +72,7 @@ export default function LoginPage() {
               ART
             </span>
             <div>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>AI Red Team</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>夜灵 AI 全球攻防</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
                 安全攻防模拟与防御验证平台
               </div>

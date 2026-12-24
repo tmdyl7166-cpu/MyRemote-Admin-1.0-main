@@ -266,17 +266,31 @@
 
 ---
 
+### 4.9 设备测试中心、限制中心与普通用户（2026-12-24 真机）
+
+| 项 | 现状 |
+|---|---|
+| 数据结构 | `0018_redteam_lab` 建 `lab_devices` / `lab_consents` / `lab_tasks` / `lab_events` / `platform_limits` 并给 `users` 加 `permissions`（38 张表）；`0019_recon_cookie_redirect` 只追加 2 条能力行 |
+| 接口 | `/redteam` 15 条（guide、portal detect/download、devices 增查、heartbeat、consents 授予/全撤销、tasks 建查领完、events）；`/admin/limits` 3 条 + `/admin/permissions` 1 条，仅超级管理员 |
+| 授权模型 | 范围 `photo/contact/file` 逐项授予、可单撤可全撤；任务四道闸门（类型 → 在线 → 已授权 → 排队上限）；完成前复查授权，被撤销即 `REJECTED` |
+| 真机验证 | `LD-C0600CBA` 登记 → 授予 photo → Windows 代理真机 `--once` 心跳 ONLINE → `LT-EEB76811` DONE（`evidence.sha256` 前缀 `1aa7d08673457832`）；授予 contact → `LT-910CE133` DONE；离线下发 → `device_offline`；设备令牌调用户接口 → 403 |
+| 角色对比 | `yeling-user`（operator，`permissions=["redteam"]`）可登记设备；`yeling-view`（observer）打开 `/access-control` 显示「当前账号没有权限」；限制接口对两者均 403 |
+| 数据边界 | 只产出 `synthetic=true` 合成条目（水印 + 免责声明），完成接口强制校验否则 422；**无**远程命令执行、文件投递、屏幕采集、真实照片/联系人采集 |
+| 未落地 | iOS / Android 客户端产物（下载中心如实显示未构建 + 构建命令）；「部署修正方案」（语义待用户确认）；设备令牌轮换/吊销接口 |
+
+---
+
 ## 6. 可运行性与工程事实（本轮采集）
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **103** 条（本轮新增 `/admin/users` 与 `/admin/users/{username}` 2 条，真机 `openapi.json` 复核）；`@router.*` 装饰器 **118** 个；服务分组 **18** 个（`/api/v1/status` 已含 `egress`、`content-match`、`crawler`） |
-| 数据 | 迁移 head `0017_user_display_name`；**33 张表**（31 ORM + `alembic_version` + 无模型死表 `network_evidence`），0017 仅给 `users` 加 `display_name` 列；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`reports` 1 行 |
-| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 3（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 13、出口配置 2、内容任务 3（均 EXECUTED）、命中 10、场景 8、导入 1、用户 4（`yeling` 超级管理员 / `yeling-view` 只读观察者 / 两个开发验收账号） |
-| 测试 | 后端 **268 passed / 383.75 s**（新增 `test_admin_users.py` 6 条）；前端 **36 passed / 5 files / 153.29 s**（新增 `brand.test.tsx` 3 条）；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 本轮通过（36.26 s） |
-| 前端 | 20 个页面路由 / 15 个已接真实 API / 5 个占位页；新增 `/target-analysis`（目标分析与执行）与 `/capabilities` 的「工具台账」页签，浏览器实测通过 |
-| 能力 | 15 条（8 `available` = 3 Runner + 5 只读探针，7 `planned`），`runner_available`/`probe_available`/`executable` 三字段防"看起来能跑"；工具台账 32 条本机真实探测（installed 3） |
-| 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |
+| API | `app.openapi()['paths']` **119** 条；`@router.*` 装饰器 **137** 个；`/api/v1/status` 服务分组 **20** 个（新增 `redteam`） |
+| 数据 | 迁移 head `0019_recon_cookie_redirect`；**38 张表**（36 ORM + `alembic_version` + 无模型死表 `network_evidence`）；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`reports` 1 行、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行 |
+| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 3（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 17（10 available）、攻击工具台账 32、分析运行 13、出口配置 2、内容任务 3（均 EXECUTED）、命中 10、场景 8、导入 1、用户 5（`yeling` 超级管理员 / `yeling-view` 只读观察者 / `yeling-user` 普通测试用户 / 两个开发验收账号） |
+| 测试 | 后端 **274 passed / 0 failed / 258.29 s**；前端 **41 passed / 6 files**（`--pool=threads --maxWorkers=2`）；监控 48 passed；`npx tsc --noEmit` exit 0；`npm run build` 29.48 s |
+| 前端 | 路由条目 28 条（`frontend/src/router/index.tsx` 实测 `path="` 计数）；新增 `/redteam`（设备中心）与 `/access-control`（限制中心 + 账号权限），浏览器 CDP 实测并截图 4 张 |
+| 能力 | 17 条（10 `available` = 3 Runner + 7 只读探针，7 `planned`）；新增 `web.cookie_attributes`、`web.redirect_behavior` |
+| 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token；设备任务只接合成数据 |
 
 ---
 

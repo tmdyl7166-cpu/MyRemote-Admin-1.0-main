@@ -1,5 +1,7 @@
-# MyRemote-Admin-1.0 实施路线（v4.2 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
+# 夜灵 AI 全球攻防 实施路线（v4.3 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
 
+> 版本：v4.3（2026-12-24，第九批次：红方设备测试中心 + 平台限制中心 + 普通用户 + 两条侦察探针）。
+> 第九批次变更（0018 + 0019）：`0018_redteam_lab` 建 `lab_devices` / `lab_consents` / `lab_tasks` / `lab_events` / `platform_limits` 与 `users.permissions`；`/redteam` 15 条路由 + `/redteam` 页面（同意优先：设备登记 → 逐项授予 photo/contact/file → 下发合成样本任务 → 设备代理领取回传 → 证据 sha256），Windows 真实代理 `clients/windows/agent.py` 真机两轮 DONE；超级管理员限制中心 `GET/PATCH /admin/limits`、`POST /admin/limits/reset`、`GET /admin/permissions` 与 operator 模块权限（`redteam`/`crawler`/`analysis`/`content_match`）；真机普通用户 `yeling-user`；`0019` 追加 `web.cookie_attributes`、`web.redirect_behavior` 两条只读探针（available 10 / planned 7）；`/access-control` 页。矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始，0 告警；设备中心与限制中心为平台级，记基线段）。
 > 版本：v4.2（2026-12-24，第八批次：多账号 + 展示名 + 开发者广告位）。
 > 第八批次变更（0017）：`users.display_name` 与 `GET/POST /admin/users`、`PATCH /admin/users/{username}`（仅超级管理员）；真机建超级管理员「夜灵」（`yeling`）与只读「只读访客」（`yeling-view`），只读账号写与账号接口一律 403；登录页与侧栏底部统一渲染开发者广告位（口号「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`），侧栏菜单独立滚动、广告位固定底部；矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始，0 告警）。
 > 版本：v4.1（2026-12-24，第七批次：爬虫采集独立目录 + 采集任务页 + 真机验收）。
@@ -182,6 +184,24 @@
 **测试基线**：`pytest backend\tests -q` → **178 passed / 131.24s**（上批 157 + 本批 21，含网络故障收敛与导入落盘隔离）；前端 `npm run test:ci` → **19 passed / 4 files**；`npm run build` 通过（35.81s）。
 
 **接口字段口径备注**：导入列表/详情返回的主键字段名是 `import_id`，路由参数写作 `{import_ref}`（同一值），前端取值与后续命名收敛需按 `import_id` 对齐。
+
+### 3.9 第九批次（2026-12-24，设备测试中心 + 限制中心 + 普通用户 + 探针扩充）
+
+| 项 | 实现 | 证据 |
+|---|---|---|
+| 设备登记与令牌 | `lab_devices` + `POST /redteam/devices`：`device_ref=LD-` + 8 hex，`device_token_hash` 只存 sha256，明文一次性返回；`X-Device-Token` 认证，令牌不能当用户 JWT 用 | 真机 `LD-C0600CBA`；用设备令牌调 `POST /projects` → 403 |
+| 心跳与在线判定 | `POST /redteam/devices/{ref}/heartbeat` 更新 `last_heartbeat`、置 ONLINE、写 `lab_events`；在线判定 TTL 90s，无心跳为 PENDING 非在线 | 代理 `--once` 后页面显示「29 秒前心跳 / 在线」；离线时下发任务被拒 `device_offline` |
+| 逐项授权与撤销 | `POST /redteam/devices/{ref}/consents`（grant/revoke，写 `lab_consents` + 事件 + 历史）、`POST .../consents/revoke-all` | 授予 photo → 任务可下发；授予 contact 后再下发成功；撤销后完成前复查会置 `REJECTED` |
+| 任务闸门 | `execution/queue.py` 四道闸门：kind 合法 → 设备在线（受 `redteam.require_online` 限制）→ 范围已授予 → 单设备排队上限（受 `redteam.max_queued_tasks_per_device`） | 离线/未授权/超排队分别返回 409/422 且写事件 |
+| 合成样本模块 | `modules/photo_audit.py`、`contact_audit.py`、`file_audit.py` 只生成 `synthetic=true` 的确定性条目（带 watermark/disclaimer），`complete` 接口强制校验，否则 422 | `LT-EEB76811` photo DONE、`LT-910CE133` contact DONE，`evidence.sha256` 前缀 `1aa7d08673457832` |
+| 下载中心 | 扫 `clients/<os>/dist/` 退到 `clients/<os>/`；Windows 有真实 `agent.py`，iOS/Android 无产物时如实 `available=false` + `build_hint` | `/redteam` 页 iOS/Android 显示「未构建」+ 构建命令列 |
+| 限制中心 | `platform_limits` 5 个 key + `GET/PATCH /admin/limits`、`POST /admin/limits/reset`、`GET /admin/permissions`，全部 `_require_superuser`；类型/负数校验失败 422 | 页面 5 组限制真实渲染；重置=删行回默认 |
+| 模块权限 | `users.permissions` JSON + `role=operator`；中间件 operator 仅可写 `OPERATOR_WRITE_PREFIXES` 白名单；`MAINTENANCE_ALLOWED_WRITE_PATHS` 保留限制接口以免维护模式无法关闭 | `yeling-user` 可登记设备；`yeling-view` 打开 `/access-control` 显示无权限 |
+| 武器库增强 | `0019` 追加 `web.cookie_attributes`（解析 `set-cookie` 的 Secure/HttpOnly/SameSite）与 `web.redirect_behavior`（不跟随跳转，读 status/Location/HSTS，判明文跳明文）；`plan_analysis` web 分支同步加两步 | `capability_catalog` 17 行 = 10 available（3 Runner + 7 探针）+ 7 planned；`test_capability_registry.py` 断言改为 10/7 并通过 |
+
+**新增/修改文件**：`backend/db/models.py`（5 张表 + `users.permissions`）、`backend/alembic/versions/0018_redteam_lab.py`、`0019_recon_cookie_redirect.py`、`backend/services/platform_limits.py`、`backend/redteam/**`（13 个模块）、`backend/api/v1/redteam.py`、`backend/api/v1/admin.py`、`backend/api/v1/auth.py`、`backend/main.py`、`backend/services/recon_probes.py`、`backend/services/plan_analysis.py`、`backend/tests/test_redteam_lab.py`、`clients/windows/agent.py`、`frontend/src/pages/RedteamDevicesPage.tsx`、`AccessControlPage.tsx`、`services/redteam.ts`、`test/redteam.test.tsx`。
+
+**测试基线**：后端全量 **274 passed / 0 failed / 258.29s**；前端 `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**；`tsc --noEmit` exit 0；`npm run build` 29.48s。**未构建**：iOS/Android 客户端真实产物、「部署修正方案」语义待用户确认。
 
 ---
 

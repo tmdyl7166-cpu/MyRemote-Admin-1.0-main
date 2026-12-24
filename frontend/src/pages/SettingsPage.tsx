@@ -86,7 +86,7 @@ export default function SettingsPage() {
         description="当前系统名称、默认语言与会话超时由前端构建配置与后端环境变量决定，无法在此页动态修改。"
       />
       <Space wrap size={12}>
-        <Tag icon={<SettingOutlined />}>系统名称：AI Red Team · 安全测试管理平台</Tag>
+        <Tag icon={<SettingOutlined />}>系统名称：夜灵 AI 全球攻防</Tag>
         <Tag>默认语言：右上角切换</Tag>
         <Tag>令牌有效期：由后端 ACCESS_TOKEN_EXPIRE_MINUTES 决定</Tag>
       </Space>

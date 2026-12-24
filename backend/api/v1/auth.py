@@ -37,6 +37,7 @@ class UserResponse(BaseModel):
     is_active: bool
     role: str = "observer"
     display_name: Optional[str] = None
+    permissions: List[str] = []
     roles: List[str] = []
 
 
@@ -51,16 +52,23 @@ def _role_names(user: Users) -> List[str]:
     return [ur.role.name for ur in user.roles if ur.role is not None]
 
 
+def _effective_role(user: Users) -> str:
+    if user.is_superuser or getattr(user, "role", None) == "admin":
+        return "admin"
+    role = getattr(user, "role", None)
+    return role if role in ("observer", "operator") else "observer"
+
+
 def _user_to_dict(user: Users) -> dict:
-    role = "admin" if (user.is_superuser or (getattr(user, "role", None) == "admin")) else "observer"
     return {
         "id": user.id,
         "username": user.username,
         "email": user.email,
         "is_superuser": user.is_superuser,
         "is_active": user.is_active,
-        "role": role,
+        "role": _effective_role(user),
         "display_name": getattr(user, "display_name", None),
+        "permissions": list(getattr(user, "permissions", None) or []),
         "roles": _role_names(user),
     }
 

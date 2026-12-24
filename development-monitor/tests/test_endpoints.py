@@ -4,7 +4,7 @@
 def test_health(client):
     data = client.get("/api/health").json()
     assert data["status"] == "ok"
-    assert data["project"] == "MyRemote-Admin-1.0"
+    assert data["project"] == "夜灵 AI 全球攻防"
     assert data["host"] == "127.0.0.1"
     assert data["port"] == 8787
     assert data["ws_clients"] == 0

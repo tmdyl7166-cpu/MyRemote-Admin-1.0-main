@@ -114,14 +114,17 @@ docs/
 
 | 展示名（界面显示） | 登录账号 | 角色 | 能做什么 |
 |---|---|---|---|
-| 夜灵 | `yeling` | `admin` + 超级管理员（`is_superuser=true`） | 全部权限，含账号管理 `GET/POST /api/v1/admin/users`、`PATCH /api/v1/admin/users/{username}` |
-| 只读访客 | `yeling-view` | `observer` | 只能查看：所有写方法与账号管理接口由后端统一返回 403 |
+| 夜灵 | `yeling` | `admin` + 超级管理员（`is_superuser=true`） | 全部权限：账号管理、平台限制中心（`GET/PATCH /api/v1/admin/limits`、`POST /api/v1/admin/limits/reset`）、权限目录（`GET /api/v1/admin/permissions`）、模式切换与红方设备中心 |
+| 只读访客 | `yeling-view` | `observer` | 只能查看：所有写方法、红方设备写接口与账号/限制接口由后端统一返回 403 |
+| 普通测试用户 | `yeling-user` | `operator`（`permissions=["redteam"]`） | 只能使用被授予的模块：可登记设备、授予/撤销测试范围、下发与查看合成样本任务；其他模块写操作 403 |
 | 开发验收管理员 | `dev-admin` | `admin` | 验收用管理员账号 |
 | 开发验收观察者 | `dev-observer` | `observer` | 验收用只读账号 |
 
 - 登录入口：前端 `/login` 或 `POST /api/v1/auth/login`（body `{"username","password"}`）。
 - 密码只在创建时设定并保存为哈希，**不写入仓库文档**；需要重置时由超级管理员调用 `PATCH /api/v1/admin/users/{username}`（body `{"password":"新密码"}`）。
 - `display_name`（展示名）只影响界面显示，登录仍用 `username`；迁移 `0017_user_display_name` 提供该列。
+- 模块权限（`users.permissions`，迁移 `0018_redteam_lab`）：`redteam` / `crawler` / `analysis` / `content_match` 四个前缀，由超级管理员在 `/access-control` 页面或 `PATCH /api/v1/admin/users/{username}` 分配；`admin`/`superuser` 不受限，非 `operator` 角色的账号 `permissions` 会被清空。
+- 红方设备测试中心（`/redteam`，15 条接口 + 页面）：设备登记 → 用户显式授予范围（photo/contact/file）→ 下发**合成样本**任务 → 设备代理领取并回传 → 证据 sha256 落库；离线拒收、越权拒收、完成前复查授权。Windows 代理：`backend\venv\Scripts\python.exe clients\windows\agent.py --base-url http://127.0.0.1:8000 --device-ref <LD-...> --token <一次性令牌> --once`。**不提供**远程命令执行、文件投递、屏幕采集，也不采集真实照片/联系人。
 
 # AI 辅助部署程序指南
 

@@ -434,7 +434,7 @@ def render_markdown(report: Reports) -> str:
     lines += [
         "",
         "---",
-        "本报告由 MyRemote-Admin-1.0 依据平台内真实记录自动生成；所有编号可在对应中心按权限查询。",
+        "本报告由 夜灵 AI 全球攻防 依据平台内真实记录自动生成；所有编号可在对应中心按权限查询。",
     ]
     return "\n".join(lines)
 

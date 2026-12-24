@@ -2,7 +2,7 @@
 
 > 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
 > 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
-> 迁移 head：`0017_user_display_name`（`migrate upgrade` + `verify` 实测通过，2026-12-24 账号展示名）
+> 迁移 head：`0019_recon_cookie_redirect`（`migrate upgrade` + `verify` 实测通过，2026-12-24 设备中心 + 限制中心 + 两条侦察能力）
 
 ---
 
@@ -10,15 +10,15 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 17 个：`0001_baseline_core` … `0013_operation_modes`、`0014_attack_tools_and_plans`、`0015_egress_and_content_match`、`0016_crawler_runs`、`0017_user_display_name` |
-| ORM 模型表 | **31 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`） |
-| 库中实际表 | **33 张** = 31 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
-| 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 15 行（8 条 `available`＝3 Runner + 5 只读探针，7 条 `planned`）、`attack_tools` 32 行 |
+| Alembic 版本 | 19 个：`0001_baseline_core` … `0016_crawler_runs`、`0017_user_display_name`、`0018_redteam_lab`、`0019_recon_cookie_redirect` |
+| ORM 模型表 | **36 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`，以及 0018 新增的 `lab_devices`/`lab_consents`/`lab_tasks`/`lab_events`/`platform_limits`） |
+| 库中实际表 | **38 张** = 36 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
+| 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 17 行（**10 条 `available`＝3 Runner + 7 只读探针**，7 条 `planned`）、`attack_tools` 32 行 |
 | 裸 SQL 未纳管 | `migrations/001–013`，共 **13 个** SQL，运行库中**不存在**这些表 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`） |
 | 中文 Windows 兼容 | **本轮修复**：`migrate.py` 以 UTF-8 读 `alembic.ini`（原实现用 Alembic 默认 locale 编码，GBK 下崩溃） |
 
-> 33 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **31 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
+> 38 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **36 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`、5 张设备中心/限制表）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
 
 ---
 
@@ -30,7 +30,7 @@
 
 | 表 | 列 |
 |---|---|
-| `users` [0] | id, username, email, password_hash, **display_name**（0017 新增，界面展示名，如「夜灵」）, is_superuser, is_active, **role**（admin/observer）, date_joined, last_login |
+| `users` [5] | id, username, email, password_hash, **display_name**（0017 新增，界面展示名，如「夜灵」）, is_superuser, is_active, **role**（admin/observer/**operator**，0018 扩展）, **permissions**（0018 新增，JSON 模块权限，admin/superuser 不受限）, date_joined, last_login |
 | `roles` [0] | id, name, description, is_system_role |
 | `permissions` [0] | id, name, codename, description |
 | `user_roles` [0] | user_id, role_id, assigned_at |
@@ -128,7 +128,22 @@
 > `results_hash` = 结果规范化 JSON 的 sha256：同一入口重跑可对比差异，也是「结果没被改过」的自证。
 > 落库粒度：一次采集一行（同步执行），`status ∈ EXECUTED / BLOCKED / ERROR`；`BLOCKED` 时 `pages` 为空且 `summary` 写明闸门原因（如环境未通过隔离验证）。
 
-### 2.10 框架表
+### 2.10 设备测试中心与平台限制（0018 新增，2026-12-24 实测列）
+
+| 表 | 行数 | 列 |
+|---|---|---|
+| `lab_devices` | 1 | id, device_ref（唯一）, os_family, model, os_version, agent_version, status, scopes（JSON）, device_token_hash, owner, environment_id, note, last_heartbeat, created_at |
+| `lab_consents` | 3 | id, device_id（FK）, scope, action（grant/revoke）, actor, reason, created_at |
+| `lab_tasks` | 2 | id, task_ref（唯一）, device_id（FK）, kind, status, payload（JSON）, result（JSON）, reject_reason, created_by, created_at, completed_at |
+| `lab_events` | 13 | id, device_id（FK，可空）, event_type, message, payload（JSON）, created_at |
+| `platform_limits` | 0（全部走默认值） | key（PK）, value（JSON）, label, description, group_key, updated_by, updated_at |
+
+> 索引（实测 `sqlite_master`，共 13 个显式索引）：`lab_devices` 上 `ix_lab_devices_device_ref`（唯一）、`ix_lab_devices_os_family`、`ix_lab_devices_status`、`ix_lab_devices_created_at`；`lab_consents` 上 `ix_lab_consents_device_id`、`ix_lab_consents_created_at`；`lab_tasks` 上 `ix_lab_tasks_task_ref`（唯一）、`ix_lab_tasks_device_id`、`ix_lab_tasks_status`、`ix_lab_tasks_created_at`；`lab_events` 上 `ix_lab_events_device_id`、`ix_lab_events_event_type`、`ix_lab_events_created_at`。
+> **边界写进表结构**：`lab_devices.device_token_hash` 只存设备令牌的 sha256，明文只在登记响应返回一次；`lab_devices.scopes` 是**用户显式授予**的测试范围（photo/contact/file），撤销即从数组移除并写一条 `lab_consents.action=revoke`；`lab_tasks.kind ∈ photo_sample/contact_sample/file_sample`，`result` 只接 `synthetic=true` 的合成样本；没有任何"远程命令/文件下载执行/屏幕采集"字段，因为不提供该能力。
+> `lab_events.event_type` 实测值：`device_registered` / `heartbeat` / `consent` / `task_queued` / `task_done` / `task_rejected`。
+> `platform_limits` 用"未落库即默认值"的设计：`get_all()` 对 5 个 key 全部返回当前值 + 默认值 + `source=db|default`，所以"解除全部限制"= 删行回到默认，不是把限制改成 0。
+
+### 2.11 框架表
 
 | 表 | 列 |
 |---|---|
@@ -158,7 +173,7 @@
 cd D:\D\MyRemote-Admin-1.0-main
 $py = ".\backend\venv\Scripts\python.exe"
 
-& $py -m backend.db.migrate head       # 代码 head：0017_user_display_name
+& $py -m backend.db.migrate head       # 代码 head：0019_recon_cookie_redirect
 & $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
 & $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
 ```

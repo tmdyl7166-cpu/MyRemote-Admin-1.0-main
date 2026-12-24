@@ -170,7 +170,9 @@ export default function RedteamDevicesPage() {
       dataIndex: 'status',
       width: 110,
       render: (value: string, row) => {
-        const tag = STATUS_TAG[value] ?? STATUS_TAG.PENDING
+        // 以心跳推导的 online 为准：数据库里的 status 可能停留在上一次在线，不能直接展示
+        const key = row.last_heartbeat ? (row.online ? 'ONLINE' : 'OFFLINE') : 'PENDING'
+        const tag = STATUS_TAG[key] ?? STATUS_TAG.PENDING
         return (
           <Space direction="vertical" size={0}>
             <Tag color={tag.color}>{tag.text}</Tag>

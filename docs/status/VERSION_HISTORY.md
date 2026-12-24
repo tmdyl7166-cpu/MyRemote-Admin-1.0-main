@@ -28,6 +28,21 @@
 
 | Phase 1.3 | 前端与后端真实业务集成 | `dd80b63a423a0e9c6fdec38c95958ba6faafa24c`（功能提交；文档同步提交 `65fdc8f7369d7e5646b91f5d534008dabcb3e764`） | 2026-12-22 | 统一 API 类型与错误处理，补齐环境 `isolation_evidence` 与目标 `verified_ips`/`verified_at` 展示；Dashboard 移除演示防御数据并标注“尚未连接”；Policy Center 改为真实策略评估记录与任务审批；7 个未实现业务中心统一为“尚未接入”状态页；删除全部前端 Mock 与假写入；路由懒加载与 vendor 拆分；引入 Vitest + RTL（15 项测试）；新增 5 项后端 Phase 1.3 集成回归测试与 `pytest.ini`；升级 `vite` / `@vitejs/plugin-react` / `react-router-dom` 修复 4 项 npm 漏洞（修复后 0）；CI Actions 升级至 Node 24 运行时并新增前端测试步骤。 | 后端 `backend/tests/test_phase_1_3_api_integration.py`、`pytest.ini`；前端 `package.json`、`package-lock.json`、`vite.config.ts`、`vitest.config.ts`、`src/router/index.tsx`、`src/types/api.ts`、`src/services/*`、`src/layouts/AdminLayout.tsx`、`src/pages/*`、`src/components/ModuleStatusPage.tsx`、`src/test/*`、删除 `src/mock/*`、`src/hooks/useDemoAction.ts`、`src/types/index.ts`；`.github/workflows/ci.yml`；文档 `PHASE_1_3_FRONTEND_BACKEND_INTEGRATION_REPORT.md`、`PHASE_1_2_3_HTTP_BUDGET_AND_DOCS_REPORT.md`、`frontend/API_PAGE_MATRIX.md`、`VERSION_HISTORY.md`、`MILESTONE_PROGRESS.md`、`PROGRESS_GAP_ASSESSMENT.md`、`项目部署核心.md` | **140 passed, 0 failed**（本地实测；CI 实测通过） | **通过**（类型检查、`npm run test:ci` 15 passed、`vite build` 通过；拆分后最大块 `vendor-antd` 493.50 kB） | [运行 51175187436](https://github.com/shice0200-ux/MyRemote-Admin-1.0/actions/runs/51175187436) | 已通过：Backend tests (pytest) 与 Frontend tests, type-check and build 全部成功 | Phase 1.4（完整安全测试执行闭环） |
 
+## 本机开发批次记录（2026-12-24，无 Git 基线，SHA 不可用）
+
+> 仓库当前**无 `.git/`**，无法提供 Commit SHA 与 Actions 链接；以下批次以"迁移版本 + 实测数字"作为唯一定位方式，测试数字全部来自本机真实执行。
+
+| 批次 | 迁移 | 核心内容 | 实测基线 |
+|---|---|---|---|
+| 设备中心 + 限制中心 | `0018_redteam_lab` → `0019_recon_cookie_redirect` | 同意优先设备测试中心（`lab_devices`/`lab_consents`/`lab_tasks`/`lab_events`、`/redteam` 15 路由、`/redteam` 页、Windows 真实代理）；平台限制中心（`platform_limits` + `/admin/limits` 3 条 + `/admin/permissions`）；`users.permissions` + `operator` 角色；`/access-control` 页；`web.cookie_attributes`、`web.redirect_behavior` 两条只读探针 | 后端 274 passed / 258.29s；前端 41 passed / 6 files（threads 池）；head `0019_recon_cookie_redirect`；38 张表；119 路径；矩阵 47.6%（59 项） |
+| 多账号 + 广告位 | `0017_user_display_name` | 超级管理员「夜灵」+ 只读访客、账号三接口、登录页与侧栏开发者广告位 | 后端 268 passed；前端 36 passed；head 0017；33 张表；103 路径 |
+| 爬虫采集 | `0016_crawler_runs` | 同源 BFS 真实抓取、robots 逐条判定、`/crawler` 页四步 | 后端 262 passed；前端 33 passed；head 0016 |
+| 出口 + 内容匹配 + 解读 | `0015_egress_and_content_match` | `egress_profiles`、`content_jobs`/`content_matches`、`services/interpret.py`、`/egress` 与 `/content-match` 页 | 详见 `FEATURE_ACCEPTANCE_MATRIX.md` 更新记录（该批次实测数字以当时记录为准） |
+| 工具台账 + 只读探针 + 手动执行 | `0014_attack_tools_and_plans` | `attack_tools` 32 条、5 条只读探针、`analysis_runs`、`/target-analysis` 页 | 详见 `FEATURE_ACCEPTANCE_MATRIX.md` 更新记录 |
+
+- 这些批次的详细差距与证据见 `docs/status/DEVELOPMENT_GAP_ANALYSIS.md` §12.5–§12.12、`docs/status/CURRENT_PROJECT_STATE.md`、`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` 更新记录。
+- Phase 1.2.x / 1.3 的历史 SHA 与 Actions 记录保留在上表，不再作为当前事实来源（当时仓库尚有远程与 CI，现已无 `.git/`）。
+
 ## 说明
 
 - Phase 1.3 功能提交为 `dd80b63a423a0e9c6fdec38c95958ba6faafa24c`（CI [运行 51175187436](https://github.com/shice0200-ux/MyRemote-Admin-1.0/actions/runs/51175187436)，成功）；文档同步提交为 `65fdc8f7369d7e5646b91f5d534008dabcb3e764`（CI [运行 51176892616](https://github.com/shice0200-ux/MyRemote-Admin-1.0/actions/runs/51176892616)，成功）；Phase 1.2.3 功能提交 `42a243dbf47f7870b3720cc7f263943de2846388`，随后文档同步提交 `bda3c6bb269384fdc0061a9e3982863066b32b9c`，对应 CI 分别为 `51150449017` 与 `51151033187`。

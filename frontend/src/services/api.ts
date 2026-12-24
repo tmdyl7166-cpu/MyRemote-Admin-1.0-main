@@ -8,7 +8,7 @@
 export const API_BASE: string = import.meta.env.VITE_API_BASE_URL || '/api/v1'
 
 export interface BackendState {
-  /** 是否真实连接到 AI Red Team 后端 API */
+  /** 是否真实连接到 夜灵 AI 全球攻防 后端 API */
   connected: boolean
   /** 后端未连接时视为演示模式（已接入模块会直接显示连接失败，不回退伪造数据） */
   demoMode: boolean

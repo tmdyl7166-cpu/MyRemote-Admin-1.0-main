@@ -149,7 +149,7 @@ export default function AdminLayout() {
           <span className="art-logo-mark">ART</span>
           {!collapsed && (
             <span className="art-logo-text">
-              <span className="art-logo-title">AI Red Team</span>
+              <span className="art-logo-title">夜灵 AI 全球攻防</span>
               <span className="art-logo-sub">安全攻防模拟与防御验证</span>
             </span>
           )}

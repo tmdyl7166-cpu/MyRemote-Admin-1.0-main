@@ -527,3 +527,17 @@
 | 仍缺（按影响排序） | ① 账号管理没有页面（只能调接口）；② 无密码复杂度/登录失败锁定策略；③ 无操作审计（谁创建了哪个账号只留在 HTTP 日志）；④ 只读账号可读全部业务数据，尚无字段级/项目级数据隔离 | 「账号能用」已达成；「账号可治理」未开始 |
 | 基线数字 | 后端 268 passed；前端 36 passed；head `0017_user_display_name`；33 张表；103 路径；矩阵 59 项 47.6%（31 达成 / 8 部分 / 20 未开始，0 告警） | 数字全部来自本轮实测与官方 `progress.parse_matrix()` 复算 |
 
+### 12.12 第十批次后的差距变化（2026-12-24，红方设备中心 + 限制中心 + 普通用户 + 两条侦察探针）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 设备测试中心（同意优先） | `0018_redteam_lab` 建 `lab_devices` / `lab_consents` / `lab_tasks` / `lab_events`（+13 索引）与 `users.permissions`；`/redteam` 15 条路由；真机 `LD-C0600CBA` 登记 → 授予 photo → Windows 代理心跳 ONLINE → `LT-EEB76811` DONE（`evidence.sha256` 前缀 `1aa7d08673457832`）→ 授予 contact → `LT-910CE133` DONE | 从"只有本机 Runner"扩到"用户自有设备的显式授权测试"，且每一步都能在事件流里复盘 |
+| 授权模型 | 三项范围 `photo/contact/file` 逐项授予、可单项撤销、可一键全撤销；任务创建四道闸门（类型合法 → 设备在线 → 范围已授予 → 排队上限）；完成前再查一次授权，已撤销则置 `REJECTED` 并写事件 | 「授权」从口头约定变成库里的记录 + 执行时的硬校验 |
+| 数据边界 | 模块只产出 `synthetic=true` 的合成条目（带水印与免责声明），完成接口强制校验 `result.synthetic is True`，否则 422 | 真实照片/联系人/文件采集**不做**，规避了"无感采集真实数据"的越界 |
+| 限制中心（超级管理员） | `platform_limits` 5 个 key（只读维护 / 要求在线 / 单设备排队 3 / 爬虫页数 10 / 密码最小长度 8）；`GET/PATCH /admin/limits` + `POST /admin/limits/reset` + `GET /admin/permissions`；未落库即默认值，重置=删行 | 「设置一切限制 / 解除一切限制」有真实落点，且解除后仍有工程底线（超限≠无限） |
+| 权限分配 | `users.permissions` JSON + `role=operator`；中间件三段闸门（维护模式只读 → observer 全只读 → operator 仅白名单前缀）；运维可用性上保留限制接口自身可写，避免开了维护模式关不掉 | 从三角色扩到"三角色 + 模块白名单"，普通用户只能碰被授予的模块 |
+| 普通用户 | `yeling-user`（operator / `permissions=["redteam"]`）真机登录 → `/auth/me` 回 `role=operator`，可登记设备；`yeling-view` 打开 `/access-control` 显示「当前账号没有权限」 | 满足"建一个普通用户做能力对比"，差异有截图 |
+| 武器库增强 | 只读探针 5 → **7**：新增 `web.cookie_attributes`（一次 GET 解析 `set-cookie`，检查 `Secure` / `HttpOnly` / `SameSite`）与 `web.redirect_behavior`（不跟随跳转，读 status / `Location` / HSTS，判断明文跳明文）；`capability_catalog` 17 行 = 10 available（3 Runner + 7 探针）+ 7 planned；`plan_analysis` 的 web 分支同步加两步 | 能力目录从"能扫面和看头"扩到"能看 Cookie 属性与跳转落地"，全部单请求只读 |
+| 仍缺（按影响排序） | ① iOS / Android 客户端未构建（下载中心如实显示未构建 + 构建命令，只有 Windows 代理是真实产物）；② 「部署修正方案」语义未确认，零实现；③ `findings` / `defense_events` 仍未建，防御侧无统一发现模型；④ 无登录失败锁定与操作审计；⑤ 只读账号可读全部业务数据；⑥ 设备令牌无轮换/吊销接口；⑦ 侦察探针仍不做版本猜测与目录爆破 | 本轮补齐的是"设备授权 + 平台治理 + 能力目录"，防御分析与移动端仍是下一阶段 |
+| 基线数字 | 后端 274 passed（258.29s）；前端 41 passed / 6 files（threads 池）；head `0019_recon_cookie_redirect`；38 张表；119 路径（137 个 `@router.*`）；矩阵 59 项 47.6%（31 达成 / 8 部分 / 20 未开始，0 告警） | 数字来自本轮全量实跑与官方 `progress.parse_matrix(Path(...))` 复算；新页面未进九大子系统，故总体未变 |
+

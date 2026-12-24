@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.2.0",
   "type": "module",
-  "description": "AI Red Team - 独立安全攻防模拟与防御验证平台 管理后台（Phase 1.3 真实业务集成）",
+  "description": "夜灵 AI 全球攻防 - 独立安全攻防模拟与防御验证平台 管理后台（Phase 1.3 真实业务集成）",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -11,7 +11,7 @@
 
 ## 1. 一句话结论
 
-MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 5 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
+MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
 
 ---
 
@@ -19,10 +19,10 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...18 组...]}`，`app.openapi()['paths']` = **103** |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0017_user_display_name`；`verify` → at head，exit 0；库中 **33 张表**（0017 只给 `users` 加 `display_name` 列）；`users` 4 行；`attack_tools` 32 行、`capability_catalog` 15 行（8 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR） |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **268 passed, 0 failed**（2026-12-24 账号批次实测 383.75s；在 262 条上新增 `test_admin_users.py` 6 条） |
-| 前端测试 | 通过 | `npm run test:ci` → **36 passed / 5 files / 153.29s**（新增 `brand.test.tsx` 3 条：广告位文案与链接、展示名回退、登录页同源文案） |
+| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **119**（`@router.*` 装饰器 137 个） |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0019_recon_cookie_redirect`；`verify` → at head，exit 0；库中 **38 张表**（0018 新增 5 张设备/限制表 + `users.permissions`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR）、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **274 passed, 0 failed**（2026-12-24 设备中心批次实测；上一批 268 条之上新增 `test_redteam_lab.py` 6 条并修正 `test_capability_registry.py` 的 10 可用 / 7 探针断言） |
+| 前端测试 | 通过 | `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**（新增 `redteam.test.tsx` 5 条）。**说明**：默认 `npm run test:ci`（forks 池）在本机会 `Failed to start forks worker`，属本机负载限制，不是用例失败 |
 | 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（35.22s）；`npx tsc --noEmit` 无输出 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
@@ -35,7 +35,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
 | 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown|html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
 | 三级攻防模式控制器 | 前后端已连通（超级管理员独占） | `0013_operation_modes` 迁移；`GET /operation-modes`（三档可切换性+blockers）、`POST /operation-modes/switch`、`GET /operation-modes/history`、`POST /laboratories`、`POST /laboratories/{ref}/restore-test`；真机 `LAB-594B794B`：`L1→L2` 200 冻结 `MPV-7782D8A8`、`L3` 409（5 项检查失败）、`restore-test` 409（无 Docker）；任务冻结 L2 后降级 → 提交 403；`/operation-modes` 页浏览器实测，截图 `docs/acceptance/operation-modes-20261224.png`。**未实现**：模式参数尚未驱动执行器并发/证据频率、L3 无靶场、无防御关联 |
-| 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` **15 条**（8 条真实可执行 = 3 执行器 + 5 只读探针，7 条 planned 明示不可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求）；`planned` 能力返回 `not_implemented`；网络故障返回 `error`；页面主表已改为「能做什么 / 能拿到什么 / 现在能用吗」三列自然语言 |
+| 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` **17 条**（**10 条**真实可执行 = 3 执行器 + 7 只读探针，7 条 planned 明示不可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求）；`planned` 能力返回 `not_implemented`；网络故障返回 `error`；页面主表已改为「能做什么 / 能拿到什么 / 现在能用吗」三列自然语言 |
 | 攻方工具台账（A3 第二层） | 前后端已连通 | `attack_tools` 32 条（offense/defense/lab/reverse/base 五组）；`GET /attack-tools`、`GET /attack-tools/summary`、`POST /attack-tools/detect`（仅管理员，真实 `shutil.which` + 版本命令，5s 超时）；真机 installed 3/32（git / nodejs / python），其余如实 not_installed；`/capabilities` 新增「工具台账」页签（分组筛选 / 重新探测 / 安全边界列），截图 `docs/acceptance/capability-center-tools-20261224.png` |
 | 目标分析与执行 | 前后端已连通 | `analysis_runs` 表 + 5 条接口（`/analysis/inputs`、`/analysis/plans`、`/analysis/runs` 仅管理员、列表、详情）；五类输入（域名/网址/IP/网段/地区）+ 环境与目标双闸门 + 逐步执行 + `results_hash`；真机 `RUN-8692F70617` EXECUTED 3/3（HTTP 200 / 安全头 0-6 / 策略文件 0-2），`/target-analysis` 页浏览器实测，截图 `docs/acceptance/target-analysis-20261224.png`、`target-analysis-run-20261224.png`。**限制**：地区级需外部测绘数据源（未接入，只给方案与合规提示）、网段级需 Nmap（本机未装） |
 | 工具接入中心 | 后端第一层，前端未接入 | `POST /tools/imports`（JSON/base64/本地路径，256 KiB 上限、sha256 幂等、只存不执行）+ 语言/依赖/风险识别 + `adapter_ok` 健康检查 + 管理员审批注册进 `test_tools` |
@@ -43,6 +43,9 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 图片相似 / 名称匹配 | 前后端已连通 | `content_jobs` + `content_matches` + 6 个端点（模式列表、预览、任务列表/创建/详情/解读）；图片模式本地 dHash64 + 灰度差算相似度、参考图只存 sha256 与感知哈希；名称模式比对正文与图片 alt；上限 3 页 / 24 图 / 单页 512 KiB / 单图 2 MiB；环境须 authorized + isolated/strict + 隔离已验证且主机已登记；只填地区 → `BLOCKED`（`region_provider_missing`）；真机：`CJ-93318F4CAB` 3 图比对命中 2（100.00% / 92.59%），`CJ-7CE7F52CB4` 与 `CJ-1F4016518F` 各命中 4 处；`/content-match` 页浏览器实测，截图 `docs/acceptance/content-match-keyword-20261224.png`、`content-match-image-20261224.png` |
 | 结果自然语言解读 | 前后端已连通 | `services/interpret.py` 按真实证据生成"这次拿到了什么 / 拿这些能做什么 / 现在做不到的部分 / 下一步建议"；`GET /analysis/runs/{ref}/interpretation`、`GET /content/jobs/{ref}/interpretation`；前端 `InterpretationPanel` 在 `/target-analysis` 与 `/content-match` 渲染，字段缺失时降级提示；规则模板拼证据，不含 LLM 自由生成、不落库 |
 | 爬虫采集 | 前后端已连通 | 独立目录 `backend/services/crawler/`（policy/fetch/extract/engine 四层）+ `crawl_runs` 表 + 6 个端点（`GET /crawler/guide`、`POST /crawler/preview`、`GET/POST /crawler/runs`、详情、解读）；只爬已登记目标同源，robots 真解析（403/429/5xx/网络不可达 → 禁止），硬上限 10 页 / 深度 3 / 单页 512 KiB；不执行 JS、不登录、不提交表单、跨源只记 skipped、不存正文与图片二进制；真机 `CR-0901DE7221` EXECUTED（3 页 / 3 图 / 4 链接 / 「ACME」7 处命中，`/private` 被 robots 拦下），失败样本 `CR-46C44CF38B` 如实记 ERROR；`/crawler` 页浏览器实测四步，截图 `docs/acceptance/crawler-run-20261224.png` |
+| 红方设备测试中心（同意优先） | 前后端已连通，Windows 代理真机跑通 | `0018` 建 `lab_devices`/`lab_consents`/`lab_tasks`/`lab_events`；`/redteam` 15 条路由 + `/redteam` 页面（登记、设备台账、范围授予/撤销、下发合成样本任务、事件流）；真机 `LD-C0600CBA`（windows / DESKTOP-N6KDEMN / Windows 11）登记 → 授予 photo → `clients/windows/agent.py --once` 心跳转 ONLINE → 下发 `LT-EEB76811` → 代理生成合成照片条目并 DONE，`evidence.sha256` 前缀 `1aa7d08673457832`；授予 contact 后 `LT-910CE133` 同样 DONE；离线时下发被拒 `{"code":"device_offline"}`；用设备令牌调 `POST /projects` → 403（设备令牌不能当用户令牌用）；截图 `docs/acceptance/redteam-devices-20261224.png`。**边界**：只有合成数据（`synthetic=true` 强制），无远程命令/文件投递/屏幕采集能力；iOS/Android 客户端未构建，下载中心如实显示"未构建"+构建命令 |
+| 平台限制中心 + 模块权限 | 前后端已连通 | `services/platform_limits.py` 5 个 key（只读维护模式 / 要求设备在线 / 单设备排队上限 / 爬虫页数上限 / 密码最小长度），未落库即默认值，重置=删行回默认；`GET/PATCH /admin/limits`、`POST /admin/limits/reset`、`GET /admin/permissions` 共 4 条，全部仅超级管理员；`users.permissions` JSON + operator 角色，中间件 `OPERATOR_WRITE_PREFIXES` 只放 `/api/v1/redteam`；`MAINTENANCE_ALLOWED_WRITE_PATHS` 保留限制接口自身，避免开了维护模式后关不掉；`/access-control` 页浏览器实测（截图 `docs/acceptance/access-control-20261224.png`） |
+| 普通用户（operator）与只读对比 | 前后端已连通 | 真机 `yeling-user`（展示名「普通测试用户」/ operator / `permissions=["redteam"]`）登录后 `/auth/me` 回 `role=operator, permissions=["redteam"]`，可登记设备、看设备台账；`yeling-view`（observer）打开 `/access-control` 显示"当前账号没有权限"，写接口全 403。截图 `operator-account-20261224.png`、`readonly-no-permission-20261224.png` |
 | Git 版本管理 | **不可用（BLOCKED）** | 仓库无 `.git/`，`git status` 报 not a repository |
 | CI | **不可用（BLOCKED）** | 无 `.github/workflows`，无远程仓库 |
 
@@ -50,15 +53,16 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 3. 已实现的能力（按层）
 
-### 3.1 后端（118 个路由装饰器 / 运行态 103 条 path）
+### 3.1 后端（137 个路由装饰器 / 运行态 119 条 path）
 
-- 身份与权限：JWT 登录、`/auth/me`（含 `role`）、`role=admin/observer`；观察者写操作由中间件统一 403。
+- 身份与权限：JWT 登录、`/auth/me`（含 `role` 与 `permissions`）、`role=admin/observer/operator`；观察者写操作由中间件统一 403；operator 只能写被授予模块前缀的接口（当前仅 `/api/v1/redteam`）。
+- 红方设备测试中心：`/redteam`（15 条路由：入口说明、公共入口设备识别、下载中心、设备登记/列表/详情、心跳、范围授予、全量撤销、任务创建/列表/领取/完成、事件流）。设备端用 `X-Device-Token` 认证；任务完成必须回传 `synthetic=true` 的合成样本。
 - 项目管理：`/projects` 全 CRUD。
 - 环境与目标：`/environments`（13 个端点，覆盖隔离等级、授权状态、目标、启停、检查、凭据绑定、TCP 连接测试）。
 - 场景：`/scenarios`（含分类与只读查询，8 条种子场景）。
 - 工具注册：`/tools`（含 `/tools/runners` 与超管启停；**不提供任意脚本上传**）。
 - 凭据引用：`/credentials`（7 个端点，只存引用不存秘密）。
-- 管理员：`/admin/dashboard`、`/admin/system`（真实聚合，未实现模块显式标注）。
+- 管理员：`/admin/dashboard`、`/admin/system`（真实聚合，未实现模块显式标注）、`/admin/users` 三条（列表/创建/更新，含 `permissions`）、`/admin/limits` 三条（读/改/重置为默认）、`/admin/permissions`（权限目录）。限制中心与权限接口全部 `_require_superuser`。
 - 攻方能力：`/capabilities`（4 个端点：目录、盘点、单条、调用）。统一结果 `status∈executed/blocked/not_implemented/error/dry_run`。
 - 攻方工具台账：`/attack-tools`（3 个端点：台账、汇总、本机真实探测，探测仅管理员）。
 - 目标分析与执行：`/analysis`（6 个端点：输入指南、方案、执行、列表、详情、结果解读；执行仅管理员）。
@@ -118,7 +122,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | Optimization Center | 11.7% | 占位页，无覆盖率/回归对比 |
 | Blockchain & Wallet Security | 7.0% | 占位页，13 个裸 SQL 未纳管 |
 
-**总体 47.6%**（59 项功能：31 达成 / 8 部分 / 20 未开始，0 告警）。该数字只由矩阵计算（`development-monitor` 的 `parse_matrix` 实测），**不来自文件数或页面数**。
+**总体 47.6%**（59 项功能：31 达成 / 8 部分 / 20 未开始，0 告警）。该数字只由矩阵计算（`development-monitor` 的 `parse_matrix` 实测），**不来自文件数或页面数**。本轮新增的设备中心与限制中心属平台级能力，按既有口径记在矩阵基线段（不在九大子系统内），因此总数仍 59。
 
 ---
 

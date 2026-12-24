@@ -9,7 +9,7 @@ DM_ROOT = Path(__file__).resolve().parent.parent
 if str(DM_ROOT) not in sys.path:
     sys.path.insert(0, str(DM_ROOT))
 
-os.environ.setdefault("MONITOR_PROJECT", "MyRemote-Admin-1.0")
+os.environ.setdefault("MONITOR_PROJECT", "夜灵 AI 全球攻防")
 
 SAMPLE_MATRIX = """# 测试用矩阵
 

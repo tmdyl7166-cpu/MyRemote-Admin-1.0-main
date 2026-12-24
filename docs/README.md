@@ -71,6 +71,10 @@ docs/
 | `login-brand-promo-20261224.png` | 登录页左侧品牌区底部开发者广告位（口号「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`） |
 | `superadmin-yeling-20261224.png` | 超级管理员「夜灵」（账号 `yeling`）真实登录后的控制台：顶栏展示名、侧栏底部广告位 |
 | `readonly-account-20261224.png` | 只读账号「只读访客」（账号 `yeling-view`）登录后：只读横幅、无新建入口、管理员接口 403 |
+| `redteam-devices-20261224.png` | 红方设备测试中心 `/redteam`：真机设备 `LD-C0600CBA` 心跳在线、photo/contact 两范围、客户端下载（iOS/Android 如实标注未构建）、事件流 13 条 |
+| `access-control-20261224.png` | 访问控制页 `/access-control`：5 组平台限制（只读维护 / 要求在线 / 排队上限 / 爬虫页数 / 密码长度）+ 账号表（含普通测试用户） |
+| `operator-account-20261224.png` | 普通用户 `yeling-user`（operator + `permissions=["redteam"]`）登录后可见设备登记与台账 |
+| `readonly-no-permission-20261224.png` | 只读账号打开 `/access-control`：显示「当前账号没有权限」，与 operator 形成能力对比 |
 
 ## 阅读顺序建议
 

@@ -24,7 +24,7 @@ FRONTEND_DIST = DM_DIR / "frontend" / "dist"
 
 HOST = os.environ.get("MONITOR_HOST", "127.0.0.1")
 PORT = int(os.environ.get("MONITOR_PORT", "8787"))
-PROJECT_NAME = os.environ.get("MONITOR_PROJECT", "MyRemote-Admin-1.0")
+PROJECT_NAME = os.environ.get("MONITOR_PROJECT", "夜灵 AI 全球攻防")
 
 # 只监听回环：显式禁止 0.0.0.0 / 公网绑定
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
