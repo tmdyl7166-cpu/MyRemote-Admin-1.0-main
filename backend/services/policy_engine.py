@@ -317,6 +317,11 @@ def evaluate_task_policy(
     else:
         checks.append(PolicyCheck("tool_environment_requirements", False, "工具或环境缺失，无法校验工具环境要求"))
 
+    # 9.2) 三级攻防模式闸门：任务冻结的模式/策略版本必须与实验室当前状态一致
+    from backend.services.operation_modes import task_mode_checks  # 延迟导入避免循环
+    for name, passed, detail in task_mode_checks(db, task, env):
+        checks.append(PolicyCheck(name, passed, detail))
+
     # 10) 场景条件匹配
     if scenario is not None and env is not None:
         checks.append(_scenario_conditions_check(scenario, env, target))

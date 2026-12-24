@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0012_reports"
+HEAD = "0013_operation_modes"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -23,6 +23,7 @@ EXPECTED_TABLES = {
     "policy_evaluations", "task_approvals", "task_events", "task_executions",
     "evidence_records", "task_steps", "credentials",
     "capability_catalog", "tool_imports", "reports",
+    "laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history",
 }
 
 
@@ -80,6 +81,15 @@ def test_fresh_database_migrates_to_head(tmp_path):
         } <= report_cols
         assert "ix_reports_report_id" in indexes
         assert "ix_reports_generated_at" in indexes
+
+        # 0013：三级模式表、任务模式冻结列与索引
+        task_cols = {row[1] for row in conn.execute("PRAGMA table_info(test_tasks)")}
+        assert {"laboratory_id", "operation_mode", "mode_policy_version"} <= task_cols
+        for name in ("laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history"):
+            assert name in tables, f"缺少 0013 表: {name}"
+        assert "ix_laboratories_laboratory_id" in indexes
+        assert "ix_operation_mode_history_history_id" in indexes
+        assert "ix_test_tasks_laboratory_id" in indexes
     finally:
         conn.close()
 

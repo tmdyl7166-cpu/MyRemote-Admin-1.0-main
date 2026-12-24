@@ -140,6 +140,11 @@ class TestTasks(Base):
     reject_reason = Column(Text, nullable=True)
     policy_decision = Column(String(20), nullable=True)
 
+    # --- 三级攻防模式（Alembic 迁移 0013）：任务创建时冻结当时的模式与策略版本 ---
+    laboratory_id = Column(String, nullable=True, index=True)
+    operation_mode = Column(String(4), nullable=True)          # L1 / L2 / L3
+    mode_policy_version = Column(String(50), nullable=True)    # MPV-XXXXXXXX
+
     def __repr__(self):
         return f"<TestTask {self.task_id}>"
 
@@ -514,3 +519,83 @@ class Reports(Base):
 
     def __repr__(self):
         return f"<Report {self.report_id}>"
+
+
+# --- 三级攻防模式（Alembic 迁移 0013） ---
+
+class Laboratories(Base):
+    """授权实验室：三级模式的物理/网络边界。
+
+    设计口径：
+    - 一个实验室绑定一个已登记测试环境（environment_id），模式只能在该环境范围内生效；
+    - max_mode 是该实验室被允许达到的最高模式（1/2/3），由管理员按真实隔离能力登记；
+    - snapshot_backend 记录可销毁靶场的真实后端（none/docker/vm），L3 必须要求非 none
+      且 restore_verified_at 在有效期内；没有后端就不允许 L3，不允许口头声明。
+    """
+    __tablename__ = "laboratories"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    laboratory_id = Column(String(50), unique=True, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    environment_id = Column(String, ForeignKey("test_environments.id", ondelete="CASCADE"), nullable=False, index=True)
+    isolation_kind = Column(String(30), default="loopback", nullable=False)  # loopback / container / isolated_network / vm
+    max_mode = Column(Integer, default=1, nullable=False)                    # 1 / 2 / 3
+    snapshot_backend = Column(String(20), default="none", nullable=False)    # none / docker / vm
+    snapshot_reference = Column(String(255), nullable=True)                  # 镜像名或快照标识
+    restore_verified_at = Column(DateTime, nullable=True)
+    restore_verified_by = Column(String, nullable=True)
+    restore_evidence = Column(JSON, nullable=True)
+    budget = Column(JSON, nullable=True)  # max_requests_per_task / max_steps / max_parallel / max_duration_seconds
+    status = Column(String(20), default="active", nullable=False)  # active / archived
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<Laboratory {self.laboratory_id}>"
+
+
+class ModePolicyVersions(Base):
+    """冻结的模式策略版本：每次切换模式生成一条不可变快照，任务引用其版本号。"""
+    __tablename__ = "mode_policy_versions"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    version = Column(String(50), unique=True, nullable=False, index=True)
+    mode = Column(String(4), nullable=False, index=True)
+    policy = Column(JSON, nullable=False)
+    policy_hash = Column(String(64), nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class OperationModeConfigs(Base):
+    """每个实验室当前生效的三级模式（一个实验室一行，切换即更新并写历史）。"""
+    __tablename__ = "operation_mode_configs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    config_id = Column(String(50), unique=True, nullable=False, index=True)
+    laboratory_id = Column(String, ForeignKey("laboratories.id", ondelete="CASCADE"), nullable=False, unique=True)
+    current_mode = Column(String(4), default="L1", nullable=False)
+    policy_version = Column(String(50), nullable=True)
+    mode_since = Column(DateTime, default=_utcnow, nullable=False)
+    reason = Column(Text, nullable=True)
+    updated_by = Column(String, nullable=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class OperationModeHistory(Base):
+    """模式切换审计：谁、从什么模式到什么模式、依据哪条策略版本、通过了哪些检查。"""
+    __tablename__ = "operation_mode_history"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    history_id = Column(String(50), unique=True, nullable=False, index=True)
+    laboratory_id = Column(String, ForeignKey("laboratories.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_mode = Column(String(4), nullable=True)
+    to_mode = Column(String(4), nullable=False)
+    reason = Column(Text, nullable=True)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String, nullable=True)
+    policy_version = Column(String(50), nullable=True)
+    checks = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

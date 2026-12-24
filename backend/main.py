@@ -37,6 +37,7 @@ from backend.api.v1.admin import router as admin_router
 from backend.api.v1.capabilities import router as capabilities_router
 from backend.api.v1.tool_intake import router as tool_intake_router
 from backend.api.v1.reports import router as reports_router
+from backend.api.v1.operation_modes import lab_router as laboratories_router, router as operation_modes_router
 
 # 启动时校验通过的数据库结构版本（健康检查返回，便于确认实际运行版本）
 _SCHEMA_REVISION: str | None = None
@@ -181,7 +182,7 @@ def api_status():
         "services": [
             "auth", "projects", "environments", "scenarios",
             "tools", "tasks", "evidence", "events", "credentials", "admin",
-            "capabilities", "tool_intake", "reports",
+            "capabilities", "tool_intake", "reports", "operation_modes",
         ],
         "database": "ok" if _db_ok() else "unavailable",
         "environment": settings.ENVIRONMENT,
@@ -198,6 +199,8 @@ app.include_router(tool_intake_router, prefix="/api/v1")
 app.include_router(tools_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
 app.include_router(reports_router, prefix="/api/v1")
+app.include_router(operation_modes_router, prefix="/api/v1")
+app.include_router(laboratories_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
 app.include_router(events_router, prefix="/api/v1")
 app.include_router(credentials_router, prefix="/api/v1")

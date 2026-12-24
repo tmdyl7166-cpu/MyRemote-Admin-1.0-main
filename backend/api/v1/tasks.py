@@ -150,6 +150,9 @@ def _task_to_dict(db: Session, task: TestTasks) -> Dict[str, Any]:
         "priority": task.priority,
         "status": normalize_task_status(task.status),
         "policy_decision": task.policy_decision,
+        "laboratory_id": task.laboratory_id,
+        "operation_mode": task.operation_mode,
+        "mode_policy_version": task.mode_policy_version,
         "evidence_requirements": task.evidence_requirements or {},
         "created_by": task.created_by,
         "created_at": task.created_at,
@@ -251,6 +254,18 @@ async def create_task(
     if tool is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试工具不存在")
 
+    # 三级攻防模式：任务创建时冻结实验室、当前模式与策略版本（无实验室按 L1）
+    from backend.services import operation_modes as modes
+
+    laboratory = modes.laboratory_for_environment(db, env.id)
+    created_mode = "L1"
+    created_policy_version = None
+    if laboratory is not None:
+        mode_config = modes.get_config(db, laboratory)
+        if mode_config is not None:
+            created_mode = mode_config.current_mode or "L1"
+            created_policy_version = mode_config.policy_version
+
     now = _utcnow()
     task = TestTasks(
         id=str(uuid.uuid4()),
@@ -275,6 +290,9 @@ async def create_task(
         created_by=current_user.id,
         created_at=now,
         updated_at=now,
+        laboratory_id=laboratory.id if laboratory is not None else None,
+        operation_mode=created_mode,
+        mode_policy_version=created_policy_version,
     )
 
     policy = evaluate_task_policy(db, current_user, task, "create")
