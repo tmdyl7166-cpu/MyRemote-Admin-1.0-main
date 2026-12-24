@@ -29,6 +29,7 @@ const OBSERVER = {
   is_active: true,
   roles: [],
   role: 'operator' as const,
+  display_name: '普通测试用户',
 }
 
 const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status })
@@ -106,7 +107,7 @@ const USERS = {
 
 const PERMISSIONS = { items: [{ key: 'redteam', label: '红方设备测试中心', what: '登记设备、授予范围、下发任务' }] }
 
-function mockApi(handler: (url: string, init?: RequestInit) => Response | undefined, user = ADMIN) {
+function mockApi(handler: (url: string, init?: RequestInit) => Response | undefined, user: typeof ADMIN | typeof OBSERVER = ADMIN) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     if (url.includes('/auth/me')) return json(user)

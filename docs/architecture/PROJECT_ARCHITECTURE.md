@@ -3,7 +3,7 @@
 
 **文档级别：项目最高级主体定义文件（Project Master Definition）**
 
-**项目名称：AI Red Team**
+**项目名称：夜灵 AI 全球攻防**
 
 **文档文件名：`docs/architecture/PROJECT_ARCHITECTURE.md`**（早期名为 `PROJECT_FINAL_DEFINITION.md`，仓库中从未以该名落盘；内容即本文件）
 
