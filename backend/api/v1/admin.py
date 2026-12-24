@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from backend.core.security import get_current_user, is_admin_user
 from backend.db.base import get_db
 from backend.db.models import (
+    Reports,
     Credentials,
     EnvironmentChecks,
     EnvironmentTargets,
@@ -140,9 +141,10 @@ async def admin_dashboard(
             "note": "发现项模型尚未实现（路线 S7），此处不提供数字",
         },
         "reports": {
-            "implemented": False,
-            "total": 0,
-            "note": "报告生成与导出尚未实现（路线 S7）",
+            "implemented": True,
+            "total": _count(db, Reports),
+            "by_status": _group_counts(db, Reports.status),
+            "note": "报告由任务真实执行记录生成（第 10 步），导出 Markdown / HTML",
         },
         "defense": {
             "implemented": False,

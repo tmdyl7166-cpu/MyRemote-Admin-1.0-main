@@ -25,10 +25,28 @@ const ADMIN_DASHBOARD = {
   tasks: { total: 6, by_status: { SUBMITTED: 1, APPROVED: 2, EXECUTED: 3 }, pending_approval: 1 },
   evidence: { total: 11, hash_verification: { verified: 11 } },
   findings: { implemented: false, total: 0, note: '发现项模型尚未实现（路线 S7），此处不提供数字' },
-  reports: { implemented: false, total: 0, note: '报告生成与导出尚未实现（路线 S7）' },
+  reports: { implemented: true, total: 2, by_status: { generated: 2 }, note: '报告由任务真实执行记录生成（第 10 步）' },
   defense: { implemented: false, note: 'UDA 防御情报集成为只读同步，尚未实现（路线 S17）' },
   recent_events: [],
   data_sources: ['test_campaigns', 'test_environments', 'test_tasks'],
+}
+
+const REPORT_ROW = {
+  report_id: 'RPT-TEST-001',
+  report_type: 'task_execution',
+  format_version: 'v1',
+  project_id: 'p-1',
+  environment_id: 'e-1',
+  task_id: 't-1',
+  execution_id: 'EXE-1',
+  title: 'TASK-1 测试报告 · 验收项目',
+  status: 'generated' as const,
+  content_hash: 'b'.repeat(64),
+  evidence_count: 1,
+  step_count: 1,
+  generated_by: 'admin',
+  generated_at: '2026-12-24T05:00:00',
+  notes: null,
 }
 
 function setupAuth(user: typeof ADMIN | typeof OBSERVER = ADMIN) {
@@ -236,6 +254,7 @@ describe('Dashboard 与未实现页面真实性', () => {
     expect(screen.getAllByText(/数据来源表：test_campaigns/).length).toBe(1)
     // 未实现模块必须按"尚未实现"显示，而不是 0
     expect(screen.getByText(/发现项：发现项模型尚未实现/)).toBeInTheDocument()
+    expect(screen.getByText('报告：已实现（2）')).toBeInTheDocument()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/admin/dashboard'))).toBe(true)
   })
 
@@ -248,11 +267,123 @@ describe('Dashboard 与未实现页面真实性', () => {
     expect(await screen.findByText(/当前查看身份/)).toBeInTheDocument()
   })
 
-  it('Reports 页面明确标记尚未接入且不展示演示报告', async () => {
-    mockRoutes(() => undefined)
+  it('Reports 页面展示真实报告并在详情中显示完整性自检', async () => {
+    const fetchMock = mockRoutes((url) => {
+      if (url.includes('/reports/RPT-TEST-001')) {
+        return new Response(
+          JSON.stringify({
+            ...REPORT_ROW,
+            content: {
+              report_type: 'task_execution',
+              format_version: 'v1',
+              generated_at: '2026-12-24T05:00:00',
+              generated_by: 'admin',
+              project: { project_id: 'ACC-1', name: '验收项目', status: 'active', authorization: null },
+              environment: {
+                environment_id: 'ENV-1',
+                name: '隔离环境',
+                env_type: 'container',
+                isolation_level: 'strict',
+                isolation_verified: true,
+                network_cidr: '127.0.0.0/8',
+                status: 'active',
+              },
+              target: {
+                target_id: 'TGT-1',
+                name: '本地目标',
+                target_type: 'web_service',
+                address: '127.0.0.1',
+                port: 8020,
+                verified_ips: ['127.0.0.1'],
+              },
+              task: {
+                task_id: 'TASK-1',
+                name: '任务',
+                status: 'EXECUTED',
+                priority: 5,
+                created_at: null,
+                approved_at: null,
+                completed_at: null,
+              },
+              scenario: { scenario_id: 'SCN-WEB-001', name: 'Web 基线' },
+              tool: { tool_id: 'TOOL-WEB-001', name: 'Web 检查', plugin_key: 'web_security_runner' },
+              execution: {
+                execution_id: 'EXE-1',
+                runner_key: 'web_security_runner',
+                status: 'executed',
+                attempt_number: 1,
+                started_at: null,
+                finished_at: null,
+                summary: '1 项通过，7 项未通过（共 8 项）',
+                error: null,
+              },
+              steps: [
+                {
+                  step_id: 'STEP-1',
+                  step_no: 1,
+                  name: '策略评估',
+                  status: 'completed',
+                  duration_ms: 53,
+                  started_at: null,
+                  finished_at: null,
+                  log_ref: 'policy_evaluation_id=POL-1',
+                  error: null,
+                },
+              ],
+              findings: { total: 8, failed: 7, passed: 1, items: [{ id: 'F-1', status: 'failed', detail: '缺少 HSTS' }] },
+              evidence: [
+                {
+                  evidence_id: 'EV-1',
+                  data_type: 'raw_http_response',
+                  file_hash: 'a'.repeat(64),
+                  file_size: 1200,
+                  hash_verification_status: 'verified',
+                  captured_at: null,
+                  captured_by: 'runner',
+                  execution_id: 'EXE-1',
+                },
+              ],
+              integrity: {
+                task_status: 'EXECUTED',
+                task_executed: true,
+                execution_status: 'executed',
+                execution_recorded: true,
+                execution_linked_to_task: true,
+                step_count: 1,
+                steps_all_finished: true,
+                evidence_count: 1,
+                evidence_hashes_present: true,
+                evidence_linked_to_execution: true,
+                passed: true,
+              },
+              data_sources: ['test_tasks', 'task_executions'],
+              limitations: ['未接入防御侧数据'],
+            },
+          }),
+          { status: 200 },
+        )
+      }
+      if (url.includes('/reports')) {
+        return new Response(JSON.stringify([REPORT_ROW]), { status: 200 })
+      }
+      return undefined
+    })
+
     renderPage(<ReportsPage />)
-    expect(await screen.findByText('该业务中心尚未接入后端 API')).toBeInTheDocument()
-    expect(screen.queryByText(/RPT-2026/)).not.toBeInTheDocument()
+    expect(await screen.findByText('RPT-TEST-001')).toBeInTheDocument()
+    expect(screen.getByText('TASK-1 测试报告 · 验收项目')).toBeInTheDocument()
+    await userEvent.click(screen.getAllByRole('button', { name: '详情' })[0])
+    expect(await screen.findByText('数据完整性自检')).toBeInTheDocument()
+    expect(await screen.findByText('全部通过')).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/reports'))).toBe(true)
+  })
+
+  it('Reports 页面对观察者隐藏生成入口并提示只读', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => (url.includes('/reports') ? new Response(JSON.stringify([]), { status: 200 }) : undefined), OBSERVER)
+    renderPage(<ReportsPage />)
+    expect(await screen.findByText(/当前账号为观察者/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /生成报告/ })).not.toBeInTheDocument()
   })
 })
 

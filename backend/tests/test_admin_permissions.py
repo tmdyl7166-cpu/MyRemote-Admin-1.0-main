@@ -88,7 +88,9 @@ def test_dashboard_counts_come_from_real_tables(client, db, superuser, operator)
     assert body["environments"]["last_checks"] >= 0
     assert body["tasks"]["total"] >= 0
     assert body["findings"]["implemented"] is False
-    assert body["reports"]["implemented"] is False
+    # 第 10 步报告中心已落地：计数来自 reports 表，不再返回"未实现"
+    assert body["reports"]["implemented"] is True
+    assert isinstance(body["reports"]["total"], int)
     assert "test_campaigns" in body["data_sources"]
     assert body["recent_events"] is not None
 

@@ -478,3 +478,39 @@ class ToolImports(Base):
 
     def __repr__(self):
         return f"<ToolImport {self.import_id}>"
+
+
+# --- Alembic 迁移 0012：测试报告（reports） ---
+
+class Reports(Base):
+    """测试报告：由真实任务执行记录与证据生成，不允许手工填写结论。
+
+    设计口径：
+    - 一个报告只能来自一次已执行（EXECUTED）的任务执行记录；
+    - content 保存结构化快照（项目/环境/目标/任务/执行/步骤/证据/发现/完整性校验），
+      生成后不可修改，重新生成会产出新报告（保留历史）；
+    - content_hash 是规范化 JSON 的 SHA-256，用于验证报告未被篡改；
+    - 报告不复制证据原文，只引用 evidence_id 与 file_hash，避免二次扩散敏感内容。
+    """
+    __tablename__ = "reports"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    report_id = Column(String(50), unique=True, nullable=False, index=True)
+    report_type = Column(String(30), default="task_execution", nullable=False)
+    format_version = Column(Integer, default=1, nullable=False)
+    project_id = Column(String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=True, index=True)
+    environment_id = Column(String, ForeignKey("test_environments.id", ondelete="SET NULL"), nullable=True)
+    task_id = Column(String, ForeignKey("test_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    execution_id = Column(String(50), nullable=True, index=True)
+    title = Column(String, nullable=False)
+    status = Column(String(20), default="generated", nullable=False)  # generated / failed
+    content = Column(JSON, nullable=True)
+    content_hash = Column(String(64), nullable=True)
+    evidence_count = Column(Integer, default=0, nullable=False)
+    step_count = Column(Integer, default=0, nullable=False)
+    generated_by = Column(String, nullable=True)
+    generated_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    notes = Column(Text, nullable=True)
+
+    def __repr__(self):
+        return f"<Report {self.report_id}>"

@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0011_environment_recognition"
+HEAD = "0012_reports"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -22,7 +22,7 @@ EXPECTED_TABLES = {
     "environment_checks", "attack_scenarios", "test_tools",
     "policy_evaluations", "task_approvals", "task_events", "task_executions",
     "evidence_records", "task_steps", "credentials",
-    "capability_catalog", "tool_imports",
+    "capability_catalog", "tool_imports", "reports",
 }
 
 
@@ -70,6 +70,16 @@ def test_fresh_database_migrates_to_head(tmp_path):
         # 0011：环境识别字段
         env_cols = {row[1] for row in conn.execute("PRAGMA table_info(test_environments)")}
         assert {"recognition", "recognized_at"} <= env_cols
+
+        # 0012：报告表与索引
+        report_cols = {row[1] for row in conn.execute("PRAGMA table_info(reports)")}
+        assert {
+            "report_id", "report_type", "format_version", "project_id", "environment_id",
+            "task_id", "execution_id", "title", "status", "content", "content_hash",
+            "evidence_count", "step_count", "generated_by", "generated_at", "notes",
+        } <= report_cols
+        assert "ix_reports_report_id" in indexes
+        assert "ix_reports_generated_at" in indexes
     finally:
         conn.close()
 

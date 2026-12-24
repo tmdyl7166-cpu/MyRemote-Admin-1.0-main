@@ -270,4 +270,6 @@
 | 2026-12-24 | — | 文档归位：根目录 24 份 Markdown 迁入 `docs/`（status/planning/architecture/reports/phases），根目录只留 `README.md` | 新增 `docs/README.md` 索引；`development-monitor` 矩阵路径改为候选链（新位置优先、旧路径兜底）；监控实测 `overall=37.0`、51 项、0 告警；监控测试 48 passed；根目录截图/备份 `D:\D\docs-root-backup-20261224.zip` | PASS |
 | 2026-12-24 | — | 测试污染修复：导入落盘支持 `TOOL_INTAKE_STORAGE_DIR`，测试自动写临时目录 | `var/` 加入 `.gitignore`，清掉 6 个测试残留目录；复跑全量 178 passed / 131.24s | PASS |
 | 2026-12-24 | S11（界面） | 新增 `/capabilities` 能力中心页（目录 + 调用 + 工具接入） | 浏览器 dev-admin 真实登录：3/8/11 盘点、真实 `executed`（200/1 次/250ms）、导入记录 `IMP-3E2B490D36` 已注册；前端 19 passed、build 通过 | PASS |
+| 2026-12-24 | A2（识别层） | 环境识别：`environment_recognition.py` + 迁移 `0011_environment_recognition` + `POST /environments/{id}/recognize` + 环境页识别抽屉 | 真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；7 条专项测试；后端全量 **193 passed / 281.35s**；前端 19 passed、`tsc` 无输出、build 25.18s | PASS |
+| 2026-12-24 | A11（复测） | P0 解锁后端到端复测 + 对照报告更新 | `TASK-0D17D035` → `EXECUTED`（4 步、1 执行 `EXE-4D5A300E26CF`、证据 `EV-8A9DF6549077`+`EV-EFFE4E8BB204`）；报告改为 1–9 步通过、第 10 步报告缺失；九条判定 3/4/2；A1–A11 完成 2.5/11 | PASS（结论仍为未达标） |
 | 2026-12-24 | S1 | Git 基线 | 仓库无 `.git` | BLOCKED |

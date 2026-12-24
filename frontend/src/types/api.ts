@@ -665,3 +665,125 @@ export interface ToolImportAnalysis extends ToolImportItem {
   /** 导入接口额外返回的提示信息（如"二进制只登记哈希"） */
   warnings?: string[]
 }
+
+// ===== 第 10 步：测试报告（reports） =====
+export interface ReportStepItem {
+  step_id: string | null
+  step_no: number
+  name: string | null
+  status: string
+  duration_ms: number | null
+  started_at: string | null
+  finished_at: string | null
+  log_ref: string | null
+  error: string | null
+}
+
+export interface ReportEvidenceItem {
+  evidence_id: string
+  data_type: string
+  file_hash: string
+  file_size: number | null
+  hash_verification_status: string | null
+  captured_at: string | null
+  captured_by: string | null
+  execution_id: string | null
+}
+
+export interface ReportIntegrity {
+  task_status: string
+  task_executed: boolean
+  execution_status: string
+  execution_recorded: boolean
+  execution_linked_to_task: boolean
+  step_count: number
+  steps_all_finished: boolean
+  evidence_count: number
+  evidence_hashes_present: boolean
+  evidence_linked_to_execution: boolean
+  passed: boolean
+}
+
+export interface ReportFindingGroup {
+  total: number
+  failed: number
+  passed: number
+  items: Array<Record<string, unknown>>
+}
+
+export interface ReportContent {
+  report_type: string
+  format_version: string
+  generated_at: string
+  generated_by: string
+  project: {
+    project_id: string | null
+    name: string | null
+    status: string | null
+    authorization: { status?: string; reference?: string; authorized_by?: string; expires_at?: string } | null
+  }
+  environment: {
+    environment_id: string | null
+    name: string | null
+    env_type: string | null
+    isolation_level: string | null
+    isolation_verified: boolean | null
+    network_cidr: string | null
+    status: string | null
+  }
+  target: {
+    target_id: string | null
+    name: string | null
+    target_type: string | null
+    address: string | null
+    port: number | null
+    verified_ips: string[]
+  }
+  task: {
+    task_id: string
+    name: string | null
+    status: string
+    priority: number | null
+    created_at: string | null
+    approved_at: string | null
+    completed_at: string | null
+  }
+  scenario: { scenario_id: string | null; name: string | null }
+  tool: { tool_id: string | null; name: string | null; plugin_key: string | null }
+  execution: {
+    execution_id: string
+    runner_key: string
+    status: string
+    attempt_number: number | null
+    started_at: string | null
+    finished_at: string | null
+    summary: string | null
+    error: string | null
+  }
+  steps: ReportStepItem[]
+  findings: ReportFindingGroup
+  evidence: ReportEvidenceItem[]
+  integrity: ReportIntegrity
+  data_sources: string[]
+  limitations: string[]
+}
+
+export interface ApiReport {
+  report_id: string
+  report_type: string
+  format_version: string
+  project_id: string | null
+  environment_id: string | null
+  task_id: string | null
+  execution_id: string | null
+  title: string
+  status: 'generated' | 'failed'
+  content_hash: string
+  evidence_count: number
+  step_count: number
+  generated_by: string
+  generated_at: string
+  notes: string | null
+  /** 列表接口不返回；详情接口返回 */
+  content?: ReportContent | null
+}
