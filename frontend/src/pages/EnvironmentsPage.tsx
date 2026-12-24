@@ -23,7 +23,7 @@ import PanelCard from '../components/PanelCard'
 import DataSourceTag from '../components/DataSourceTag'
 import StatusTag from '../components/StatusTag'
 import KvGrid from '../components/KvGrid'
-import { useAuth } from '../contexts/AuthContext'
+import { isAdminUser, useAuth } from '../contexts/AuthContext'
 import { errorMessage } from '../services/http'
 import {
   checkEnvironment,
@@ -32,12 +32,13 @@ import {
   enableEnvironment,
   getEnvironment,
   listEnvironments,
+  recognizeEnvironment,
   registerTarget,
   updateTarget,
 } from '../services/environments'
 import { listProjects } from '../services/projects'
 import { formatDateTime } from '../utils/project'
-import type { ApiEnvironment, ApiEnvironmentTarget, ApiProject } from '../types/api'
+import type { ApiEnvironment, ApiEnvironmentTarget, ApiProject, EnvironmentRecognition } from '../types/api'
 
 interface EnvFormValues {
   project_id: string
@@ -97,6 +98,8 @@ export default function EnvironmentsPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [checkingId, setCheckingId] = useState<string | null>(null)
+  const [recognizingId, setRecognizingId] = useState<string | null>(null)
+  const isAdmin = isAdminUser(session?.user)
   const [targetModalOpen, setTargetModalOpen] = useState(false)
   const [targetSaving, setTargetSaving] = useState(false)
   const [form] = Form.useForm<EnvFormValues>()
@@ -161,6 +164,24 @@ export default function EnvironmentsPage() {
       message.error(`环境检查失败：${errorMessage(err)}`)
     } finally {
       setCheckingId(null)
+    }
+  }
+
+  const onRecognize = async (env: ApiEnvironment) => {
+    setRecognizingId(env.id)
+    try {
+      const res = await recognizeEnvironment(env.id)
+      replaceEnv(res.environment)
+      setDetail(res.environment)
+      const rec: EnvironmentRecognition = res.recognition
+      const reachable = rec.targets.filter((t) => t.reachable).length
+      message.success(
+        `环境 ${env.environment_id} 识别完成：目标可达 ${reachable}/${rec.target_count}，可执行能力 ${rec.executable_capabilities.length} 项（识别不改变环境状态与隔离结论）`,
+      )
+    } catch (err) {
+      message.error(`环境识别失败：${errorMessage(err)}`)
+    } finally {
+      setRecognizingId(null)
     }
   }
 
@@ -277,12 +298,17 @@ export default function EnvironmentsPage() {
     {
       title: '操作',
       key: 'actions',
-      width: 200,
+      width: 250,
       fixed: 'right',
       render: (_, r) => (
         <Space size={4}>
           <Button type="link" size="small" onClick={() => void openDetail(r)}>详情</Button>
           <Button type="link" size="small" loading={checkingId === r.id} disabled={r.status === 'disabled'} onClick={() => void onCheck(r)}>检查</Button>
+          {isAdmin && (
+            <Button type="link" size="small" loading={recognizingId === r.id} disabled={r.status === 'disabled'} onClick={() => void onRecognize(r)}>
+              识别
+            </Button>
+          )}
           <Button type="link" size="small" danger={r.status !== 'disabled'} onClick={() => void onToggleEnabled(r)}>
             {r.status === 'disabled' ? '启用' : '停用'}
           </Button>
@@ -510,6 +536,95 @@ export default function EnvironmentsPage() {
                 ]}
               />
             </div>
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+                <Typography.Text strong>环境识别（A2 · 被动指纹）</Typography.Text>
+                <span className="muted" style={{ fontSize: 12 }}>{detail.recognized_at ? `识别于 ${formatDateTime(detail.recognized_at)}` : '尚未识别'}</span>
+              </div>
+              {!detail.recognition ? (
+                <Alert
+                  type="info"
+                  showIcon
+                  message="尚未执行环境识别"
+                  description="识别只读取 HTTP 响应头 / 页面标题 / TCP banner，不发送攻击载荷、不读取凭据；它回答“这是什么、依赖是否就绪、当前能用哪些能力”，不改变环境激活状态。"
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div className="muted" style={{ fontSize: 12 }}>{detail.recognition.method}</div>
+                  <KvGrid
+                    items={[
+                      { label: '识别目标数', value: detail.recognition.target_count },
+                      { label: '识别服务', value: detail.recognition.services.join(', ') || '未识别' },
+                      { label: '系统提示', value: detail.recognition.os_hints.join('；') || '未推断出系统类型' },
+                      { label: '可执行能力', value: `${detail.recognition.executable_capabilities.length} 项` },
+                    ]}
+                  />
+                  {detail.recognition.warnings.length > 0 && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      message="识别提示"
+                      description={<ul style={{ margin: 0, paddingLeft: 18 }}>{detail.recognition.warnings.map((w) => <li key={w}>{w}</li>)}</ul>}
+                    />
+                  )}
+                  <div>
+                    <Typography.Text strong>依赖状态</Typography.Text>
+                    <Table
+                      rowKey="name"
+                      size="small"
+                      style={{ marginTop: 6 }}
+                      pagination={false}
+                      dataSource={detail.recognition.dependencies}
+                      columns={[
+                        { title: '依赖项', dataIndex: 'name', width: 180, render: (v: string) => <span className="mono">{v}</span> },
+                        { title: '状态', dataIndex: 'ok', width: 80, render: (v: boolean) => (v ? <Tag color="green">就绪</Tag> : <Tag color="red">缺失</Tag>) },
+                        { title: '说明', dataIndex: 'detail' },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <Typography.Text strong>识别到的目标</Typography.Text>
+                    <Table
+                      rowKey="target_id"
+                      size="small"
+                      style={{ marginTop: 6 }}
+                      pagination={false}
+                      dataSource={detail.recognition.targets}
+                      locale={{ emptyText: <div className="empty-hint">环境未登记启用目标</div> }}
+                      columns={[
+                        { title: '目标', dataIndex: 'target_id', width: 130 },
+                        { title: '可达', dataIndex: 'reachable', width: 70, render: (v: boolean) => (v ? <Tag color="green">可达</Tag> : <Tag color="red">不可达</Tag>) },
+                        { title: '服务', dataIndex: 'service', width: 90, render: (v: string | null) => v ?? '—' },
+                        { title: 'HTTP', key: 'http', width: 90, render: (_, t) => t.http ? <span className="mono">{t.http.status_code ?? '—'}</span> : '—' },
+                        { title: 'Server / 标题', key: 'server', render: (_, t) => (
+                          <span style={{ fontSize: 12 }}>
+                            <span className="mono">{t.http?.server ?? t.banner ?? '—'}</span>
+                            {t.http?.title ? <div className="muted">{t.http.title}</div> : null}
+                          </span>
+                        ) },
+                      ]}
+                    />
+                  </div>
+                  <div>
+                    <Typography.Text strong>能力可执行性（当前环境）</Typography.Text>
+                    <Table
+                      rowKey="capability_key"
+                      size="small"
+                      style={{ marginTop: 6 }}
+                      pagination={false}
+                      dataSource={detail.recognition.capabilities}
+                      columns={[
+                        { title: '能力', dataIndex: 'capability_key', width: 190, render: (v: string) => <span className="mono" style={{ fontSize: 12 }}>{v}</span> },
+                        { title: '状态', dataIndex: 'status', width: 90, render: (v: string) => <StatusTag status={v} /> },
+                        { title: '执行器', dataIndex: 'runner_available', width: 80, render: (v: boolean) => (v ? <Tag color="green">已注册</Tag> : <Tag>无</Tag>) },
+                        { title: '可执行', dataIndex: 'executable', width: 80, render: (v: boolean) => (v ? <Tag color="green">是</Tag> : <Tag color="gold">否</Tag>) },
+                        { title: '判定依据', dataIndex: 'reason', render: (v: string) => <span style={{ fontSize: 12 }}>{v}</span> },
+                      ]}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
             {detail.latest_check && (
               <div>
                 <Typography.Text strong>最近一次检查（{detail.latest_check.check_id} · {detail.latest_check.status} · {formatDateTime(detail.latest_check.checked_at)}）</Typography.Text>
@@ -529,6 +644,11 @@ export default function EnvironmentsPage() {
             )}
             <Space wrap>
               <Button type="primary" loading={checkingId === detail.id} disabled={detail.status === 'disabled'} onClick={() => void onCheck(detail)}>执行环境检查</Button>
+              {isAdmin && (
+                <Button loading={recognizingId === detail.id} disabled={detail.status === 'disabled'} onClick={() => void onRecognize(detail)}>
+                  环境识别
+                </Button>
+              )}
               <Button danger={detail.status !== 'disabled'} onClick={() => void onToggleEnabled(detail)}>
                 {detail.status === 'disabled' ? '重新启用' : '停用环境'}
               </Button>

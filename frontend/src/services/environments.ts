@@ -4,6 +4,7 @@ import type {
   ApiEnvironmentCheck,
   ApiEnvironmentTarget,
   EnvironmentCreatePayload,
+  EnvironmentRecognition,
   EnvironmentUpdatePayload,
   TargetCreatePayload,
 } from '../types/api'
@@ -60,6 +61,16 @@ export function checkEnvironment(
 ): Promise<{ environment: ApiEnvironment; check: ApiEnvironmentCheck }> {
   return apiRequest<{ environment: ApiEnvironment; check: ApiEnvironmentCheck }>(
     `/environments/${encodeURIComponent(envRef)}/check`,
+    { method: 'POST' },
+  )
+}
+
+/** 环境识别（A2）：POST /api/v1/environments/{id}/recognize（仅管理员，被动识别） */
+export function recognizeEnvironment(
+  envRef: string,
+): Promise<{ environment: ApiEnvironment; recognition: EnvironmentRecognition }> {
+  return apiRequest<{ environment: ApiEnvironment; recognition: EnvironmentRecognition }>(
+    `/environments/${encodeURIComponent(envRef)}/recognize`,
     { method: 'POST' },
   )
 }

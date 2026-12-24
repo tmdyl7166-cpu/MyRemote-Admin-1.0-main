@@ -180,6 +180,71 @@ export interface ApiEnvironment {
   target_count: number
   targets?: ApiEnvironmentTarget[]
   latest_check?: ApiEnvironmentCheck | null
+  /** A2 环境识别快照（POST /environments/{id}/recognize 写入） */
+  recognition?: EnvironmentRecognition | null
+  recognized_at?: string | null
+}
+
+export interface RecognitionHttpProbe {
+  reachable: boolean
+  url: string
+  status_code: number | null
+  server: string | null
+  powered_by: string | null
+  content_type: string | null
+  title: string | null
+  detail: string
+}
+
+export interface RecognitionTarget {
+  target_id: string
+  name: string
+  target_type: string
+  address: string
+  port: number | null
+  verified_ips: string[]
+  reachable: boolean
+  transport: string | null
+  service: string | null
+  banner: string | null
+  http: RecognitionHttpProbe | null
+  os_hint: string | null
+  notes: string[]
+}
+
+export interface RecognitionCapability {
+  capability_key: string
+  name: string
+  status: string
+  runner_key: string | null
+  runner_available: boolean
+  supported_target_types: string[]
+  matched_targets: string[]
+  executable: boolean
+  reason: string
+}
+
+export interface RecognitionDependency {
+  name: string
+  ok: boolean
+  detail: string
+}
+
+export interface EnvironmentRecognition {
+  environment_id: string
+  environment_name: string
+  env_type: string
+  isolation_level: string
+  generated_at: string
+  target_count: number
+  targets: RecognitionTarget[]
+  services: string[]
+  os_hints: string[]
+  capabilities: RecognitionCapability[]
+  executable_capabilities: string[]
+  dependencies: RecognitionDependency[]
+  warnings: string[]
+  method: string
 }
 
 export interface EnvironmentCreatePayload {

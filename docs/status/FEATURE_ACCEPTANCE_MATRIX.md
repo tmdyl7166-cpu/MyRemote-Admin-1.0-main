@@ -43,11 +43,12 @@
 | AS-05 | Attack Simulation | Web 安全探测 Runner（单次 GET + 8 项响应头） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/web_security.py`、`test_web_security_runner.py`；结果只写入任务详情，无独立页面 |
 | AS-06 | Attack Simulation | 认证授权探测 Runner（登录 / 受保护路径 / 错误凭据，≤6 请求） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/authz.py`、`test_authz_runner.py`；存在明文账号写入执行输出的 P1 问题（见差距文档 §6） |
 | AS-07 | Attack Simulation | 数据完整性 Runner（上传 / 下载 / SHA-256，≤4 请求） | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `services/runners/data_integrity.py`、`test_data_integrity_runner.py` |
-| AS-08 | Attack Simulation | 多步骤攻击链编排（task_steps 步骤模型） | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 全仓无 `task_steps` 表与步骤执行器；单次任务 = 单个 Runner 调用 |
-| AS-09 | Attack Simulation | 异步任务执行与并发调度 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | `POST /tasks/{ref}/execute` 在 `async def` 内同步调用 `execute_task()`，阻塞事件循环（P0） |
+| AS-08 | Attack Simulation | 多步骤攻击链编排（task_steps 步骤模型） | NOT_IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 迁移 `0007_task_steps`；执行器按「策略校验 / 执行前纵深校验 / Runner 执行 / 证据归档」逐步落库，`step_started`+`step_finished` 成对写事件流；真实任务 `TASK-0D17D035` 落 4 步（首步 53ms，`log_ref=policy_evaluation_id=POL-4BB9E323DA81`）。多能力 DAG 仍属 A9，未做 |
+| AS-09 | Attack Simulation | 异步任务执行与并发调度 | NOT_IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | `execution_runner` 4 worker 线程池 + `reconcile_stale_executions` 启动收敛；`/execute-async` → 202（重复提交 409）；实测 `TASK-0D17D035` `ATTEMPTED → EXECUTED`。执行节点注册与跨机调度（S5）未做 |
 | AS-10 | Attack Simulation | 攻击结果归一化输出模型 | NOT_IMPLEMENTED | IMPLEMENTED | IMPLEMENTED | NOT_IMPLEMENTED | IN_PROGRESS | 结果存于 `task_executions.output` JSON，无统一 schema、无字段校验测试 |
 | AS-11 | Attack Simulation | 执行预算与人工审批闸门 | IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | `test_phase_1_2_3_budget.py`、`api/v1/tasks.py` 审批接口 |
 | AS-12 | Attack Simulation | 攻方能力统一目录与调用契约（`capability_catalog` + `POST /capabilities/{key}/invoke`） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 11 条能力（3 条 `available` 绑真实 runner、8 条 `planned`）；统一结果 `executed/blocked/not_implemented/error/dry_run`；真实调用本机 8020 → `executed`（HTTP 200、1 次请求、422ms）；`planned` 返回 `not_implemented`；网络故障收敛 `error`。前端 `/capabilities` 页已接入（浏览器实测 `executed`，HTTP 200 / 1 次请求 / 250ms） |
+| AS-14 | Attack Simulation | 环境连接与识别（A2 被动指纹 + 依赖状态 + 能力可执行性） | IMPLEMENTED | TESTED | TESTED | TESTED | TESTED | 迁移 `0011_environment_recognition`（`recognition`/`recognized_at`）；`POST /environments/{id}/recognize`（仅管理员，停用环境 409）只读 HTTP 响应头/标题 + TCP banner(≤256B)，不发送载荷、不读凭据；实测 `ENV-D003D8BE` → `Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3 就绪、可执行能力 2 项（`web.http_baseline`、`identity.authz_matrix`）、8 条 planned 明确不可执行；识别不改写 `status`/`isolation_verified`；7 条专项测试；前端环境页「识别」按钮 + 结果抽屉（截图 `docs/acceptance/environment-recognition-20261224.png`） |
 | AS-13 | Attack Simulation | 能力执行前的授权/隔离/目标登记校验 | NOT_IMPLEMENTED | TESTED | IMPLEMENTED | TESTED | TESTED | 未授权环境 `blocked`；目标未登记 422；任务绑定能力（authz/data）直调 `blocked` 并指向 `/tasks/{ref}/execute` |
 | DI-02 | Defense Intelligence | 防御检测规则库 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 仓库无规则 DSL、无规则加载器 |
 | DI-03 | Defense Intelligence | 告警 / 日志采集接入 | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | NOT_IMPLEMENTED | 无 Syslog/EDR/WAF 采集适配层 |
@@ -92,11 +93,12 @@
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
-| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **178 passed / 0 failed / 131.24s**（2026-12-24 第四批次复跑实测；含步骤 4 项、凭据 8 项、权限与聚合 5 项、能力与接入 21 项） |
-| 前端构建与单测 | TESTED | `vitest` 17 passed（4 文件）；`npm run build`（`tsc --noEmit && vite build`）通过 |
-| 数据库迁移 | TESTED | head = `0010_capability_registry`；`migrate upgrade` / `verify` 实测通过；库中 22 张表；`capability_catalog` 11 行、`tool_imports` 已随真实冒烟写入 1 行 |
+| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **193 passed / 0 failed / 281.35s**（2026-12-24 A2 批次复跑实测；含步骤 4 项、凭据 8 项、权限与聚合 5 项、能力与接入 21 项、环境识别 7 项） |
+| 前端构建与单测 | TESTED | `npm run test:ci` → **19 passed / 4 files**（118.86s）；`npm run build`（`tsc --noEmit && vite build`）通过（25.18s）；`npx tsc --noEmit` 无输出 |
+| 数据库迁移 | TESTED | head = `0011_environment_recognition`；`migrate upgrade`（迁移前自动备份 `test_database.db.bak-20261224123101`）实测通过；库中 22 张表（未新增表，只给 `test_environments` 加两列）；`capability_catalog` 11 行、`tool_imports` 1 行、`environment_targets` 2 行 |
 | 执行引擎（步骤 / 异步 / 状态机） | TESTED | `task_steps` 落库 4 步（策略/预检/Runner/证据），`step_started`+`step_finished` 事件成对；`/execute-async` 202 → 收敛 EXECUTED；状态机含 QUEUED/RUNNING/PARTIAL；启动收敛僵尸任务为 UNKNOWN；墙钟型 flaky 用例已改断言并单文件复跑 20 passed |
 | 凭据引用中心（后端） | TESTED | `credentials` 表 + 7 条接口；明文秘密字段一律 422；422 响应不再回显提交值（全局脱敏）；轮换/停用/可用性均有专项测试 —— **前端页面未接入，不计为完整功能** |
+| 环境识别（A2） | TESTED | 真实 HTTP 指纹（`Server: SimpleHTTP/0.6 Python/3.12.10`、标题 `Directory listing for /`）+ 依赖状态 + 11 条能力逐条可执行性判定；7 条专项测试（可达/不可达/观察者 403/404/停用 409/凭据缺口/无目标告警）；浏览器 dev-admin 实测识别成功并渲染结果面板 |
 | 环境连接测试（TCP） | TESTED | `POST /environments/{id}/connect-test` 真实 socket 连接：开放端口 passed 带耗时、关闭端口 failed 带错误、未登记主机 422；响应固定标注 `credential_used=false`，不做认证结论 |
 | 角色权限（管理员 / 观察者） | TESTED | 后端：`users.role` + 中间件统一拦截，观察用户所有写方法 403（登录/改密除外）。前端：顶栏显示"管理员/观察者只读"、观察者首页隐藏"新建测试项目"并显示只读说明。真实浏览器验收：dev-observer 登录后无新建按钮，文案正确 |
 | 管理员控制台聚合 | TESTED | `GET /admin/dashboard`、`/admin/system` 全部真实表计数，未实现模块显式 `implemented=false`。前端首页已消费该接口：真实浏览器验收显示"项目 1 / 环境 1 / 工具 3 / 环境 pending_check × 1 / 数据来源 9 张表"，创建项目后计数由 0 变 1 |
@@ -123,4 +125,5 @@
 | 2026-12-24 | 第三批次：基线 157 passed / head 0009；新增"角色权限（后端）""管理员控制台聚合（后端）"两行 | 后端全量实测 157 passed；`migrate verify` at `0009_user_role`；`test_admin_permissions.py` 5 passed |
 | 2026-12-24 | 第三批次收尾：清掉两条误判源——① flaky 墙钟断言改为行为断言（不再按秒判超时）② 监控上报端把 `suite=frontend` 误交 pytest 解析器、把"Test Files 4 passed"记成 4 条通过；两处各补回归 | 修完复跑 `--suite all`：backend 157 passed / frontend **15 passed**（不再误报 4）/ monitor 48 passed，三者 exit 0 |
 | 2026-12-24 | 第三批次界面：首页消费 `/admin/dashboard`；顶栏与首页按 `role` 显示"管理员/观察者只读"、观察者隐藏新建入口；前端测试 15→17 | 真实浏览器验收（dev-admin / dev-observer 各登录一次）：管理员面板显示项目 1 / 环境 1 / 工具 3 / pending_check × 1 / 9 张来源表；观察者无"新建测试项目"、显示只读说明；`npm run build` 通过 |
+| 2026-12-24 | A2 批次：基线 193 passed / head 0011；AS-08、AS-09 由 NOT_IMPLEMENTED 更正为 TESTED（此前矩阵与真实 `task_steps`/`execute-async` 不一致，本轮按实测更正）；新增 AS-14「环境连接与识别」行与「环境识别（A2）」基线段 | 后端全量 193 passed（281.35s）；`test_environment_recognition.py` 7 passed；`test_migrations.py` HEAD 改 0011 并断言两列；真实 API 识别 `ENV-D003D8BE` + 浏览器识别成功；`npm run build` 通过 |
 | 2026-12-24 | 第四批次：基线 178 passed / head 0010 / 22 张表；新增 AS-12、AS-13、TR-06、TR-07 四行，TR-05 明确"只落盘不执行"；基线新增"攻方能力统一接口""工具接入中心第一层"两行 | 后端全量实测 178 passed（复跑 131.24s）；`migrate verify` at `0010_capability_registry`；`test_capability_registry.py` 21 passed；真实 API 冒烟（uvicorn 8010 + 本机静态 8020）通过 |

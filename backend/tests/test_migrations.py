@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0010_capability_registry"
+HEAD = "0011_environment_recognition"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -66,6 +66,10 @@ def test_fresh_database_migrates_to_head(tmp_path):
             "web_security_runner", "authz_runner", "data_integrity_runner"
         }
         assert all(key is None for status, key in cap_rows if status == "planned")
+
+        # 0011：环境识别字段
+        env_cols = {row[1] for row in conn.execute("PRAGMA table_info(test_environments)")}
+        assert {"recognition", "recognized_at"} <= env_cols
     finally:
         conn.close()
 

@@ -175,6 +175,9 @@ class TestEnvironments(Base):
     isolation_verified_at = Column(DateTime, nullable=True)
     # --- 环境连接中心（Alembic 迁移 0008）：只保存凭据引用（credentials.id），绝不保存密钥 ---
     credential_ref = Column(String, nullable=True)
+    # --- 环境识别（Alembic 迁移 0011）：被动识别到的系统/服务/依赖/可用能力 ---
+    recognition = Column(JSON, nullable=True)
+    recognized_at = Column(DateTime, nullable=True)
 
     def __repr__(self):
         return f"<TestEnvironment {self.environment_id}>"

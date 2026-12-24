@@ -31,6 +31,7 @@ from backend.services.credentials import (
     environment_credential,
     get_credential,
 )
+from backend.services.environment_recognition import recognize_environment
 from backend.services.environment_service import (
     ALLOWED_ENV_TYPES,
     ALLOWED_ISOLATION_LEVELS,
@@ -231,6 +232,8 @@ def _env_to_dict(db: Session, env: TestEnvironments, *, with_targets: bool = Fal
         "isolation_verified_at": env.isolation_verified_at,
         "last_check_status": env.last_check_status,
         "last_check_at": env.last_check_at,
+        "recognition": env.recognition or None,
+        "recognized_at": env.recognized_at,
         "created_by": env.created_by,
         "created_at": env.created_at,
         "updated_at": env.updated_at,
@@ -549,6 +552,28 @@ async def list_environment_checks(
     ).all()
     return [_check_to_dict(c) for c in checks]
 
+
+@router.post("/{env_id}/recognize")
+async def recognize_environment_endpoint(
+    env_id: str,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """环境识别（A2）：被动识别系统/服务指纹、依赖状态与当前环境可用能力。
+
+    只读取 HTTP 响应头/标题与 TCP banner，不发送攻击载荷、不读取凭据。
+    识别不改变环境激活状态：激活仍只由 `/check` 的真实检查决定。
+    """
+    env = _env_ref(db, env_id)
+    if env is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
+    _require_admin(current_user)
+    if env.status == "disabled":
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的环境不能执行识别，请先启用")
+    report = recognize_environment(db, env)
+    db.commit()
+    db.refresh(env)
+    return {"environment": _env_to_dict(db, env, with_targets=True), "recognition": report}
 
 # --- 端点：环境凭据绑定与连接测试（连接中心） ---
 

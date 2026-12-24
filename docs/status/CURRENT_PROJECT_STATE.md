@@ -20,10 +20,10 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 能力 | 状态 | 证据 |
 |---|---|---|
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...,"capabilities","tool_intake"]}` |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0010_capability_registry`；`verify` → at head，exit 0；库中 22 张表 |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **178 passed, 0 failed**（2026-12-24 第四批次复跑实测 131.24s，含 21 条能力/接入用例） |
-| 前端测试 | 通过 | `npm run test:ci` → **19 passed / 4 files**（新增能力中心 2 条：真实目录渲染、观察者导入按钮禁用） |
-| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（35.81s，含新增 `CapabilityCenterPage` chunk 12.57 kB） |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0011_environment_recognition`；`verify` → at head，exit 0；库中 22 张表（`test_environments` 新增 `recognition`、`recognized_at`） |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **193 passed, 0 failed**（2026-12-24 A2 批次复跑实测 281.35s，含 21 条能力/接入 + 7 条环境识别用例） |
+| 前端测试 | 通过 | `npm run test:ci` → **19 passed / 4 files**（118.86s；能力中心 2 条：真实目录渲染、观察者导入按钮禁用）；环境识别界面由浏览器实测而非单测 |
+| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（25.18s）；`npx tsc --noEmit` 无输出；环境页新增识别抽屉（依赖/目标/能力三张表） |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
 | 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed**；`/api/tests` 实测已记录 backend 157 / frontend 15 / monitor 48 三条 |
@@ -31,7 +31,8 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 环境连接测试 | 后端可用（TCP） | `connect-test` 真实 socket，开放/关闭端口结果可区分；只允许环境内登记主机 |
 | 角色权限 | 前后端均已落地 | `users.role`（admin/observer）；观察用户所有写方法 403；顶栏与首页按角色显示"管理员/观察者只读"，观察者无新建入口 |
 | 管理员控制台聚合 | 前后端已连通 | `GET /admin/dashboard`、`/admin/system` 真实表计数；首页"管理员控制台 · 真实聚合"面板已消费该接口，浏览器实测项目 1 / 环境 1 / 工具 3；截图 `docs/acceptance/` |
-| 攻方能力统一接口 | 后端可用，前端未接入 | `capability_catalog` 11 条（3 条真实可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求，422ms）；`planned` 能力返回 `not_implemented`；网络故障返回 `error` |
+| 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
+| 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` 11 条（3 条真实可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求，422ms）；`planned` 能力返回 `not_implemented`；网络故障返回 `error` |
 | 工具接入中心 | 后端第一层，前端未接入 | `POST /tools/imports`（JSON/base64/本地路径，256 KiB 上限、sha256 幂等、只存不执行）+ 语言/依赖/风险识别 + `adapter_ok` 健康检查 + 管理员审批注册进 `test_tools` |
 | Git 版本管理 | **不可用（BLOCKED）** | 仓库无 `.git/`，`git status` 报 not a repository |
 | CI | **不可用（BLOCKED）** | 无 `.github/workflows`，无远程仓库 |
@@ -71,7 +72,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ### 3.4 数据层
 
-- 20 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 22 张**（head `0010_capability_registry`）。
+- 20 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 22 张**（head `0011_environment_recognition`）。
 - 本轮新增 `capability_catalog`（11 行种子）、`tool_imports`（导入登记，只存元信息与静态分析结论）。
 - 13 个钱包相关裸 SQL **未纳管**，钱包子系统无库表。
 - 详见 `DATABASE_SCHEMA.md`。
@@ -134,7 +135,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 7. 下一步（不在本文件展开，见路线）
 
-1. 按 `NEXT_DEVELOPMENT_ROADMAP.md` v4.0（S1–S20 + 攻方能力 A1–A11）：**A2 环境连接与识别**（SSH/Agent 连接器 + 系统/依赖/能力采集）→ **A4 第一批真实扫描能力**（`network.port_surface`、`web.asset_enum`、`web.tech_fingerprint`，三条都走 A1 统一契约，齐备 runner+单测+真实调用证据后才由 `planned` 转 `available`）→ **A9 攻击链编排**。
+1. 按 `NEXT_DEVELOPMENT_ROADMAP.md` v4.0（S1–S20 + 攻方能力 A1–A11）：~~A2 环境连接与识别~~ **已完成被动识别层**（HTTP/TCP 指纹 + 依赖 + 能力可执行性；SSH/Agent 主动连接器仍待做）→ **A4 第一批真实扫描能力**（`network.port_surface`、`web.asset_enum`、`web.tech_fingerprint`，三条都走 A1 统一契约，齐备 runner+单测+真实调用证据后才由 `planned` 转 `available`）→ **A9 攻击链编排**。
 2. 与 A2/A9 可并行：**S5 执行节点与调度**；**S9 剩余**（全局控制栏组件、其余 16 页写入口按角色收敛、`/admin/system` 顶部条）。
 3. 用户批准后 `git init` + 首次基线提交，解除 Git 阻塞。
 4. 收尾项：`authz_runner` 输出脱敏、前端接入 `/steps` 与 `/execute-async`、工具导入的隔离试跑、能力中心/工具导入两个前端页面。
