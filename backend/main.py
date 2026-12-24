@@ -181,10 +181,12 @@ async def observer_read_only_guard(request, call_next):
             db.close()
     return await call_next(request)
 
-# CORS —— 仅允许 backend/.env 中明确配置的前端访问地址（不再使用 *）
+# CORS —— 固定清单来自 backend/.env；云端预览域名（Codespaces/Gitpod/隧道）每次分配的域名不同，
+# 由 CORS_ORIGIN_REGEX 放行（仅 https + 已知预览域名后缀），仍不使用 *
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
+    allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept"],
@@ -267,4 +269,12 @@ app.include_router(admin_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":
-    uvicorn.run("backend.main:app", host="0.0.0.0", port=8000)
+    # 监听地址自动判定：云端容器（Codespaces/Gitpod/云主机）→ 0.0.0.0，本机 → 127.0.0.1；
+    # 也可用 HOST / PORT 环境变量显式覆盖（云平台常注入 PORT）。
+    _host = settings.resolved_host
+    _port = settings.PORT
+    print(
+        f"[start] 监听 http://{_host}:{_port}（云端运行={settings.is_cloud_runtime}，"
+        f"HOST 显式值={settings.HOST or '<自动>'}）"
+    )
+    uvicorn.run("backend.main:app", host=_host, port=_port)

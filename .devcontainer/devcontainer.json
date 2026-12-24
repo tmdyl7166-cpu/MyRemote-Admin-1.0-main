@@ -1,0 +1,21 @@
+{
+  "name": "MyRemote-Admin-1.0（夜灵 AI 全球攻防）",
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  "forwardPorts": [5173, 8000],
+  "portsAttributes": {
+    "5173": {
+      "label": "前端控制台（公网入口）",
+      "onAutoForward": "openBrowser",
+      "visibility": "public"
+    },
+    "8000": {
+      "label": "后端 API（容器内使用，保持私有）",
+      "onAutoForward": "ignore",
+      "visibility": "private"
+    }
+  },
+  "remoteEnv": {
+    "VITE_PUBLIC_ENTRY": "1"
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh"
+}

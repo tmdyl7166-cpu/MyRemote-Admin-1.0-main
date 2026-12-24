@@ -1,7 +1,9 @@
 """AI Red Team - 配置管理 (pydantic-settings v2)"""
 
+import os
+import re
 from pathlib import Path
-from typing import List
+from typing import Iterable, List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -14,6 +16,55 @@ WEAK_SECRET_KEYS = {
     "secret",
     "changeme",
 }
+
+# 判定"当前运行在云端容器/托管环境"的环境变量。
+# 命中时后端默认监听 0.0.0.0（否则端口转发无法把流量送进来），本机则仍只监听 127.0.0.1。
+# 布尔型：值必须为真（CODESPACES=false 表示显式关闭）
+CLOUD_RUNTIME_FLAG_KEYS = (
+    "CODESPACES",
+    "REMOTE_CONTAINERS",
+)
+# 名称型：只要非空即视为云端（例如 CODESPACE_NAME 是工作区名，不是布尔）
+CLOUD_RUNTIME_NAME_KEYS = (
+    "CODESPACE_NAME",
+    "GITPOD_WORKSPACE_ID",
+    "GITPOD_WORKSPACE_URL",
+    "DEVPOD",
+    "RAILWAY_ENVIRONMENT",
+    "RENDER",
+    "FLY_APP_NAME",
+    "K_SERVICE",
+)
+CLOUD_RUNTIME_ENV_KEYS = CLOUD_RUNTIME_FLAG_KEYS + CLOUD_RUNTIME_NAME_KEYS
+
+# 云端预览域名（前缀匹配到具体工作区子域，不做整段通配）
+CLOUD_PREVIEW_HOST_SUFFIXES = (
+    r"\.app\.github\.dev",
+    r"\.githubpreview\.dev",
+    r"\.gitpod\.io",
+    r"\.trycloudflare\.com",
+    r"\.ngrok-free\.app",
+    r"\.devtunnels\.ms",
+    r"\.vercel\.app",
+)
+
+_TRUTHY = ("1", "true", "yes", "on")
+
+
+def detect_cloud_runtime(environ: Optional[Iterable[str]] = None) -> bool:
+    """当前进程是否运行在云端容器/托管环境（Codespaces、Gitpod、Render…）。
+
+    environ 可传入 dict 便于测试；不传则读真实 os.environ。
+    """
+    env = os.environ if environ is None else environ
+    for key in CLOUD_RUNTIME_FLAG_KEYS:
+        if str(env.get(key, "")).strip().lower() in _TRUTHY:
+            return True
+    for key in CLOUD_RUNTIME_NAME_KEYS:
+        if str(env.get(key, "")).strip():
+            return True
+    return False
+
 
 
 class Settings(BaseSettings):
@@ -38,6 +89,20 @@ class Settings(BaseSettings):
     # CORS —— 明确列出的前端访问地址（逗号分隔），不再使用通配符 *
     # 开发阶段允许 localhost 访问，生产环境请通过 .env 配置
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000,http://127.0.0.1:3000"
+
+    # CORS 补充规则：云端预览域名（Codespaces / Gitpod / 隧道）每次分配的域名都不同，
+    # 无法写进固定清单，用正则匹配。只放行 https + 已知预览域名后缀，不放行任意站点。
+    # 置空可关闭该规则（只用 CORS_ORIGINS 的固定清单）。
+    CORS_ORIGIN_REGEX: str = (
+        r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$"
+        r"|^https://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+        r"(" + "|".join(CLOUD_PREVIEW_HOST_SUFFIXES) + r")$"
+    )
+
+    # 监听地址与端口
+    # HOST 留空 = 自动：云端环境 0.0.0.0（端口转发才能进来），本机 127.0.0.1（不暴露到局域网）
+    HOST: str = ""
+    PORT: int = 8000
 
     # First superuser (bootstrap only; password must be provided via .env)
     FIRST_SUPERUSER_USERNAME: str = "admin"
@@ -70,6 +135,33 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @property
+    def cors_origin_regex(self) -> Optional[str]:
+        value = self.CORS_ORIGIN_REGEX.strip()
+        return value or None
+
+    def origin_allowed(self, origin: str) -> bool:
+        """给定浏览器 Origin 是否允许（固定清单 + 预览域名正则，二者任一命中即可）。"""
+        candidate = (origin or "").strip().rstrip("/")
+        if not candidate:
+            return False
+        if candidate in {item.rstrip("/") for item in self.cors_origins_list}:
+            return True
+        regex = self.cors_origin_regex
+        return bool(regex) and re.fullmatch(regex, candidate) is not None
+
+    @property
+    def resolved_host(self) -> str:
+        """实际监听地址：显式 HOST 优先，否则按是否云端自动决定。"""
+        explicit = self.HOST.strip()
+        if explicit:
+            return explicit
+        return "0.0.0.0" if detect_cloud_runtime() else "127.0.0.1"
+
+    @property
+    def is_cloud_runtime(self) -> bool:
+        return detect_cloud_runtime()
 
     @property
     def is_weak_secret_key(self) -> bool:
