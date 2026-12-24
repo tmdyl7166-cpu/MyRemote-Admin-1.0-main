@@ -2,7 +2,7 @@
 
 > 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
 > 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
-> 迁移 head：`0014_attack_tools_and_plans`（`migrate verify` 实测通过，2026-12-24 工具台账 + 目标分析）
+> 迁移 head：`0016_crawler_runs`（`migrate verify` 实测通过，2026-12-24 爬虫采集目录 + 任务表）
 
 ---
 
@@ -10,19 +10,19 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 14 个：`0001_baseline_core` … `0011_environment_recognition`、`0012_reports`、`0013_operation_modes`、`0014_attack_tools_and_plans` |
-| ORM 模型表 | **27 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`） |
-| 库中实际表 | **29 张** = 27 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
+| Alembic 版本 | 16 个：`0001_baseline_core` … `0011_environment_recognition`、`0012_reports`、`0013_operation_modes`、`0014_attack_tools_and_plans`、`0015_egress_and_content_match`、`0016_crawler_runs` |
+| ORM 模型表 | **31 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`） |
+| 库中实际表 | **33 张** = 31 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
 | 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 15 行（8 条 `available`＝3 Runner + 5 只读探针，7 条 `planned`）、`attack_tools` 32 行 |
 | 裸 SQL 未纳管 | `migrations/001–013`，共 **13 个** SQL，运行库中**不存在**这些表 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`） |
 | 中文 Windows 兼容 | **本轮修复**：`migrate.py` 以 UTF-8 读 `alembic.ini`（原实现用 Alembic 默认 locale 编码，GBK 下崩溃） |
 
-> 29 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **27 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
+> 33 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **31 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
 
 ---
 
-## 2. 实际表清单与列（29 张）
+## 2. 实际表清单与列（33 张）
 
 > 方括号内为迁移后的真实行数。
 
@@ -102,7 +102,33 @@
 > `mode_policy_versions` 只追加不修改：每次切换写一条 `MPV-` + `policy`(JSON) + `policy_hash`(sha256)；`operation_mode_configs` 一个实验室一行，存当前模式与当前版本；`operation_mode_history` 存 `from/to/reason/actor/checks` 供审计。
 > `test_tasks` 的三列在**任务创建时冻结**，之后不随实验室当前模式变化；执行前由 `policy_engine` 的 9.2 段比对，不一致即拒绝。
 
-### 2.8 框架表
+### 2.8 攻方出口与内容匹配（0015 新增，2026-12-24 实测列）
+
+| 表 | 行数 | 列 |
+|---|---|---|
+| `egress_profiles` | 2 | id, profile_id, name, kind, endpoint, auth_ref, ca_bundle_path, client_cert_path, client_key_path, verify_tls, waiver_acknowledged, is_active, notes, status, last_test_at, last_test_result, created_by, created_at, updated_at |
+| `content_jobs` | 3 | id, job_id, mode, query_text, scope, region, threshold, environment_id, environment_ref, image_sha256, image_hash, status, summary, coverage（JSON）, results（JSON）, results_hash, error, created_by, created_at, finished_at |
+| `content_matches` | 10 | id, match_id, job_id, match_type, source_url, image_url, similarity, snippet, width, height, created_at |
+
+> 索引（实测 `sqlite_master`）：`egress_profiles` 上 `ix_egress_profiles_profile_id`（唯一）、`ix_egress_profiles_kind`、`ix_egress_profiles_is_active`、`ix_egress_profiles_created_at`；`content_jobs` 上 `ix_content_jobs_job_id`（唯一）、`ix_content_jobs_mode`、`ix_content_jobs_status`、`ix_content_jobs_created_at`；`content_matches` 上 `ix_content_matches_match_id`（唯一）、`ix_content_matches_job_id`、`ix_content_matches_created_at`（共 11 个显式索引 + 3 个唯一自增索引）。
+> `egress_profiles.kind` 四类：`proxy`（HTTP 正向代理）、`socks_proxy`、`ip_lookup`（出口 IP 查询 API）、`client_cert`（mTLS 客户端证书）。**不存密钥**：`auth_ref` 只存环境变量名（运行时 `resolve_auth` 取值），证书只存 `ca_bundle_path`/`client_cert_path`/`client_key_path` 文件路径；接口返回前 `sanitize_endpoint()` 剥掉 `user:pass@`。
+> 代理类配置必须 `waiver_acknowledged=true`（服务层 422 强制），因为它绕开 `HttpBudget` 的对端 IP 固定校验；每次经代理取证的结果里固定写 `pinning_waived=true` + `waiver_note`，如实标注豁免范围。
+> `content_jobs.mode` 两种：`image`（`image_sha256` + `image_hash` 存参考图指纹，原图不入库）、`keyword`；`threshold` 仅图片模式有效（默认 0.85）；`scope` 为目标网址/域名，`region` 当前只作记录（单独使用时任务被置 `BLOCKED` + `error=region_provider_missing`）；`results.coverage` 记页面/图片级计数，`results_hash` = 结果规范化 JSON 的 sha256。
+> `content_matches.match_type`：`page_text`（正文关键词片段）/`image_alt`（图片说明命中）/`image_similarity`（相似度命中，带 `similarity`/`width`/`height`）。
+
+### 2.9 爬虫采集（0016 新增，2026-12-24 实测列）
+
+| 表 | 行数 | 列 |
+|---|---|---|
+| `crawl_runs` | 5 | id, run_id, environment_id, environment_ref, seed_url, keyword, max_pages, max_depth, delay_ms, respect_robots, status, summary, robots（JSON）, pages（JSON）, skipped（JSON）, assets（JSON）, hits（JSON）, coverage（JSON）, results_hash, error, created_by, created_at, finished_at |
+
+> 索引（实测 `sqlite_master`）：`ix_crawl_runs_run_id`（唯一）、`ix_crawl_runs_status`、`ix_crawl_runs_created_at`；`test_migrations.py` 断言 `crawl_runs` 的 22 个业务列 + 2 个显式索引存在，并复查重复迁移幂等。
+> `respect_robots` 默认 true：为 false 时仍会把 `robots.mode` 记为 `ignored` 并在 `summary` 里写明「未遵守 robots」，不做静默跳过。
+> `pages/skipped/assets/hits/coverage` 存规范化后的 JSON；**不存页面正文与图片二进制**，只留标题、URL、字节数、耗时、片段（截断 200 字）与计数，因此库体量随页数线性可控。
+> `results_hash` = 结果规范化 JSON 的 sha256：同一入口重跑可对比差异，也是「结果没被改过」的自证。
+> 落库粒度：一次采集一行（同步执行），`status ∈ EXECUTED / BLOCKED / ERROR`；`BLOCKED` 时 `pages` 为空且 `summary` 写明闸门原因（如环境未通过隔离验证）。
+
+### 2.10 框架表
 
 | 表 | 列 |
 |---|---|
@@ -132,12 +158,14 @@
 cd D:\D\MyRemote-Admin-1.0-main
 $py = ".\backend\venv\Scripts\python.exe"
 
-& $py -m backend.db.migrate head       # 代码 head：0014_attack_tools_and_plans
+& $py -m backend.db.migrate head       # 代码 head：0016_crawler_runs
 & $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
 & $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
 ```
 
-**本轮实测记录（0014 批次）**：`migrate head` → `0014_attack_tools_and_plans`；`migrate upgrade` 备份 `test_database.db.bak-20261224131933` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **29 张表**；`attack_tools` 32 行、`capability_catalog` 15 行（8 available）、`analysis_runs` 10 行；`capability_catalog` 5 个新列已回填自然语言文案（15/15）。
+**本轮实测记录（0016 批次）**：`migrate head` → `0016_crawler_runs`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224165115` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **33 张表**；`crawl_runs` 5 行（`CR-0901DE7221` / `CR-86B190DB05` / `CR-77F8C22877` / `CR-2A559533BE` 为 EXECUTED，`CR-46C44CF38B` 因出口代理 8899 已停如实记 ERROR）；3 个索引已建；`test_migrations.py` 的 `HEAD` 常量同步改 0016 并断言 `crawl_runs` 列与索引。
+
+**本轮实测记录（0015 批次）**：`migrate head` → `0015_egress_and_content_match`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224154420` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **32 张表**；`egress_profiles` 2 行（`EGR-D4DE3642BA` proxy/passed、`EGR-CCC9E4456A` ip_lookup/unverified）、`content_jobs` 3 行（`CJ-7CE7F52CB4`、`CJ-93318F4CAB`、`CJ-1F4016518F` 全部 EXECUTED）、`content_matches` 10 行；11 个显式索引已建；`test_migrations.py` 的 `HEAD` 常量同步改 0015 并断言 3 张新表。
 
 **0013 批次实测记录**：`migrate head` → `0013_operation_modes`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224134824` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **27 张表**；`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_configs` 1 行、`operation_mode_history` 2 行；降级路径已实测（先删索引再删列，否则 SQLite 报 `error in index ... after drop column`）。
 
@@ -152,7 +180,7 @@ $py = ".\backend\venv\Scripts\python.exe"
 
 ## 5. 变更纪律（后续必须遵守）
 
-1. 任何表结构变更只能通过新增 `0015+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
+1. 任何表结构变更只能通过新增 `0016+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
 2. 每次迁移必须同时更新本文件（表/列/索引）与 `FEATURE_ACCEPTANCE_MATRIX.md` 中对应功能的"数据库状态"列。
 3. 迁移脚本必须可在中文 Windows 与 UTF-8 环境双向下执行（已由 `migrate.py` 的 UTF-8 载入保证）。
 4. 涉及敏感字段（凭据、Token、私钥）时，迁移中必须显式声明脱敏或加密存储策略。

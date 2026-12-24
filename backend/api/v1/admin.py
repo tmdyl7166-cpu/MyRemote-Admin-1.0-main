@@ -5,13 +5,14 @@
 """
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from backend.core.security import get_current_user, is_admin_user
+from backend.core.security import get_current_user, hash_password, is_admin_user
 from backend.db.base import get_db
 from backend.db.models import (
     Reports,
@@ -188,3 +189,127 @@ async def admin_system(
         },
         "schema_revision_note": "见 /health 的 schema_revision",
     }
+
+# --- 用户与角色管理（迁移 0017：users.display_name） ---
+# 只允许超级管理员操作：创建账号是"开权限"的动作，观察者连自己的角色都不能改。
+
+class AdminUserCreate(BaseModel):
+    username: str = Field(..., min_length=1, max_length=150)
+    password: str = Field(..., min_length=6, max_length=200)
+    email: Optional[str] = Field(default=None, max_length=191)
+    display_name: Optional[str] = Field(default=None, max_length=100)
+    role: str = Field(default="observer", pattern="^(admin|observer)$")
+    is_superuser: bool = False
+
+
+class AdminUserUpdate(BaseModel):
+    display_name: Optional[str] = Field(default=None, max_length=100)
+    role: Optional[str] = Field(default=None, pattern="^(admin|observer)$")
+    is_active: Optional[bool] = None
+    password: Optional[str] = Field(default=None, min_length=6, max_length=200)
+
+
+def _effective_role(user: Users) -> str:
+    return "admin" if (user.is_superuser or getattr(user, "role", None) == "admin") else "observer"
+
+
+def _user_row(user: Users) -> Dict[str, Any]:
+    return {
+        "username": user.username,
+        "display_name": getattr(user, "display_name", None),
+        "email": user.email,
+        "role": _effective_role(user),
+        "is_superuser": bool(user.is_superuser),
+        "is_active": bool(user.is_active),
+        "date_joined": user.date_joined.isoformat() if user.date_joined else None,
+        "last_login": user.last_login.isoformat() if user.last_login else None,
+    }
+
+
+def _require_superuser(current_user: Users) -> None:
+    if not current_user.is_superuser:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="只有超级管理员可以管理账号",
+        )
+
+
+@router.get("/users")
+async def list_admin_users(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """账号清单（含显示名 / 角色 / 是否启用），供管理员核对"谁能看、谁能改"。"""
+    _require_superuser(current_user)
+    users = db.query(Users).order_by(Users.date_joined.asc()).all()
+    return {
+        "total": len(users),
+        "items": [_user_row(u) for u in users],
+        "note": "role=observer 的账号只能读：所有写方法由中间件统一返回 403",
+    }
+
+
+@router.post("/users", status_code=status.HTTP_201_CREATED)
+async def create_admin_user(
+    request: AdminUserCreate,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """创建账号：username 用于登录，display_name 用于界面展示；密码只存哈希。"""
+    _require_superuser(current_user)
+    if request.is_superuser and request.role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="is_superuser=true 必须同时 role=admin",
+        )
+    email = (request.email or f"{request.username}@localhost").strip().lower()
+    existing = db.query(Users).filter(
+        (Users.username == request.username) | (Users.email == email)
+    ).first()
+    if existing:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名或邮箱已存在")
+    user = Users(
+        username=request.username,
+        email=email,
+        password_hash=hash_password(request.password),
+        display_name=(request.display_name or "").strip() or None,
+        is_superuser=bool(request.is_superuser),
+        is_active=True,
+        role=request.role,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return _user_row(user)
+
+
+@router.patch("/users/{username}")
+async def update_admin_user(
+    username: str,
+    request: AdminUserUpdate,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """改显示名 / 角色 / 启停 / 重置密码；不允许把自己降级或停用（防止把自己锁出门外）。"""
+    _require_superuser(current_user)
+    user = db.query(Users).filter(Users.username == username).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="账号不存在")
+    if user.id == current_user.id:
+        if request.role is not None and request.role != "admin":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="不能把自己降级为观察者")
+        if request.is_active is False:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="不能停用当前登录账号")
+    if request.display_name is not None:
+        user.display_name = request.display_name.strip() or None
+    if request.role is not None:
+        user.role = request.role
+        if request.role != "admin":
+            user.is_superuser = False
+    if request.is_active is not None:
+        user.is_active = bool(request.is_active)
+    if request.password:
+        user.password_hash = hash_password(request.password)
+    db.commit()
+    db.refresh(user)
+    return _user_row(user)

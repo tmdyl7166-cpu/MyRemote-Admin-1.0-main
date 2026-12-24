@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../contexts/AuthContext'
 import { useBackend } from '../contexts/BackendContext'
 import { errorMessage } from '../services/http'
+import BrandPromo from '../components/BrandPromo'
 
 const FEATURES = [
   { icon: <ThunderboltOutlined />, text: 'Attack Simulation 攻击模拟中心' },
@@ -90,8 +91,11 @@ export default function LoginPage() {
             ))}
           </div>
         </div>
-        <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)' }}>
-          Phase 2 · 认证与项目管理已接入真实后端 API · 独立于 UDA-Manager 防御项目
+        <div>
+          <BrandPromo dark />
+          <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 10 }}>
+            认证与项目管理已接入真实后端 API · 独立运行，不依赖 UDA-Manager 防御项目
+          </div>
         </div>
       </div>
 

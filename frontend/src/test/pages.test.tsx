@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App as AntdApp } from 'antd'
 import { MemoryRouter } from 'react-router-dom'
@@ -15,6 +15,7 @@ import OperationModesPage from '../pages/OperationModesPage'
 import TargetAnalysisPage from '../pages/TargetAnalysisPage'
 import EgressPage from '../pages/EgressPage'
 import ContentMatchPage from '../pages/ContentMatchPage'
+import CrawlerPage from '../pages/CrawlerPage'
 
 const ADMIN = { id: 'u1', username: 'admin', email: 'a@test.local', is_superuser: true, is_active: true, roles: [], role: 'admin' as const }
 const OBSERVER = { id: 'u2', username: 'viewer', email: 'v@test.local', is_superuser: false, is_active: true, roles: [], role: 'observer' as const }
@@ -1059,11 +1060,11 @@ describe('图片相似 / 名称匹配页', () => {
     })
     renderPage(<ContentMatchPage />)
     expect(await screen.findByText('第一步：告诉我要找什么')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('radio', { name: '输入名称做匹配' }))
+    fireEvent.click(screen.getByRole('radio', { name: '输入名称做匹配' }))
     await userEvent.type(screen.getByPlaceholderText(/要匹配的名称/), 'ACME')
     await userEvent.type(screen.getByPlaceholderText(/127.0.0.1:8020/), 'http://127.0.0.1:8020/gallery')
     await userEvent.click(screen.getByRole('button', { name: /执行并取结果/ }))
-    expect(await screen.findByText(/命中 2 处/)).toBeInTheDocument()
+    expect((await screen.findAllByText(/命中 2 处/)).length).toBeGreaterThan(0)
     expect(await screen.findByText('这里是 ACME 官方产品图片与说明')).toBeInTheDocument()
     expect(await screen.findByText('这次拿到了什么')).toBeInTheDocument()
     expect(screen.getByText(/真实抓取 2 个页面/)).toBeInTheDocument()
@@ -1081,5 +1082,91 @@ describe('图片相似 / 名称匹配页', () => {
     expect(await screen.findByText(/观察者只读：可以查看历史任务与命中明细/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /执行并取结果/ })).toBeDisabled()
     expect(screen.getAllByText(/地区级检索需要外部测绘\/搜索数据源/).length).toBeGreaterThan(0)
+  })
+})
+
+const CRAWLER_GUIDE = {
+  label: '爬虫采集（页面 / 图片 / 名称线索）',
+  what_it_does: '从一个已登记的入口地址出发，按同源广度优先抓页面',
+  what_you_get: ['页面清单：URL、状态码、标题', '图片清单：地址与 alt', 'robots.txt 判定与跳过的 URL'],
+  what_it_wont_do: ['不执行 JavaScript、不登录', '不跨主机、不猜隐藏目录'],
+  limits: { max_pages: 10, max_depth: 3, max_page_bytes: 524288, max_images: 200, max_delay_ms: 5000, default_delay_ms: 500 },
+  gate_note: '入口主机必须先在所选环境登记为目标',
+  region_note: '地区字段不参与抓取：平台没有接入地区级测绘/搜索数据源',
+}
+
+const CRAWL_RUN = {
+  run_id: 'CR-TEST0001',
+  seed_url: 'http://127.0.0.1:8031/index.html',
+  keyword: 'ACME',
+  environment_ref: 'ENV-001',
+  status: 'EXECUTED',
+  summary: '真实抓取 2 个页面（失败 0），整理出 2 张图片、3 条链接；关键词「ACME」命中 2 处；结果指纹 abcdef0123456789',
+  limits: { max_pages: 3, max_depth: 1, delay_ms: 0, respect_robots: true },
+  robots: { url: 'http://127.0.0.1:8031/robots.txt', status: 200, mode: 'parsed', reason: '已按 robots.txt 规则逐条判定', disallow: ['/private'], allow: [], sitemaps: [] },
+  pages: [
+    { url: 'http://127.0.0.1:8031/index.html', depth: 0, status: 200, bytes: 640, title: 'ACME 测试站点首页', text_length: 42, links: 3, images: 1 },
+    { url: 'http://127.0.0.1:8031/gallery.html', depth: 1, status: 200, bytes: 520, title: 'ACME 产品画廊', text_length: 30, links: 1, images: 1 },
+  ],
+  skipped: [{ url: 'http://127.0.0.1:8031/private', reason: 'robots.txt 禁止抓取该路径', depth: 1 }],
+  images: [
+    { url: 'http://127.0.0.1:8031/img/base.png', alt: 'ACME 首页横幅', page: 'http://127.0.0.1:8031/index.html', depth: 0 },
+  ],
+  hits: [
+    { type: 'text', url: 'http://127.0.0.1:8031/index.html', title: 'ACME 测试站点首页', snippet: '…ACME 提供合成产品与素材…' },
+    { type: 'image_alt', url: 'http://127.0.0.1:8031/img/base.png', page: 'http://127.0.0.1:8031/index.html', snippet: 'ACME 首页横幅' },
+  ],
+  coverage: { pages_ok: 2, pages_requested: 2, pages_failed: 0, bytes_total: 1160, images_seen: 2, links_seen: 4, truncated: false, pinning_waived: false },
+  results_hash: 'abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789',
+  error: null,
+  created_at: '2026-12-24T09:00:00+00:00',
+  finished_at: '2026-12-24T09:00:02+00:00',
+  interpretation: {
+    headline: '真实抓取 2 个页面',
+    what_you_got: ['真实抓取 2 个页面，失败 0 个', '整理出 2 张图片'],
+    what_you_can_do: ['图片清单可直接作为「图片相似检索」的输入'],
+    limits: ['robots.txt 已按规则逐条判定'],
+    next_steps: ['把这次结果作为基线，改版后再跑同一入口'],
+  },
+}
+
+describe('爬虫采集页', () => {
+  beforeEach(() => {
+    setupAuth()
+    vi.unstubAllGlobals()
+  })
+
+  it('采集执行后展示页面/图片/命中与自然语言解读', async () => {
+    mockRoutes((url, init) => {
+      if (url.includes('/crawler/guide')) return json(CRAWLER_GUIDE)
+      if (url.includes('/crawler/runs') && init?.method === 'POST') return json(CRAWL_RUN, 201)
+      if (url.includes('/crawler/runs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    })
+    renderPage(<CrawlerPage />)
+    expect(await screen.findByText('第一步：从哪儿开始抓')).toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText(/127.0.0.1:8031/), 'http://127.0.0.1:8031/index.html')
+    await userEvent.type(screen.getByPlaceholderText('例如：ACME'), 'ACME')
+    await userEvent.click(screen.getByRole('button', { name: /开始采集/ }))
+    expect((await screen.findAllByText(/真实抓取 2 个页面/)).length).toBeGreaterThan(0)
+    expect(await screen.findByText('ACME 产品画廊')).toBeInTheDocument()
+    expect((await screen.findAllByText(/「ACME」命中 2 处/)).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText(/已按 robots.txt 规则逐条判定/)).length).toBeGreaterThan(0)
+    expect(await screen.findByText('这次拿到了什么')).toBeInTheDocument()
+  })
+
+  it('观察者只读：采集按钮禁用，仍可看边界说明', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => {
+      if (url.includes('/crawler/guide')) return json(CRAWLER_GUIDE)
+      if (url.includes('/crawler/runs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    }, OBSERVER)
+    renderPage(<CrawlerPage />)
+    expect(await screen.findByText(/观察者只读：可以查看历史采集结果与解读/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /开始采集/ })).toBeDisabled()
+    expect(screen.getAllByText(/地区字段不参与抓取/).length).toBeGreaterThan(0)
   })
 })

@@ -36,6 +36,7 @@ class UserResponse(BaseModel):
     is_superuser: bool
     is_active: bool
     role: str = "observer"
+    display_name: Optional[str] = None
     roles: List[str] = []
 
 
@@ -59,6 +60,7 @@ def _user_to_dict(user: Users) -> dict:
         "is_superuser": user.is_superuser,
         "is_active": user.is_active,
         "role": role,
+        "display_name": getattr(user, "display_name", None),
         "roles": _role_names(user),
     }
 

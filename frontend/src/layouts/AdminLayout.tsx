@@ -19,6 +19,7 @@ import { NAV_GROUPS, NAV_ITEMS, findNavByPath, type NavItem } from '../config/na
 import { describeUserRole, isAdminUser, useAuth } from '../contexts/AuthContext'
 import { useBackend } from '../contexts/BackendContext'
 import DataSourceTag from '../components/DataSourceTag'
+import BrandPromo, { displayNameOf } from '../components/BrandPromo'
 import { listEvents } from '../services/events'
 import { useEffect } from 'react'
 import type { ApiTaskEvent } from '../types/api'
@@ -122,7 +123,12 @@ export default function AdminLayout() {
   )
 
   const userMenu: MenuProps['items'] = [
-    { key: 'profile', icon: <UserOutlined />, label: session ? `${session.user.username}（${roleLabel}）` : '未登录', disabled: true },
+    {
+      key: 'profile',
+      icon: <UserOutlined />,
+      label: session ? `${displayNameOf(session.user)}（${session.user.username}） · ${roleLabel}` : '未登录',
+      disabled: true,
+    },
     { key: 'email', icon: <MailOutlined />, label: session?.user.email ?? '—', disabled: true },
     { type: 'divider' },
     {
@@ -156,6 +162,11 @@ export default function AdminLayout() {
           onClick={({ key }) => navigate(String(key))}
           style={{ background: 'transparent', borderInlineEnd: 'none', paddingTop: 8 }}
         />
+        {!collapsed && (
+          <div style={{ padding: '10px 16px 16px' }}>
+            <BrandPromo dark compact />
+          </div>
+        )}
       </Sider>
       <Layout>
         <Header className="art-header">
@@ -207,7 +218,7 @@ export default function AdminLayout() {
               <Space style={{ cursor: 'pointer', paddingLeft: 4 }}>
                 <Avatar size={30} style={{ background: '#2563eb' }} icon={<ExperimentOutlined />} />
                 <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                  <Typography.Text strong style={{ fontSize: 13 }}>{session?.user.username ?? '未登录'}</Typography.Text>
+                  <Typography.Text strong style={{ fontSize: 13 }}>{displayNameOf(session?.user)}</Typography.Text>
                   <Typography.Text type="secondary" style={{ fontSize: 11 }}>{roleLabel}</Typography.Text>
                 </span>
               </Space>

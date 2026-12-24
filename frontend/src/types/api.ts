@@ -11,6 +11,8 @@ export interface BackendUser {
   roles: string[]
   /** 后端 users.role：admin 管理员 / observer 只读观察者 */
   role?: UserRole
+  /** 展示名（迁移 0017，如「夜灵」）；为空时界面回退 username */
+  display_name?: string | null
 }
 
 /** GET /api/v1/admin/dashboard —— 全部为后端真实表计数 */
@@ -1176,4 +1178,109 @@ export interface Interpretation {
   next_steps: string[]
   evidence_steps?: { capability?: string; status?: string; reason?: string }[]
   result_fingerprint?: string | null
+}
+
+// ---------------------------------------------------------------- 爬虫采集（/api/v1/crawler）
+
+export interface CrawlerGuide {
+  label: string
+  what_it_does: string
+  what_you_get: string[]
+  what_it_wont_do: string[]
+  limits: {
+    max_pages: number
+    max_depth: number
+    max_page_bytes: number
+    max_images: number
+    max_delay_ms: number
+    default_delay_ms: number
+  }
+  gate_note: string
+  region_note: string
+}
+
+export interface CrawlerPreview {
+  can_execute: boolean
+  reason: string
+  scope_host: string | null
+  seed_url: string
+  limits: {
+    max_pages: number
+    max_depth: number
+    delay_ms: number
+    respect_robots: boolean
+  }
+  steps: ContentPlanStep[]
+  what_you_will_get: string[]
+}
+
+export interface CrawlPageRow {
+  url: string
+  depth: number
+  status: number
+  bytes: number
+  elapsed_ms?: number
+  content_type?: string
+  title?: string
+  description?: string
+  text_length?: number
+  links?: number
+  images?: number
+  error?: string
+}
+
+export interface CrawlSkippedRow {
+  url: string
+  reason: string
+  depth: number
+}
+
+export interface CrawlImageRow {
+  url: string
+  alt: string
+  page: string
+  depth: number
+}
+
+export interface CrawlHitRow {
+  type: 'text' | 'image_alt' | 'link_text' | string
+  url: string
+  page?: string
+  title?: string
+  snippet: string
+}
+
+export interface CrawlRun {
+  run_id: string
+  seed_url: string
+  keyword: string | null
+  environment_ref: string | null
+  status: 'PLANNED' | 'EXECUTED' | 'BLOCKED' | 'ERROR' | string
+  summary: string | null
+  limits: {
+    max_pages: number
+    max_depth: number
+    delay_ms: number
+    respect_robots: boolean
+  }
+  robots: {
+    url?: string
+    status?: number | null
+    mode?: string
+    reason?: string
+    disallow?: string[]
+    allow?: string[]
+    sitemaps?: string[]
+  } | null
+  pages: CrawlPageRow[] | null
+  skipped: CrawlSkippedRow[] | null
+  images: CrawlImageRow[] | null
+  hits: CrawlHitRow[] | null
+  coverage: Record<string, unknown> | null
+  results_hash: string | null
+  error: string | null
+  created_by?: string | null
+  created_at: string
+  finished_at: string | null
+  interpretation?: Interpretation
 }

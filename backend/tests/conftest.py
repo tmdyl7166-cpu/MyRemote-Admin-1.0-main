@@ -155,6 +155,45 @@ class _TestTargetHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):  # noqa: N802
         path = self.path.split("?", 1)[0]
+        if path == "/robots.txt":
+            # 爬虫用：/about 允许抓、/private 明确禁止（用于验证 robots 真的被遵守）
+            body = (
+                "User-agent: *\n"
+                "Disallow: /private\n"
+                "Allow: /\n"
+                "Sitemap: /sitemap.xml\n"
+            ).encode("utf-8")
+            self._send(200, body, "text/plain; charset=utf-8")
+            return
+        if path == "/sitemap.xml":
+            body = (
+                "<urlset>"
+                "<url><loc>/</loc></url>"
+                "<url><loc>/about</loc></url>"
+                "<url><loc>/gallery</loc></url>"
+                "</urlset>"
+            ).encode("utf-8")
+            self._send(200, body, "application/xml")
+            return
+        if path == "/private":
+            self._send(200, b"<html><body>should not be crawled by robots test</body></html>", "text/html; charset=utf-8")
+            return
+        if path == "/index.html":
+            html = (
+                "<html><head><title>ACME 测试站点首页</title>"
+                '<meta name="description" content="ACME 合成测试站点">'
+                "</head><body><h1>ACME 首页</h1>"
+                "<p>ACME 提供合成产品与素材，欢迎了解我们的产品线。</p>"
+                '<a href="/gallery">产品画廊</a>'
+                '<a href="/about">关于我们</a>'
+                '<a href="/private">内部页面</a>'
+                '<a href="https://example.org/offsite">外站</a>'
+                '<img src="/img/base.png" alt="ACME 首页横幅">'
+                "<script>var hidden = 'ACME 不该出现在正文里';</script>"
+                "</body></html>"
+            ).encode("utf-8")
+            self._send(200, html, "text/html; charset=utf-8")
+            return
         if path == "/protected":
             if self.headers.get("Authorization") == f"Bearer {TEST_SESSION_TOKEN}":
                 self._json(200, {"detail": "synthetic protected resource", "synthetic": True})

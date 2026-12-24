@@ -41,6 +41,7 @@ from backend.api.v1.operation_modes import lab_router as laboratories_router, ro
 from backend.api.v1.attack_tools import router as attack_tools_router
 from backend.api.v1.analysis import router as analysis_router
 from backend.api.v1.content_match import router as content_match_router
+from backend.api.v1.crawler import router as crawler_router
 from backend.api.v1.egress import router as egress_router
 
 # 启动时校验通过的数据库结构版本（健康检查返回，便于确认实际运行版本）
@@ -187,7 +188,7 @@ def api_status():
             "auth", "projects", "environments", "scenarios",
             "tools", "tasks", "evidence", "events", "credentials", "admin",
             "capabilities", "tool_intake", "reports", "operation_modes",
-            "attack_tools", "analysis", "egress", "content-match",
+            "attack_tools", "analysis", "egress", "content-match", "crawler",
         ],
         "database": "ok" if _db_ok() else "unavailable",
         "environment": settings.ENVIRONMENT,
@@ -214,6 +215,7 @@ app.include_router(attack_tools_router, prefix="/api/v1")
 app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(egress_router, prefix="/api/v1")
 app.include_router(content_match_router, prefix="/api/v1")
+app.include_router(crawler_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 
 

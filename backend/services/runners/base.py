@@ -42,6 +42,9 @@ class RunnerMetadata:
     category: str = ""
     default_max_requests: int = 5
     default_max_file_bytes: int = settings.EXECUTION_MAX_FILE_BYTES
+    # 所有 Runner 统一走 guard()：环境须已授权 + isolated/strict + 目标已登记且 DNS 固定。
+    # 这里显式声明，避免 /tools/runners 靠猜测或缺失字段拼契约。
+    authorization_requirement: str = "环境须 authorized + isolated/strict，目标须已登记并通过 DNS 固定校验"
 
 
 class RunnerBlocked(Exception):

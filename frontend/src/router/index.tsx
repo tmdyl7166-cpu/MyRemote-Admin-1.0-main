@@ -20,6 +20,7 @@ const CapabilityCenterPage = lazy(() => import('../pages/CapabilityCenterPage'))
 const TargetAnalysisPage = lazy(() => import('../pages/TargetAnalysisPage'))
 const EgressPage = lazy(() => import('../pages/EgressPage'))
 const ContentMatchPage = lazy(() => import('../pages/ContentMatchPage'))
+const CrawlerPage = lazy(() => import('../pages/CrawlerPage'))
 const EvidenceCenterPage = lazy(() => import('../pages/EvidenceCenterPage'))
 const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPage'))
 const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
@@ -81,6 +82,7 @@ export default function AppRoutes() {
           <Route path="target-analysis" element={<TargetAnalysisPage />} />
           <Route path="egress" element={<EgressPage />} />
           <Route path="content-match" element={<ContentMatchPage />} />
+          <Route path="crawler" element={<CrawlerPage />} />
           <Route path="tools" element={<ToolRegistryPage />} />
           <Route path="evidence" element={<EvidenceCenterPage />} />
           <Route path="optimization" element={<OptimizationCenterPage />} />

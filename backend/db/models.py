@@ -31,6 +31,8 @@ class Users(Base):
     username = Column(String, unique=True, nullable=False, index=True)
     email = Column(String, unique=True, nullable=False, index=True)
     password_hash = Column(String, nullable=False)
+    # 显示名（迁移 0017）：界面展示用的中文名（如「夜灵」），登录仍用 username；可空。
+    display_name = Column(String(100), nullable=True)
     is_superuser = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
     # 平台角色（迁移 0009）：admin = 管理员，observer = 只读观察用户。
@@ -754,3 +756,42 @@ class ContentMatches(Base):
 
     def __repr__(self):
         return f"<ContentMatch {self.match_id}:{self.match_type}>"
+
+
+class CrawlRuns(Base):
+    """爬虫采集任务（真实抓取，不伪造页面）。
+
+    - `seed_url` 是唯一入口，只能爬同源（scheme+host+port 相同）；
+    - `robots` 记录 robots.txt 的真实判定（状态码、模式、规则），被拦下的 URL 在 `skipped`；
+    - `pages` 是页面清单（状态码、字节数、标题、链接/图片数量），失败的页面也留着并带原因；
+    - `assets` 是图片清单（地址 + alt + 来源页），`hits` 是关键词命中（正文片段/图片 alt/链接文本）；
+    - `results_hash` 对整个结果做规范化哈希，同一输入同一目标可复现对比。
+    """
+    __tablename__ = "crawl_runs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    run_id = Column(String(50), unique=True, nullable=False, index=True)
+    environment_id = Column(String, nullable=True)
+    environment_ref = Column(String(50), nullable=True)
+    seed_url = Column(String(500), nullable=False)
+    keyword = Column(String(200), nullable=True)
+    max_pages = Column(Integer, nullable=False, default=10)
+    max_depth = Column(Integer, nullable=False, default=1)
+    delay_ms = Column(Integer, nullable=False, default=500)
+    respect_robots = Column(Boolean, nullable=False, default=True)
+    status = Column(String(20), default="PLANNED", nullable=False, index=True)
+    summary = Column(Text, nullable=True)
+    robots = Column(JSON, nullable=True)
+    pages = Column(JSON, nullable=True)
+    skipped = Column(JSON, nullable=True)
+    assets = Column(JSON, nullable=True)
+    hits = Column(JSON, nullable=True)
+    coverage = Column(JSON, nullable=True)
+    results_hash = Column(String(64), nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    finished_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<CrawlRun {self.run_id}:{self.status}>"

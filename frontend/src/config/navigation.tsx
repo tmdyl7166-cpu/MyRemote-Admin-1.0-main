@@ -21,6 +21,7 @@ import {
   SettingOutlined,
   ApiOutlined,
   PictureOutlined,
+  GlobalOutlined,
 } from '@ant-design/icons'
 
 export type NavGroupKey = 'overview' | 'testing' | 'core' | 'governance'
@@ -141,6 +142,15 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <PictureOutlined />,
     group: 'core',
     description: '上传一张图或输入一个名称，在指定域名/地区范围内真实抓取，按相似度或关键词比对并给出可复核的来源',
+  },
+  {
+    key: 'crawler',
+    path: '/crawler',
+    labelEn: 'Crawler Collection',
+    labelZh: '爬虫采集',
+    icon: <GlobalOutlined />,
+    group: 'core',
+    description: '从已登记的入口地址真实抓页面、抽图片与链接，按名称标注命中，并给出 robots 判定与跳过原因',
   },
   {
     key: 'egress',

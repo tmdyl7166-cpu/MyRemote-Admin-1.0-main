@@ -15,10 +15,10 @@
 |---|---|---|
 | 九条最终定位 | 达标 3 条、部分 4 条、未达标 2 条 | 未达成"最终完成标准"；2.4 环境识别、2.6 监控仍为部分 |
 | 攻方能力 A1–A11 | A1 完成、A2 完成（被动识别层）、A3 完成第一层、A4–A11 未实现 | 完成 2.5 / 11 |
-| 功能验收矩阵 | 55 项：27 达成 / 8 部分 / 20 未开始 → **45.3%** | 阶段 B 中段 |
+| 功能验收矩阵 | 58 项：30 达成 / 8 部分 / 20 未开始 → **47.1%** | 阶段 B 中段 |
 | 可执行能力 | 11 条能力中 3 条绑真实 runner，8 条如实标 `planned`；识别结果给出「当前环境可执行 2 项」 | 能力调用与任务执行均已实测 |
 | 任务级端到端 | **已跑通 10/10 步**（`TASK-0D17D035` → `EXECUTED` → `RPT-19FA11904A`，4 步、1 执行、2 证据、Markdown/HTML 导出） | 可复现；报告数据与执行记录逐项一致 |
-| 代码与测试 | 84 个 API 路径、96 个路由装饰器、29 张表；后端 **223** / 前端 27 / 监控 48 全绿 | 可运行、可回归 |
+| 代码与测试 | 101 个 API 路径、109 个路由装饰器、33 张表；后端 **262** / 前端 33 / 监控 48 全绿 | 可运行、可回归 |
 | Git / CI | 仓库无 `.git/`，无 workflow | BLOCKED |
 
 **最重要的新发现（本轮实测）**：不是"没做任务功能"，而是**任务创建时的策略检查按设计拒绝了本次执行**——项目未登记授权信息（`project_authorization`）、环境未激活（`environment_active`）、目标未固定解析地址（`target_dns_pinned`，`verified_ips` 为空）、工具要求环境已通过隔离校验、场景要求的环境类型为 `container/isolated_network/vm` 而当前是 `local`。另外实测确认：任务的 `target` 字段必须传**已登记目标 ID**，传 URL 会被判"目标未登记"。
@@ -36,7 +36,7 @@
 | 未达标 | 无实现，或仅有文字设计 |
 | BLOCKED | 受外部条件限制（缺 Git、缺真实靶场、缺凭据）无法验证 |
 
-完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（55 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
+完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（58 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
 
 ---
 
@@ -45,7 +45,7 @@
 ### 2.1 产品形态：管理员自用的授权安全测试与防御验证平台（不做第三方交付、不做安装包、不做 SaaS 多租户）
 
 - 现状：仓库内无打包/安装器工程（无 PyInstaller/Inno Setup/NSIS 脚本）、无租户表、无计费与开户流程；服务以 `uvicorn` + `vite` 本机运行。
-- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 29 张表中无 `tenant`/`plan`/`subscription` 类表。
+- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 33 张表中无 `tenant`/`plan`/`subscription` 类表。
 - 判定：**达标（范围已按此收敛）**。但"长期运行"侧的服务管理、备份恢复尚未建设（见 2.8）。
 
 ### 2.2 用户权限：管理员全权 + 观察用户只读
@@ -202,21 +202,50 @@
 | 界面 | `/operation-modes`：实验室信息、三档卡片与 blockers、切换 Modal（理由 + 确认勾选）、切换历史逐条检查；截图 `docs/acceptance/operation-modes-20261224.png` |
 | 未实现（明确） | 模式参数尚未驱动执行器并发/步骤/证据频率；L2/L3 无专用 Runner 与靶场场景；防御侧事件与关联未接入 |
 
+## 4.6 攻方出口 / 图片匹配 / 自然语言解读（本轮新增，状态 TESTED）
+
+| 项 | 实测证据 |
+|---|---|
+| 出口配置 | `egress_profiles` 四类（http proxy / socks / ip_lookup / client_cert）；真代理 `http://127.0.0.1:8899` 测试 `passed`（`EGR-D4DE3642BA`），`GET /egress/exit-ip` → `127.0.0.1`；`EGR-CCC9E4456A` 登记 IP 查询 API `http://127.0.0.1:8031/ip.json` |
+| 校验豁免不伪装 | 代理类 profile 必须 `waiver_acknowledged=true`（否则 422）；经代理的每次结果写入 `pinning_waived=true` + `waiver_note`，说明「对端固定 IP 校验无法成立，已记录豁免」 |
+| 密钥口径 | 库中只存 `auth_ref`（环境变量名）与证书文件路径；接口返回前 `sanitize_endpoint()` 剥除 userinfo；`auth_configured` 反映环境变量是否存在，不回传值 |
+| 图片相似 | `CJ-93318F4CAB`（阈值 0.9）：抓 2 页、看到 3 图、比对 3 图、命中 2（`base.png` 100.00%、`near.png` 92.59%），`diff.png` 未过阈值；`results_hash=2773853bc80505f2…` |
+| 名称匹配 | `CJ-7CE7F52CB4`、`CJ-1F4016518F`：2 页命中「ACME」4 处（含 2 处图片 alt 命中，附图片地址） |
+| 地区维度 | 只填地区（无域名范围）→ `BLOCKED` + `region_provider_missing`；有范围时地区仅记录，文案明说"未参与检索" |
+| 闸门 | 环境须 `authorized` + `isolated/strict` + `isolation_verified`；范围主机须已登记（未登记 422/`BLOCKED`）；观察者 POST 403；上限 3 页/24 图/单页 512 KiB/单图 2 MiB |
+| 解读 | `GET /analysis/runs/{ref}/interpretation`、`GET /content/jobs/{ref}/interpretation` 输出四段话；图片任务解读含"最高相似度 100.00%，来源 …/img/base.png"；经代理时自动补"对端 IP 不可校验（已记录豁免）" |
+| 界面 | `/egress`、`/content-match` 两页浏览器实测；截图 `egress-profiles-20261224.png`、`content-match-keyword-20261224.png`、`content-match-image-20261224.png` |
+| 未实现（明确） | 地区级/全网检索需外部数据源（未接入，用谁的密钥需拍板）；代理池无自动轮换；证书只支持路径；内容任务同步执行（120s） |
+
+## 4.7 爬虫采集（本批次新增，状态 TESTED）
+
+| 项 | 实测证据 |
+|---|---|
+| 目录与分层 | `backend/services/crawler/`：`policy.py`（UA / 规范化入口 / 同源判定 / robots 判定 / 同主机限速）、`fetch.py`（走出口客户端，支持代理与证书，单页字节上限、不跟随重定向）、`extract.py`（标准库 `html.parser`，跳过 script/style，抽标题/描述/正文/链接/图片 alt）、`engine.py`（BFS、闸门、限额、落库、`results_hash`） |
+| robots 不伪造 | 200 → 标准库 `urllib.robotparser` 真解析；403/429/5xx/**网络不可达（status 为空或 0）** → `disallow_all`；404 等 4xx → `allow_all`；真机 `CR-0901DE7221` 中 `/private/internal.html` 被 robots 拦下并写入 `skipped`（附原因） |
+| 同源与上限 | 只爬入口主机；跨源链接只记 `skipped`；硬上限 10 页 / 深度 3 / 单页 512 KiB / 200 图 / 200 sitemap URL / 100 skipped，全部在 `CrawlLimits.normalized()` 里按服务端常量钳制，前端数字不可越过 |
+| 真实执行 | `CR-0901DE7221` EXECUTED：3 页（`index/gallery/about` 全 200）、3 张图片（均带 alt）、4 条链接、「ACME」命中 7 处（正文片段 / 图片 alt / 链接文本）、sitemap 3 条 URL、`results_hash=ab57770a06d2dbdf…` |
+| 失败不美化 | `CR-46C44CF38B` 在出口代理 8899 已停时全链路连接被拒 → `status=ERROR`、`summary` 写"抓取 0 个页面（失败 1）"、`pages[0].error` 保留真实 `ConnectError`；本轮据此把 robots 的 status=0 从 `allow_all` 改为 `disallow_all` 并补 1 条回归 |
+| 闸门 | 环境须 `authorized` + `isolated/strict` + `isolation_verified`，主机须在该环境登记；真机先把 `ENV-D003D8BE` 重新 `/check` 到 `passed`（9 项全过）才放开；观察者 POST 403、可读列表 |
+| 解读 | `interpret_crawl_run` 按真实计数生成四段话，并明确写"爬虫不执行 JS、不登录、不提交表单""地区不参与抓取" |
+| 界面 | `/crawler`（导航「爬虫采集」）四步：入口与条件 → 方案清单 → 结果（页面 / 图片 / 命中 / 被跳过 / robots / 覆盖率）→ 解读；浏览器 dev-admin 实测截图 `docs/acceptance/crawler-run-20261224.png`（首版历史表列宽被挤压，修 `tableLayout="fixed"` + 显式列宽后重截） |
+| 未实现（明确） | 地区维度无外部数据源、不参与抓取；同步执行无队列（大站需分批）；不支持登录态与 JS 渲染；不存正文与图片二进制 |
+
 ---
 
 ## 5. 功能完成度（唯一数据源）
 
-`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 55 项，加权 **45.3%**（27 达成 / 8 部分 / 20 未开始）。
+`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 59 项，加权 **47.6%**（31 达成 / 8 部分 / 20 未开始）。
 
 | 子系统 | 项数 | 达成 | 部分 | 未开始 | 完成度 |
 |---|---|---|---|---|---|
-| Attack Simulation（攻方能力） | 15 | 14 | 1 | 0 | 78.7% |
+| Attack Simulation（攻方能力） | 21 | 20 | 1 | 0 | 79.0% |
 | Tool Registry（工具注册/接入） | 7 | 6 | 0 | 1 | 68.6% |
-| Evidence Center（证据） | 6 | 5 | 0 | 1 | 76.7% |
+| Evidence Center（证据） | 6 | 5 | 1 | 0 | 76.7% |
 | Optimization Center | 3 | 0 | 1 | 2 | 11.7% |
 | Link Simulation | 4 | 0 | 1 | 3 | 8.8% |
 | Test Application Factory | 4 | 0 | 1 | 3 | 8.8% |
-| Defense Intelligence | 5 | 0 | 1 | 4 | 7.0% |
+| Defense Intelligence | 4 | 0 | 1 | 3 | 8.8% |
 | Vulnerability Analysis | 5 | 0 | 1 | 4 | 7.0% |
 | Blockchain & Wallet | 5 | 0 | 1 | 4 | 7.0% |
 
@@ -228,10 +257,10 @@
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **84** 条（新增 `/attack-tools`、`/attack-tools/summary`、`/attack-tools/detect`、`/analysis/inputs`、`/analysis/plans`、`/analysis/runs`、`/analysis/runs/{run_ref}`）；`@router.*` 装饰器 **96** 个；服务分组 **16** 个（`/api/v1/status` 已含 `attack_tools`、`analysis`） |
-| 数据 | 迁移 head `0014_attack_tools_and_plans`；**29 张表**（27 ORM + `alembic_version` + 无模型死表 `network_evidence`），0014 新增 `attack_tools`/`analysis_runs` 与 `capability_catalog` 5 列；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 10 行、`reports` 1 行 |
-| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 2（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 10、场景 8、导入 1、用户 2 |
-| 测试 | 后端 **223 passed / 187.15 s**（新增 `test_attack_tools_and_plans.py` 17 条）；前端 **27 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（26.71 s） |
+| API | `app.openapi()['paths']` **101** 条（本轮新增 `/crawler/*` 5 条，真机 `openapi.json` 复核）；`@router.*` 装饰器 **109** 个；服务分组 **18** 个（`/api/v1/status` 已含 `egress`、`content-match`、`crawler`） |
+| 数据 | 迁移 head `0016_crawler_runs`；**33 张表**（31 ORM + `alembic_version` + 无模型死表 `network_evidence`），0016 新增 `crawl_runs`；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`reports` 1 行 |
+| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 3（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 13、出口配置 2、内容任务 3（均 EXECUTED）、命中 10、场景 8、导入 1、用户 2 |
+| 测试 | 后端 **262 passed / 255.87 s**（新增 `test_crawler.py` 16 条）；前端 **33 passed / 4 files / 84.62 s**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 上次通过（35.22 s） |
 | 前端 | 20 个页面路由 / 15 个已接真实 API / 5 个占位页；新增 `/target-analysis`（目标分析与执行）与 `/capabilities` 的「工具台账」页签，浏览器实测通过 |
 | 能力 | 15 条（8 `available` = 3 Runner + 5 只读探针，7 `planned`），`runner_available`/`probe_available`/`executable` 三字段防"看起来能跑"；工具台账 32 条本机真实探测（installed 3） |
 | 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |
@@ -281,7 +310,7 @@
 ## 9. 可复现命令
 
 ```powershell
-# 后端测试（223 项）
+# 后端测试（243 项）
 cd D:\D\MyRemote-Admin-1.0-main
 .\backend\venv\Scripts\python.exe -m pytest backend\tests -q
 
@@ -291,7 +320,7 @@ cd D:\D\MyRemote-Admin-1.0-main
 # 前端
 cd frontend; npm run test:ci; npm run build
 
-# 监控（矩阵解析，应为 55 项 / 45.3%）
+# 监控（矩阵解析，应为 58 项 / 47.1%）
 cd ..\development-monitor; .\.venv\Scripts\python.exe -m pytest -q
 
 # 路由与能力事实
@@ -307,5 +336,5 @@ $env:PYTHONPATH="D:\D\MyRemote-Admin-1.0-main"
 - 4.2 的第 10 步「生成报告」已于同批次补齐并实测（`RPT-19FA11904A`）：报告内容全部来自真实执行记录与证据哈希，`integrity` 6 项自检通过，未写入任何手填结论；证据 2 条同属 `EXE-4D5A300E26CF`（原始 HTTP 响应 + 发现集），不是两次执行。
 - A2 的「识别」与「激活」是两件事：识别只写 `recognition`，激活只由 `/check` 决定。界面文案与测试都按这个口径断言。
 - 能力层"可执行"的证据来自真实 HTTP 调用（`web.http_baseline` 对 8020 返回 `executed`、HTTP 200、1 次请求），不等于任务层可执行。
-- 55 项矩阵与 45.3% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
+- 58 项矩阵与 47.1% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
 - 观察者只读的"人工验收签字"未做，只能给自动化与实测证据。

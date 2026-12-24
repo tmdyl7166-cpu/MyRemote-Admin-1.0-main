@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import ssl
 import time
 from typing import Any, Dict, Optional, Tuple
 from urllib.parse import urlparse, urlunparse

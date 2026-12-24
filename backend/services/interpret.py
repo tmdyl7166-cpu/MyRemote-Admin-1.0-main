@@ -141,6 +141,90 @@ def interpret_run(run: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def interpret_crawl_run(run: Dict[str, Any]) -> Dict[str, Any]:
+    """针对一次爬虫采集产出自然语言解读：抓到了什么、这些线索能拿去干什么。"""
+    status = run.get("status")
+    coverage = run.get("coverage") or {}
+    pages = run.get("pages") or []
+    images = run.get("images") or []
+    hits = run.get("hits") or []
+    robots = run.get("robots") or {}
+    skipped = run.get("skipped") or []
+
+    if status == "BLOCKED":
+        return {
+            "headline": run.get("summary") or "采集被拦截",
+            "what_you_got": ["没有发出任何抓取请求：闸门在抓取前就把它拦下了"],
+            "what_you_can_do": [
+                "先把环境授权、隔离验证补齐，并把要爬的域名登记为该环境的目标，再重跑同一份输入"
+            ],
+            "limits": [run.get("summary") or ""],
+            "next_steps": ["到环境页登记目标 → 回到本页用同一入口地址重跑"],
+        }
+
+    got: List[str] = []
+    can_do: List[str] = []
+    limits: List[str] = []
+    next_steps: List[str] = []
+
+    ok_pages = [p for p in pages if not p.get("error")]
+    failed_pages = [p for p in pages if p.get("error")]
+    got.append(f"真实抓取 {coverage.get('pages_ok', len(ok_pages))} 个页面，失败 {coverage.get('pages_failed', len(failed_pages))} 个")
+    if images:
+        alt_count = len([i for i in images if (i.get("alt") or "").strip()])
+        got.append(f"整理出 {len(images)} 张图片，其中 {alt_count} 张带 alt 说明")
+        can_do.append("图片清单可直接作为「图片相似检索」的输入：先在这里拿素材地址，再去内容匹配页比对相似率")
+    if coverage.get("links_seen"):
+        got.append(f"看到 {coverage['links_seen']} 条链接（同源才继续跟进，跨源一律跳过并记录）")
+        can_do.append("链接清单用于画站点结构：入口页 → 二级页的层级关系就是最小地图")
+    if run.get("keyword"):
+        got.append(f"关键词「{run['keyword']}」命中 {len(hits)} 处（正文片段 / 图片 alt / 链接文本）")
+        if hits:
+            can_do.append("命中处带上下文片段与来源 URL，可直接作为人工复核清单逐条确认")
+            can_do.append("同一关键词在多页命中，说明是该站的核心概念，可据此确定下一层要抓的栏目")
+        else:
+            can_do.append("本次范围内没命中：把关键词换成近义词，或调大页数/深度再跑，用两次差异界定覆盖边界")
+    if coverage.get("sitemap_url_count"):
+        can_do.append(
+            f"站点自报 sitemap 有 {coverage['sitemap_url_count']} 条 URL，可作为「还有哪些页面没抓到」的对照基线"
+        )
+    titles = [p.get("title") for p in ok_pages if p.get("title")]
+    if titles:
+        got.append(f"页面标题示例：「{titles[0]}」（用于快速判断内容类型）")
+
+    mode = robots.get("mode")
+    if mode == "parsed":
+        limits.append("robots.txt 已按规则逐条判定，被禁止的路径已跳过并记录在 skipped 里")
+    elif mode == "allow_all":
+        limits.append(f"目标没有可用 robots.txt（{robots.get('reason')}），本次按允许抓取处理")
+    elif mode == "disallow_all":
+        limits.append(f"robots.txt 判定为禁止抓取：{robots.get('reason')}")
+    if skipped:
+        limits.append(f"有 {len(skipped)} 个 URL 被跳过（跨源 / 静态资源 / robots 禁止），原因逐条可查")
+    if coverage.get("truncated"):
+        limits.append("触达页数或清单上限，结果被截断：这是覆盖率上限，不是站点只有这些内容")
+    if coverage.get("pinning_waived"):
+        limits.append("本次经代理出网，无法校验对端 IP 是否等于目标固定解析地址（结果里已记录豁免）")
+    limits.append("爬虫不执行 JS、不登录、不提交表单：需要登录或前端渲染的内容不会出现在结果里")
+
+    if failed_pages:
+        next_steps.append(
+            "失败页面先看原因（HTTP 4xx/5xx、超时、超字节上限），再决定是否单独重试该 URL"
+        )
+    next_steps.append("把这次 pages + images + hits 作为基线，改版后再跑同一入口，用 results_hash 差异证明变化")
+    if images:
+        next_steps.append("挑一批图片地址去「图片相似 / 名称匹配」页做相似率筛查，把采集和比对串成一条线")
+
+    return {
+        "headline": run.get("summary") or f"采集任务 {status}",
+        "what_you_got": got,
+        "what_you_can_do": can_do,
+        "limits": limits,
+        "next_steps": next_steps,
+        "result_fingerprint": run.get("results_hash"),
+    }
+
+
 def interpret_content_job(job: Dict[str, Any]) -> Dict[str, Any]:
     """针对一次图片/名称匹配任务产出自然语言解读。"""
     results = job.get("results") or {}

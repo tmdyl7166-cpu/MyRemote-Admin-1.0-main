@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0015_egress_and_content_match"
+HEAD = "0017_user_display_name"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -115,6 +115,22 @@ def test_fresh_database_migrates_to_head(tmp_path):
         assert len(tool_rows) >= 30
         assert all(purpose and results for _, purpose, results in tool_rows)
         assert {"nmap", "nuclei", "wazuh", "docker"} <= {key for key, _, _ in tool_rows}
+
+        # 0016：爬虫任务表与索引（页面/图片/命中/robots 判定全部落库）
+        assert "crawl_runs" in tables
+        crawl_cols = {row[1] for row in conn.execute("PRAGMA table_info(crawl_runs)")}
+        assert {
+            "run_id", "environment_id", "environment_ref", "seed_url", "keyword",
+            "max_pages", "max_depth", "delay_ms", "respect_robots", "status", "summary",
+            "robots", "pages", "skipped", "assets", "hits", "coverage",
+            "results_hash", "error", "created_by", "created_at", "finished_at",
+        } <= crawl_cols
+        assert "ix_crawl_runs_run_id" in indexes
+        assert "ix_crawl_runs_status" in indexes
+
+        # 0017：users.display_name（展示名与登录名分离）
+        user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+        assert "display_name" in user_cols
     finally:
         conn.close()
 
