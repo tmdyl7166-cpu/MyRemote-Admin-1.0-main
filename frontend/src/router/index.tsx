@@ -17,6 +17,9 @@ const TestApplicationFactoryPage = lazy(() => import('../pages/TestApplicationFa
 const VulnerabilityAnalysisPage = lazy(() => import('../pages/VulnerabilityAnalysisPage'))
 const ToolRegistryPage = lazy(() => import('../pages/ToolRegistryPage'))
 const CapabilityCenterPage = lazy(() => import('../pages/CapabilityCenterPage'))
+const TargetAnalysisPage = lazy(() => import('../pages/TargetAnalysisPage'))
+const EgressPage = lazy(() => import('../pages/EgressPage'))
+const ContentMatchPage = lazy(() => import('../pages/ContentMatchPage'))
 const EvidenceCenterPage = lazy(() => import('../pages/EvidenceCenterPage'))
 const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPage'))
 const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
@@ -75,6 +78,9 @@ export default function AppRoutes() {
           <Route path="app-factory" element={<TestApplicationFactoryPage />} />
           <Route path="vulnerability" element={<VulnerabilityAnalysisPage />} />
           <Route path="capabilities" element={<CapabilityCenterPage />} />
+          <Route path="target-analysis" element={<TargetAnalysisPage />} />
+          <Route path="egress" element={<EgressPage />} />
+          <Route path="content-match" element={<ContentMatchPage />} />
           <Route path="tools" element={<ToolRegistryPage />} />
           <Route path="evidence" element={<EvidenceCenterPage />} />
           <Route path="optimization" element={<OptimizationCenterPage />} />

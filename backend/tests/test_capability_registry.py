@@ -21,18 +21,27 @@ def test_catalog_seeded_with_real_and_planned_capabilities(client, superuser):
     res = client.get("/api/v1/capabilities", headers=auth_headers(superuser))
     assert res.status_code == 200
     rows = res.json()
-    assert len(rows) >= 11
+    assert len(rows) >= 15
     available = [r for r in rows if r["status"] == "available"]
     planned = [r for r in rows if r["status"] == "planned"]
-    assert {r["runner_key"] for r in available} == {
+    # 可执行能力只来自两条真实通道：内置 runner 或已注册的只读探针
+    assert {r["runner_key"] for r in available if r["runner_key"]} == {
         "web_security_runner",
         "authz_runner",
         "data_integrity_runner",
     }
-    # 声明可执行的能力必须真的有 runner
-    assert all(r["runner_available"] and r["executable"] for r in available)
-    # planned 的能力不允许绑定 runner
-    assert all(r["runner_key"] is None and not r["executable"] for r in planned)
+    assert {r["probe_key"] for r in available if r["probe_key"]} == {
+        "dns_profile",
+        "tls_certificate",
+        "http_security_headers",
+        "policy_files",
+        "port_surface",
+    }
+    # 声明可执行的能力必须真的有 runner 或探针
+    assert all((r["runner_available"] or r["probe_available"]) and r["executable"] for r in available)
+    # planned 的能力不允许绑定 runner / 探针
+    assert all(r["runner_key"] is None and r["probe_key"] is None and not r["executable"] for r in planned)
+    assert all(r["plain_purpose"] and r["plain_results"] for r in rows)
     assert all(r["kind"] in {"static_check", "behavior_sim", "isolated_validation"} for r in rows)
 
 
@@ -41,10 +50,11 @@ def test_inventory_reports_counts_and_misconfiguration(client, superuser, db):
     assert res.status_code == 200
     data = res.json()
     assert data["misconfigured_available_capabilities"] == []
-    assert data["available"] == 3
-    assert data["planned"] >= 8
-    assert sum(bucket["available"] for bucket in data["by_category"].values()) == 3
+    assert data["available"] == 8
+    assert data["planned"] >= 7
+    assert sum(bucket["available"] for bucket in data["by_category"].values()) == 8
     assert "web_security_runner" in data["runners_registered"]
+    assert len(data["probes_registered"]) >= 5
 
 
 def test_inventory_flags_available_capability_without_runner(client, superuser, db):
@@ -72,7 +82,7 @@ def test_inventory_flags_available_capability_without_runner(client, superuser, 
 
 def test_planned_capability_returns_not_implemented(client, superuser):
     res = client.post(
-        "/api/v1/capabilities/network.port_surface/invoke",
+        "/api/v1/capabilities/web.asset_enum/invoke",
         headers=auth_headers(superuser),
         json={"environment_id": "ENV-NOT-EXIST"},
     )
@@ -80,7 +90,7 @@ def test_planned_capability_returns_not_implemented(client, superuser):
     body = res.json()
     assert body["status"] == "not_implemented"
     assert body["findings"] == [] and body["evidence"] == []
-    assert body["capability_key"] == "network.port_surface"
+    assert body["capability_key"] == "web.asset_enum"
 
 
 def test_web_capability_runs_real_probe_against_registered_target(client, superuser, db, http_target):

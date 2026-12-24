@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.db.models import CapabilityCatalog, TestEnvironments
+from backend.services import recon_probes
 from backend.services.runners import has_runner, list_runners
 
 VALID_KINDS = {"static_check", "behavior_sim", "isolated_validation"}
@@ -36,6 +37,8 @@ RESULT_ERROR = "error"
 
 def capability_to_dict(cap: CapabilityCatalog) -> Dict[str, Any]:
     runner_available = has_runner(cap.runner_key)
+    probe_available = recon_probes.has_probe(getattr(cap, "probe_key", None))
+    executable = bool(cap.status == "available" and (runner_available or probe_available))
     return {
         "capability_key": cap.capability_key,
         "name": cap.name,
@@ -45,8 +48,14 @@ def capability_to_dict(cap: CapabilityCatalog) -> Dict[str, Any]:
         "risk_level": cap.risk_level,
         "runner_key": cap.runner_key,
         "runner_available": runner_available,
+        "probe_key": getattr(cap, "probe_key", None),
+        "probe_available": probe_available,
         "status": cap.status,
-        "executable": bool(cap.status == "available" and runner_available),
+        "executable": executable,
+        "plain_purpose": getattr(cap, "plain_purpose", None) or cap.description,
+        "plain_results": getattr(cap, "plain_results", None) or "",
+        "requires_tools": getattr(cap, "requires_tools", None) or [],
+        "plan_hint": getattr(cap, "plan_hint", None) or "",
         "description": cap.description,
         "input_contract": cap.input_contract or {},
         "output_contract": cap.output_contract or {},
@@ -105,9 +114,9 @@ def validate_invocation(cap: CapabilityCatalog, environment: TestEnvironments) -
     if cap.status != "available":
         # 由调用方转成 not_implemented 结果，不在这里抛错
         return
-    if not has_runner(cap.runner_key):
+    if not (has_runner(cap.runner_key) or recon_probes.has_probe(getattr(cap, "probe_key", None))):
         raise CapabilityBlocked(
-            f"能力 {cap.capability_key} 声明使用 runner={cap.runner_key}，但后端没有该执行器"
+            f"能力 {cap.capability_key} 声明使用 runner={cap.runner_key} / probe={getattr(cap, 'probe_key', None)}，但后端没有对应执行体"
         )
     if cap.requires_authorization:
         if (environment.authorization_status or "").lower() != "authorized":
@@ -202,7 +211,7 @@ def capability_inventory(db: Session) -> Dict[str, Any]:
         if cap.status == "available":
             available += 1
             bucket["available"] += 1
-            if not has_runner(cap.runner_key):
+            if not (has_runner(cap.runner_key) or recon_probes.has_probe(getattr(cap, "probe_key", None))):
                 unexecutable.append(cap.capability_key)
         else:
             planned += 1
@@ -213,5 +222,6 @@ def capability_inventory(db: Session) -> Dict[str, Any]:
         "planned": planned,
         "by_category": by_category,
         "runners_registered": [m.runner_key for m in list_runners()],
+        "probes_registered": sorted(recon_probes.PROBES),
         "misconfigured_available_capabilities": unexecutable,
     }

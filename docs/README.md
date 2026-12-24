@@ -58,6 +58,12 @@ docs/
 |---|---|
 | `admin-console-20261224.png` | 管理员控制台聚合面板（dev-admin 真实登录） |
 | `observer-readonly-20261224.png` | 观察者只读界面（dev-observer 真实登录） |
+| `reports-center-20261224.png` | 报告中心列表 + 报告详情完整性自检 |
+| `environment-recognition-20261224.png` | 环境识别抽屉（依赖 3/3、目标可达、能力可执行性） |
+| `operation-modes-20261224.png` | 攻防模式控制台（L1/L2 可切、L3 blockers、切换历史） |
+| `capability-center-tools-20261224.png` | 攻方能力中心「工具台账」页签（32 条工具 + 本机真实安装状态） |
+| `target-analysis-20261224.png` | 目标分析与执行页「第二步：系统给出的方案」（能做什么 / 能拿到什么 / 现在能跑吗） |
+| `target-analysis-run-20261224.png` | 同一页面「第三步：执行结果」`RUN-8692F70617`（3/3 步、结果指纹、逐步证据） |
 
 ## 阅读顺序建议
 

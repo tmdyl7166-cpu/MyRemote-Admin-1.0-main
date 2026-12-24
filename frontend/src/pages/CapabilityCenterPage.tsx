@@ -20,6 +20,7 @@ import {
   ApiOutlined,
   CloudUploadOutlined,
   ExperimentOutlined,
+  RadarChartOutlined,
   ReloadOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
@@ -39,8 +40,11 @@ import {
   parseCapabilities,
   reviewToolImport,
 } from '../services/capabilities'
+import { detectAttackTools, getAttackToolSummary, listAttackTools } from '../services/attackTools'
 import type {
   ApiEnvironment,
+  AttackToolItem,
+  AttackToolSummary,
   CapabilityCatalogItem,
   CapabilityInventory,
   CapabilityResult,
@@ -94,6 +98,10 @@ export default function CapabilityCenterPage() {
   const [inventory, setInventory] = useState<CapabilityInventory | null>(null)
   const [environments, setEnvironments] = useState<ApiEnvironment[]>([])
   const [imports, setImports] = useState<ToolImportItem[]>([])
+  const [attackTools, setAttackTools] = useState<AttackToolItem[]>([])
+  const [toolSummary, setToolSummary] = useState<AttackToolSummary | null>(null)
+  const [toolGroup, setToolGroup] = useState<string>()
+  const [detecting, setDetecting] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
 
@@ -117,16 +125,20 @@ export default function CapabilityCenterPage() {
     setLoading(true)
     setLoadError(null)
     try {
-      const [capPayload, inv, envs, importList] = await Promise.all([
+      const [capPayload, inv, envs, importList, tools, toolStats] = await Promise.all([
         listCapabilities(),
         getCapabilityInventory(),
         listEnvironments(),
         listToolImports(),
+        listAttackTools(),
+        getAttackToolSummary(),
       ])
       setCapabilities(parseCapabilities(capPayload))
       setInventory(inv)
       setEnvironments(envs)
       setImports(importList)
+      setAttackTools(tools)
+      setToolSummary(toolStats)
       setTargetEnv((prev) => prev ?? envs[0]?.environment_id)
     } catch (err) {
       setLoadError(errorMessage(err))
@@ -225,61 +237,55 @@ export default function CapabilityCenterPage() {
     }
   }
 
+  const onDetectTools = async () => {
+    setDetecting(true)
+    try {
+      const res = await detectAttackTools(toolGroup)
+      const [tools, stats] = await Promise.all([listAttackTools(), getAttackToolSummary()])
+      setAttackTools(tools)
+      setToolSummary(stats)
+      message.success(
+        `已真实探测 ${res.checked} 个工具：已安装 ${res.installed.length} 个${
+          res.installed.length ? `（${res.installed.join('、')}）` : ''
+        }`,
+      )
+    } catch (err) {
+      message.error(`探测失败：${errorMessage(err)}`)
+    } finally {
+      setDetecting(false)
+    }
+  }
+
   const capColumns: TableColumnsType<CapabilityCatalogItem> = [
     {
-      title: '能力',
-      dataIndex: 'capability_key',
-      key: 'key',
-      render: (key: string, row) => (
+      title: '能做什么',
+      key: 'purpose',
+      render: (_, row) => (
         <Space direction="vertical" size={2}>
           <Typography.Text strong>{row.name}</Typography.Text>
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-            {key}
+            {row.plain_purpose ?? row.description ?? '（缺少说明）'}
           </Typography.Text>
         </Space>
       ),
     },
     {
-      title: '分类',
-      dataIndex: 'category',
-      key: 'category',
-      width: 110,
-      render: (value: string) => CATEGORY_LABELS[value] ?? value,
+      title: '能拿到什么',
+      dataIndex: 'plain_results',
+      key: 'results',
+      render: (value: string | null) => (
+        <Typography.Text style={{ fontSize: 12 }}>{value ?? '—'}</Typography.Text>
+      ),
     },
     {
-      title: '执行方式',
-      dataIndex: 'kind',
-      key: 'kind',
-      width: 100,
-      render: (value: string) => <Tag>{KIND_LABELS[value] ?? value}</Tag>,
-    },
-    {
-      title: '状态',
-      dataIndex: 'status',
-      key: 'status',
-      width: 110,
-      render: (value: string, row) =>
-        value === 'available' ? (
-          <Tag color={row.executable ? 'green' : 'orange'}>
-            {row.executable ? '可执行' : '缺执行器'}
-          </Tag>
-        ) : (
-          <Tag>未实现</Tag>
-        ),
-    },
-    {
-      title: '执行器',
-      dataIndex: 'runner_key',
-      key: 'runner',
-      width: 180,
-      render: (value: string | null) => value ?? '—',
-    },
-    {
-      title: '说明',
-      dataIndex: 'description',
-      key: 'desc',
-      ellipsis: true,
-      render: (value: string | null) => value ?? '—',
+      title: '现在能用吗',
+      key: 'usable',
+      width: 130,
+      render: (_, row) => {
+        if (row.status !== 'available') return <Tag>还没做</Tag>
+        if (row.executable) return <Tag color="green">可以执行</Tag>
+        return <Tag color="orange">缺执行条件</Tag>
+      },
     },
     {
       title: '操作',
@@ -289,6 +295,66 @@ export default function CapabilityCenterPage() {
         <Button type="link" size="small" onClick={() => setSelectedKey(row.capability_key)}>
           调用
         </Button>
+      ),
+    },
+  ]
+
+  const toolColumns: TableColumnsType<AttackToolItem> = [
+    {
+      title: '工具',
+      key: 'name',
+      render: (_, row) => (
+        <Space direction="vertical" size={2}>
+          <Typography.Text strong>{row.name}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            {row.group_label} · {row.phase}
+          </Typography.Text>
+        </Space>
+      ),
+    },
+    {
+      title: '干什么',
+      dataIndex: 'plain_purpose',
+      key: 'purpose',
+      render: (value: string) => <Typography.Text style={{ fontSize: 12 }}>{value}</Typography.Text>,
+    },
+    {
+      title: '装上后能拿到什么',
+      dataIndex: 'plain_results',
+      key: 'results',
+      render: (value: string) => <Typography.Text style={{ fontSize: 12 }}>{value}</Typography.Text>,
+    },
+    {
+      title: '本机状态',
+      key: 'status',
+      width: 230,
+      render: (_, row) =>
+        row.status === 'installed' ? (
+          <Space direction="vertical" size={2}>
+            <Tag color="green">已安装</Tag>
+            <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+              {row.detected_version ?? row.detected_path}
+            </Typography.Text>
+          </Space>
+        ) : (
+          <Space direction="vertical" size={2}>
+            <Tag>未安装</Tag>
+            {row.detected_version && (
+              <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                {row.detected_version}
+              </Typography.Text>
+            )}
+          </Space>
+        ),
+    },
+    {
+      title: '安全边界',
+      dataIndex: 'safety_note',
+      key: 'safety',
+      render: (value: string | null) => (
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {value ?? '—'}
+        </Typography.Text>
       ),
     },
   ]
@@ -430,7 +496,9 @@ export default function CapabilityCenterPage() {
           value={inventory?.available ?? '—'}
           icon={<ThunderboltOutlined />}
           color="#16a34a"
-          foot={`执行器 ${inventory?.runners_registered.length ?? 0} 个`}
+          foot={`执行器 ${inventory?.runners_registered.length ?? 0} 个 · 只读探针 ${
+            inventory?.probes_registered.length ?? 0
+          } 个`}
         />
         <StatCard
           title="未实现能力"
@@ -468,6 +536,58 @@ export default function CapabilityCenterPage() {
                   dataSource={capabilities}
                   columns={capColumns}
                   pagination={false}
+                />
+              </PanelCard>
+            ),
+          },
+          {
+            key: 'tools',
+            label: '工具台账',
+            children: (
+              <PanelCard
+                title="工具台账（真实探测，不安装任何东西）"
+                hint={
+                  toolSummary
+                    ? `共 ${toolSummary.total} 个，已安装 ${toolSummary.installed} 个${
+                        toolSummary.last_probe_at
+                          ? ` · 最近探测 ${new Date(toolSummary.last_probe_at).toLocaleString()}`
+                          : ' · 尚未探测'
+                      }`
+                    : '按真实探测结果展示'
+                }
+                extra={
+                  <Space wrap>
+                    <Select
+                      allowClear
+                      placeholder="按用途筛选"
+                      style={{ width: 160 }}
+                      value={toolGroup}
+                      onChange={setToolGroup}
+                      options={Object.entries(toolSummary?.by_group ?? {}).map(([key, stat]) => ({
+                        value: key,
+                        label: `${stat.label}（${stat.installed}/${stat.total}）`,
+                      }))}
+                    />
+                    <Button
+                      icon={<RadarChartOutlined />}
+                      loading={detecting}
+                      disabled={!admin}
+                      onClick={() => void onDetectTools()}
+                    >
+                      重新探测本机
+                    </Button>
+                  </Space>
+                }
+              >
+                <Table
+                  rowKey="tool_key"
+                  size="small"
+                  loading={loading}
+                  dataSource={
+                    toolGroup ? attackTools.filter((tool) => tool.group_key === toolGroup) : attackTools
+                  }
+                  columns={toolColumns}
+                  pagination={{ pageSize: 12, showSizeChanger: false }}
                 />
               </PanelCard>
             ),
@@ -548,12 +668,43 @@ export default function CapabilityCenterPage() {
       >
         {selected && (
           <Space direction="vertical" size={16} style={{ width: '100%' }}>
-            <Descriptions size="small" column={1} bordered>
+            <Space direction="vertical" size={4} style={{ width: '100%' }}>
+              <Typography.Text strong>能做什么</Typography.Text>
+              <Typography.Text type="secondary">
+                {selected.plain_purpose ?? selected.description ?? '（缺少说明）'}
+              </Typography.Text>
+              <Typography.Text strong style={{ marginTop: 8 }}>
+                能拿到什么
+              </Typography.Text>
+              <Typography.Text type="secondary">{selected.plain_results ?? '—'}</Typography.Text>
+              {selected.plan_hint && (
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  使用提示：{selected.plan_hint}
+                </Typography.Text>
+              )}
+            </Space>
+
+            <Descriptions size="small" column={1} bordered title="技术细节">
+              <Descriptions.Item label="能力标识">{selected.capability_key}</Descriptions.Item>
+              <Descriptions.Item label="分类">
+                {CATEGORY_LABELS[selected.category] ?? selected.category}
+              </Descriptions.Item>
               <Descriptions.Item label="执行方式">{KIND_LABELS[selected.kind] ?? selected.kind}</Descriptions.Item>
               <Descriptions.Item label="状态">
-                {selected.status === 'available' ? (selected.executable ? '可执行' : '缺少执行器') : '未实现'}
+                {selected.status === 'available'
+                  ? selected.executable
+                    ? '可执行'
+                    : '缺少执行条件'
+                  : '未实现'}
               </Descriptions.Item>
-              <Descriptions.Item label="执行器">{selected.runner_key ?? '—'}</Descriptions.Item>
+              <Descriptions.Item label="执行器 / 探针">
+                {selected.runner_key ?? (selected.probe_key ? `只读探针 ${selected.probe_key}` : '—')}
+              </Descriptions.Item>
+              <Descriptions.Item label="需要的工具">
+                {selected.requires_tools && selected.requires_tools.length
+                  ? selected.requires_tools.join('、')
+                  : '无'}
+              </Descriptions.Item>
               <Descriptions.Item label="需授权">{selected.requires_authorization ? '是' : '否'}</Descriptions.Item>
               <Descriptions.Item label="输入契约">
                 {Object.keys(selected.input_contract).length

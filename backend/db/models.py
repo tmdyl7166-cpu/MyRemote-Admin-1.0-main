@@ -7,7 +7,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, Text, Boolean, Integer, DateTime, JSON, ForeignKey, func
+from sqlalchemy import Column, String, Text, Boolean, Integer, DateTime, Float, JSON, ForeignKey, func
 from sqlalchemy.orm import relationship
 
 from backend.db.base import Base
@@ -445,11 +445,78 @@ class CapabilityCatalog(Base):
     output_contract = Column(JSON, nullable=True)
     evidence_types = Column(JSON, nullable=True)
     requires_authorization = Column(Boolean, default=True, nullable=False)
+    # 0014：给执行页面用的自然语言描述（不暴露技术合同给操作者）
+    plain_purpose = Column(Text, nullable=True)  # 这条能力用大白话做什么
+    plain_results = Column(Text, nullable=True)  # 跑完能拿到什么结果
+    requires_tools = Column(JSON, nullable=True)  # 依赖的外部工具 key（缺了就 blocked）
+    plan_hint = Column(Text, nullable=True)  # 在方案里的位置说明
+    probe_key = Column(String(60), nullable=True)  # 进程内探针（与 runner_key 二选一）
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(DateTime, nullable=True)
 
     def __repr__(self):
         return f"<Capability {self.capability_key}>"
+
+
+class AttackTools(Base):
+    """攻方/防御/靶场/逆向 工具台账（真实探测本机是否存在，不猜）。
+
+    状态只有 installed / not_installed 两种，由 `shutil.which` + 版本命令真实探测得出；
+    `plain_purpose` / `plain_results` 用于执行页面用大白话解释“这工具是干什么的、能拿到什么”。
+    """
+    __tablename__ = "attack_tools"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    tool_key = Column(String(60), unique=True, nullable=False, index=True)
+    name = Column(String, nullable=False)
+    group_key = Column(String(30), nullable=False, index=True)  # offense / defense / lab / reverse / base
+    phase = Column(String(40), nullable=False)
+    plain_purpose = Column(Text, nullable=True)
+    plain_results = Column(Text, nullable=True)
+    binary_candidates = Column(JSON, nullable=True)
+    exec_mode = Column(String(20), default="cli", nullable=False)  # cli / api / rpc / agent / manual / none
+    status = Column(String(20), default="not_installed", nullable=False, index=True)
+    detected_path = Column(String, nullable=True)
+    detected_version = Column(String(120), nullable=True)
+    probe_command = Column(String, nullable=True)
+    last_probe_at = Column(DateTime, nullable=True)
+    safety_note = Column(Text, nullable=True)
+    doc_source = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<AttackTool {self.tool_key}:{self.status}>"
+
+
+class AnalysisRuns(Base):
+    """“输入目标 → 方案分析 → 执行 → 结果”的运行记录。
+
+    plan 保存当时的完整方案快照（自然语言步骤 + 是否可执行 + 缺什么工具），
+    results 保存逐步真实执行结果；两者都是 JSON，避免结果结构漂移导致读不出来。
+    """
+    __tablename__ = "analysis_runs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    run_id = Column(String(50), unique=True, nullable=False, index=True)
+    input_type = Column(String(20), nullable=False)  # url / domain / ip / cidr / region
+    input_value = Column(String(500), nullable=False)
+    environment_id = Column(String, nullable=True)
+    environment_ref = Column(String(50), nullable=True)
+    operation_mode = Column(String(4), nullable=True)
+    status = Column(String(20), nullable=False, default="PLANNED", index=True)  # PLANNED/EXECUTED/PARTIAL/BLOCKED/ERROR
+    plan = Column(JSON, nullable=True)
+    results = Column(JSON, nullable=True)
+    summary = Column(Text, nullable=True)
+    step_total = Column(Integer, default=0, nullable=False)
+    step_executed = Column(Integer, default=0, nullable=False)
+    step_blocked = Column(Integer, default=0, nullable=False)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    finished_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<AnalysisRun {self.run_id}:{self.status}>"
 
 
 class ToolImports(Base):
@@ -599,3 +666,91 @@ class OperationModeHistory(Base):
     policy_version = Column(String(50), nullable=True)
     checks = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class EgressProfiles(Base):
+    """攻击方出口网络配置（代理 / 代理池 API / 出口 IP 查询 / 证书）。
+
+    安全约束：数据库只存"引用与路径"，绝不存代理密码、API Key 或私钥内容：
+    - auth_ref      指向环境变量名或凭据引用 ID，运行时才取值；
+    - ca_bundle_path / client_cert_path / client_key_path 只存文件路径；
+    - is_active     同一种 kind 同时只允许一个启用（切换由服务层保证）。
+    """
+    __tablename__ = "egress_profiles"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    profile_id = Column(String(50), unique=True, nullable=False, index=True)
+    name = Column(String(120), nullable=False)
+    kind = Column(String(30), nullable=False, index=True)  # proxy / proxy_pool_api / ip_lookup / certificate
+    endpoint = Column(String(500), nullable=True)
+    auth_ref = Column(String(200), nullable=True)
+    ca_bundle_path = Column(String(500), nullable=True)
+    client_cert_path = Column(String(500), nullable=True)
+    client_key_path = Column(String(500), nullable=True)
+    verify_tls = Column(Boolean, default=True, nullable=False)
+    waiver_acknowledged = Column(Boolean, default=False, nullable=False)
+    is_active = Column(Boolean, default=False, nullable=False, index=True)
+    notes = Column(Text, nullable=True)
+    status = Column(String(20), default="unverified", nullable=False)  # unverified / passed / failed
+    last_test_at = Column(DateTime, nullable=True)
+    last_test_result = Column(JSON, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<EgressProfile {self.profile_id}:{self.kind}:{self.status}>"
+
+
+class ContentJobs(Base):
+    """内容匹配任务：上传一张图片或输入一个名称，在指定范围内真实抓取并比对。
+
+    mode=image    用感知哈希比相似度（threshold 为下限）；
+    mode=keyword  比对页面文本与图片 alt。
+    region 只有接入外部测绘/搜索数据源才能出结果，未接入时任务状态置 BLOCKED 并写明原因。
+    """
+    __tablename__ = "content_jobs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    job_id = Column(String(50), unique=True, nullable=False, index=True)
+    mode = Column(String(20), nullable=False, index=True)  # image / keyword
+    query_text = Column(String(500), nullable=True)
+    scope = Column(String(500), nullable=True)
+    region = Column(String(200), nullable=True)
+    threshold = Column(Float(), nullable=True)
+    environment_id = Column(String, nullable=True)
+    environment_ref = Column(String(50), nullable=True)
+    image_sha256 = Column(String(64), nullable=True)
+    image_hash = Column(String(64), nullable=True)
+    status = Column(String(20), default="PLANNED", nullable=False, index=True)
+    summary = Column(Text, nullable=True)
+    coverage = Column(JSON, nullable=True)
+    results = Column(JSON, nullable=True)
+    results_hash = Column(String(64), nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    finished_at = Column(DateTime, nullable=True)
+
+    def __repr__(self):
+        return f"<ContentJob {self.job_id}:{self.mode}:{self.status}>"
+
+
+class ContentMatches(Base):
+    """内容匹配命中明细（图片或文本），来源 URL 与相似度均可复核。"""
+    __tablename__ = "content_matches"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    match_id = Column(String(50), unique=True, nullable=False, index=True)
+    job_id = Column(String(50), nullable=False, index=True)
+    match_type = Column(String(20), nullable=False)  # image / text
+    source_url = Column(String(1000), nullable=True)
+    image_url = Column(String(1000), nullable=True)
+    similarity = Column(Float(), nullable=True)
+    snippet = Column(Text, nullable=True)
+    width = Column(Integer, nullable=True)
+    height = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+    def __repr__(self):
+        return f"<ContentMatch {self.match_id}:{self.match_type}>"

@@ -1,5 +1,7 @@
 # MyRemote-Admin-1.0 实施路线（v4.0 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
 
+> 版本：v4.0（2026-12-24，第五批次：攻方工具台账 + 只读侦察探针 + 手动输入→方案→执行）。
+> 第五批次变更（0014）：`attack_tools` 32 条台账与本机真实探测、5 条只读探针（DNS/TLS/安全头/策略文件/端口面）、`analysis_runs` 手动输入→方案分析→执行→结果留痕，前端新增 `/target-analysis` 并把能力中心改为自然语言列 + 「工具台账」页签。矩阵 **55 项 / 45.3%**（27 达成 / 8 部分 / 20 未开始）。
 > 版本：v4.0（2026-12-24，第四批次：攻方能力统一接口 + 工具接入中心）。
 > v4.0 变更：并入管理员提出的**攻方能力体系 A1–A11**（统一能力接口 → 环境连接识别 → 工具接入 → 网络域名 → 数据采集 → 恶意软件行为模拟 → 移动 → 公开威胁库 → 攻击链编排 → 防御联动证据 → 全系统验收），并按"先统一接口、后加工具"的顺序重排；A1 与 A3 第一层已落地。
 > v3.0 变更：产品定位改为"管理员完全控制 + 观察用户只读"的单管理员平台；**取消安装部署阶段**（不出通用 EXE、不做多租户 SaaS、不做面向第三方的部署向导）；路线重排为 S1–S20。
@@ -275,4 +277,7 @@
 | 2026-12-24 | 第 10 步（报告中心） | `reports` 表 + 迁移 `0012_reports` + `services/reports.py` + `api/v1/reports.py`（生成/列表/详情/导出）+ 前端 `/reports` 真实页替换占位 | 真实生成 `RPT-19FA11904A`（`TASK-0D17D035`，4 步 / 2 证据 / `integrity` 6 项通过 / md 3060 B、html 5182 B）；权限：观察者生成与越权查看均 403、未执行任务 409、重复生成保留历史；后端 199 passed、前端 20 passed、build 21.72s；浏览器实测列表与详情（`docs/acceptance/reports-center-20261224.png`） | PASS |
 | 2026-12-24 | 三级攻防模式（第一刀） | 迁移 `0013_operation_modes`（4 表 + `test_tasks` 3 列）+ `services/operation_modes.py`（三档冻结策略 / 11 项切换检查 / 6 项任务闸门）+ `api/v1/operation_modes.py`（5 接口，切换仅超管）+ 策略引擎 9.2 段 + 任务创建冻结模式版本 + 前端 `/operation-modes` | 后端 7 条专项测试、全量 **206 passed**；`test_migrations.py` HEAD 改 0013；真机 `LAB-594B794B`：`L1→L2` 200（`MPV-7782D8A8`）、`L3` 409（5 项检查失败）、`restore-test` 409、任务 `TASK-EC61438D` 降级后提交 403；前端 22 passed、build 21.11s；浏览器截图 `docs/acceptance/operation-modes-20261224.png` | PASS（L3 需 Docker 靶场，属 BLOCKED 外部条件） |
 | 2026-12-24 | 文档同步（本轮） | 新增 `docs/planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md`（设计定稿 + 五组工具清单 + 真机盘点 + 安装验证顺序）；矩阵 AS-15、基线段、当前状态、最终声明全部对齐 0013 / 27 表 / 206 / 22 / 77 路径 | 真机探测：仅 `git` 存在，`docker`/`nmap`/`zap`/`syft`/`grype`/`wazuh-agent` 全部缺失；矩阵解析 `overall=43.1`、54 项 | PASS |
+| 2026-12-24 | 工具台账 + 目标分析（A3 第二层 / A4 前置） | 迁移 `0014_attack_tools_and_plans`（`attack_tools` 32 条 + `analysis_runs` + `capability_catalog` 5 列 + 4 条探针能力）；`services/attack_tools.py`（真实探测）、`services/recon_probes.py`（5 条只读探针）、`services/plan_analysis.py`（五类输入 → 方案 → 闸门 → 执行 → 结果指纹）；`api/v1/attack_tools.py`（3 接口）+ `api/v1/analysis.py`（5 接口）；前端 `/target-analysis` 新页 + `/capabilities` 自然语言化与「工具台账」页签 | 后端 **223 passed / 187.15s**（新增 17 条）；`test_migrations.py` HEAD 改 0014；真机 `RUN-8692F70617` EXECUTED 3/3（HTTP 200 / 安全头 0-6 / 策略文件 0-2，指纹 `051020558ae5d8c6…`）；工具探测 32 checked / installed 3；前端 27 passed、build 26.71s；浏览器截图 `target-analysis-20261224.png`、`target-analysis-run-20261224.png`、`capability-center-tools-20261224.png` | PASS（地区级需外部测绘数据源、网段级需 Nmap，均为如实阻断） |
+| 2026-12-24 | 缺陷修复（真机暴露） | 页面内执行触发 `UnicodeError: label empty or too long` → HTTP 500 | `environment_service.resolve_host_ips` 捕获 `UnicodeError/OSError/ValueError`；`plan_analysis.normalize` 校验主机名与端口，非法输入改 422；补 2 条回归；复测畸形输入 422、正常 URL 200 | PASS |
+| 2026-12-24 | 文档同步（本轮） | 矩阵 AS-16/AS-17、基线段；`CURRENT_PROJECT_STATE` / `FINAL_DECLARATION_COMPLIANCE` / `DATABASE_SCHEMA` / `docs/README.md` 全部对齐 0014 / 29 表 / 223 / 27 / 84 路径 | 矩阵解析 `overall=45.3`、55 项（27 达成 / 8 部分 / 20 未开始）、0 告警 | PASS |
 | 2026-12-24 | S1 | Git 基线 | 仓库无 `.git` | BLOCKED |

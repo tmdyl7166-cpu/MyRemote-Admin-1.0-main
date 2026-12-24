@@ -84,7 +84,9 @@ def resolve_host_ips(host: str) -> List[str]:
         return ["127.0.0.1"]
     try:
         infos = socket.getaddrinfo(host, None)
-    except socket.gaierror:
+    except (socket.gaierror, UnicodeError, OSError, ValueError):
+        # 非法主机名（例如 ".0.0.1"）在 idna 编码阶段抛 UnicodeError，
+        # 解析失败一律按“没解析到地址”返回，不把异常抛给上层调用。
         return []
     ips = []
     for info in infos:

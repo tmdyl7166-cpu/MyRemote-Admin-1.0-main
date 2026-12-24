@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0013_operation_modes"
+HEAD = "0015_egress_and_content_match"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -24,6 +24,7 @@ EXPECTED_TABLES = {
     "evidence_records", "task_steps", "credentials",
     "capability_catalog", "tool_imports", "reports",
     "laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history",
+    "attack_tools", "analysis_runs",
 }
 
 
@@ -61,12 +62,15 @@ def test_fresh_database_migrates_to_head(tmp_path):
         assert {"capability_key", "runner_key", "status", "kind", "requires_authorization"} <= cap_cols
         import_cols = {row[1] for row in conn.execute("PRAGMA table_info(tool_imports)")}
         assert {"import_id", "sha256", "language", "status", "health_check"} <= import_cols
-        cap_rows = conn.execute("SELECT status, runner_key FROM capability_catalog").fetchall()
-        assert len(cap_rows) >= 11
-        assert {key for status, key in cap_rows if status == "available"} == {
+        cap_rows = conn.execute("SELECT status, runner_key, probe_key FROM capability_catalog").fetchall()
+        assert len(cap_rows) >= 15
+        assert {key for status, key, _ in cap_rows if status == "available" and key} == {
             "web_security_runner", "authz_runner", "data_integrity_runner"
         }
-        assert all(key is None for status, key in cap_rows if status == "planned")
+        assert {probe for status, _, probe in cap_rows if status == "available" and probe} == {
+            "dns_profile", "tls_certificate", "http_security_headers", "policy_files", "port_surface"
+        }
+        assert all(key is None and probe is None for status, key, probe in cap_rows if status == "planned")
 
         # 0011：环境识别字段
         env_cols = {row[1] for row in conn.execute("PRAGMA table_info(test_environments)")}
@@ -90,6 +94,27 @@ def test_fresh_database_migrates_to_head(tmp_path):
         assert "ix_laboratories_laboratory_id" in indexes
         assert "ix_operation_mode_history_history_id" in indexes
         assert "ix_test_tasks_laboratory_id" in indexes
+
+        # 0014：能力自然语言列、工具台账与方案执行记录
+        assert {"plain_purpose", "plain_results", "requires_tools", "plan_hint", "probe_key"} <= cap_cols
+        tool_cols = {row[1] for row in conn.execute("PRAGMA table_info(attack_tools)")}
+        assert {
+            "tool_key", "name", "group_key", "phase", "plain_purpose", "plain_results",
+            "binary_candidates", "exec_mode", "status", "detected_path", "detected_version",
+            "probe_command", "last_probe_at", "safety_note", "doc_source",
+        } <= tool_cols
+        run_cols = {row[1] for row in conn.execute("PRAGMA table_info(analysis_runs)")}
+        assert {
+            "run_id", "input_type", "input_value", "environment_id", "environment_ref",
+            "operation_mode", "status", "plan", "results", "summary",
+            "step_total", "step_executed", "step_blocked", "created_by", "created_at", "finished_at",
+        } <= run_cols
+        assert "ix_attack_tools_tool_key" in indexes
+        assert "ix_analysis_runs_run_id" in indexes
+        tool_rows = conn.execute("SELECT tool_key, plain_purpose, plain_results FROM attack_tools").fetchall()
+        assert len(tool_rows) >= 30
+        assert all(purpose and results for _, purpose, results in tool_rows)
+        assert {"nmap", "nuclei", "wazuh", "docker"} <= {key for key, _, _ in tool_rows}
     finally:
         conn.close()
 

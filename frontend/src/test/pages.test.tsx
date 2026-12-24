@@ -12,6 +12,9 @@ import DashboardPage from '../pages/DashboardPage'
 import ReportsPage from '../pages/ReportsPage'
 import CapabilityCenterPage from '../pages/CapabilityCenterPage'
 import OperationModesPage from '../pages/OperationModesPage'
+import TargetAnalysisPage from '../pages/TargetAnalysisPage'
+import EgressPage from '../pages/EgressPage'
+import ContentMatchPage from '../pages/ContentMatchPage'
 
 const ADMIN = { id: 'u1', username: 'admin', email: 'a@test.local', is_superuser: true, is_active: true, roles: [], role: 'admin' as const }
 const OBSERVER = { id: 'u2', username: 'viewer', email: 'v@test.local', is_superuser: false, is_active: true, roles: [], role: 'observer' as const }
@@ -398,9 +401,15 @@ const CAPABILITY_ROWS = [
     risk_level: 'low',
     runner_key: 'web_security_runner',
     runner_available: true,
+    probe_key: null,
+    probe_available: false,
     status: 'available',
     executable: true,
     description: '受限 GET，最多 2 次请求',
+    plain_purpose: '打开目标的网页入口，看它是否正常应答、返回什么状态',
+    plain_results: 'HTTP 状态码、页面首屏内容（最多 200 字）',
+    requires_tools: null,
+    plan_hint: '第一步：先确认目标活着',
     input_contract: { target_url: 'string' },
     output_contract: { status: 'string' },
     evidence_types: ['http_response_excerpt'],
@@ -408,17 +417,23 @@ const CAPABILITY_ROWS = [
     updated_at: '2026-12-24T00:00:00+00:00',
   },
   {
-    capability_key: 'network.port_surface',
-    name: '端口与服务暴露面识别',
-    category: 'network',
+    capability_key: 'web.asset_enum',
+    name: 'Web 资产枚举',
+    category: 'web',
     attack_stage: 'recon',
     kind: 'static_check',
     risk_level: 'medium',
     runner_key: null,
     runner_available: false,
+    probe_key: null,
+    probe_available: false,
     status: 'planned',
     executable: false,
     description: null,
+    plain_purpose: '把站点上能发现的页面、目录和子域名尽量列出来',
+    plain_results: '发现的路径/子域名清单与响应状态',
+    requires_tools: ['httpx'],
+    plan_hint: '补充步：资产面越大，后续检查越准',
     input_contract: {},
     output_contract: {},
     evidence_types: [],
@@ -431,9 +446,61 @@ const CAPABILITY_INVENTORY = {
   total: 2,
   available: 1,
   planned: 1,
-  by_category: { web: { available: 1, planned: 0 }, network: { available: 0, planned: 1 } },
+  by_category: { web: { available: 1, planned: 1 } },
   runners_registered: ['web_security_runner', 'authz_runner'],
+  probes_registered: ['dns_profile', 'tls_certificate'],
   misconfigured_available_capabilities: [],
+}
+
+const ATTACK_TOOLS = [
+  {
+    tool_key: 'nmap',
+    name: 'Nmap',
+    group_key: 'offense',
+    group_label: '攻方测试',
+    phase: '信息收集',
+    plain_purpose: '看目标有哪些主机、哪些端口开着、跑什么服务',
+    plain_results: '存活主机、开放端口、服务与版本指纹',
+    exec_mode: 'cli',
+    status: 'not_installed',
+    detected_path: null,
+    detected_version: null,
+    probe_command: null,
+    last_probe_at: null,
+    safety_note: '只做端口与服务识别，禁止 DoS 参数',
+    doc_source: 'docs/工具/红方工具1.md',
+    binary_candidates: ['nmap'],
+  },
+  {
+    tool_key: 'git',
+    name: 'Git',
+    group_key: 'base',
+    group_label: '基础环境',
+    phase: '基础',
+    plain_purpose: '版本管理，用于登记脚本与证据的可追溯版本',
+    plain_results: '仓库状态、提交历史',
+    exec_mode: 'cli',
+    status: 'installed',
+    detected_path: 'C:\\Program Files\\Git\\cmd\\git.exe',
+    detected_version: 'git version 2.47.0',
+    probe_command: 'git --version',
+    last_probe_at: '2026-12-24T08:00:00+00:00',
+    safety_note: null,
+    doc_source: null,
+    binary_candidates: ['git'],
+  },
+]
+
+const ATTACK_TOOL_SUMMARY = {
+  total: 2,
+  installed: 1,
+  installed_keys: ['git'],
+  not_installed: 1,
+  by_group: {
+    offense: { label: '攻方测试', total: 1, installed: 0 },
+    base: { label: '基础环境', total: 1, installed: 1 },
+  },
+  last_probe_at: '2026-12-24T08:00:00+00:00',
 }
 
 describe('攻方能力中心（A1/A3 界面）', () => {
@@ -442,7 +509,7 @@ describe('攻方能力中心（A1/A3 界面）', () => {
     vi.unstubAllGlobals()
   })
 
-  it('展示真实能力目录与未实现标注，不把 planned 当可执行', async () => {
+  it('展示自然语言功能与结果，不把未实现能力当可执行', async () => {
     const fetchMock = mockRoutes((url) => {
       if (url.includes('/capabilities/inventory')) return json(CAPABILITY_INVENTORY)
       if (url.includes('/capabilities')) return json(CAPABILITY_ROWS)
@@ -450,11 +517,30 @@ describe('攻方能力中心（A1/A3 界面）', () => {
     })
     renderPage(<CapabilityCenterPage />)
     expect(await screen.findByText('Web HTTP 基线探测')).toBeInTheDocument()
-    expect(screen.getByText('端口与服务暴露面识别')).toBeInTheDocument()
-    expect(screen.getAllByText('可执行').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('未实现').length).toBeGreaterThan(0)
-    expect(screen.getByText('执行器 2 个')).toBeInTheDocument()
+    expect(screen.getByText('打开目标的网页入口，看它是否正常应答、返回什么状态')).toBeInTheDocument()
+    expect(screen.getByText('HTTP 状态码、页面首屏内容（最多 200 字）')).toBeInTheDocument()
+    expect(screen.getByText('把站点上能发现的页面、目录和子域名尽量列出来')).toBeInTheDocument()
+    expect(screen.getAllByText('可以执行').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('还没做').length).toBeGreaterThan(0)
+    expect(screen.getByText(/执行器 2 个 · 只读探针 2 个/)).toBeInTheDocument()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('/capabilities/inventory'))).toBe(true)
+  })
+
+  it('工具台账按真实探测状态展示，未安装不会被说成已就绪', async () => {
+    mockRoutes((url) => {
+      if (url.includes('/attack-tools/summary')) return json(ATTACK_TOOL_SUMMARY)
+      if (url.includes('/attack-tools')) return json(ATTACK_TOOLS)
+      if (url.includes('/capabilities/inventory')) return json(CAPABILITY_INVENTORY)
+      if (url.includes('/capabilities')) return json(CAPABILITY_ROWS)
+      return undefined
+    })
+    renderPage(<CapabilityCenterPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: /工具台账/ }))
+    expect(await screen.findByText('Nmap')).toBeInTheDocument()
+    expect(screen.getByText('看目标有哪些主机、哪些端口开着、跑什么服务')).toBeInTheDocument()
+    expect(screen.getByText('已安装')).toBeInTheDocument()
+    expect(screen.getByText('未安装')).toBeInTheDocument()
+    expect(screen.getByText(/共 2 个，已安装 1 个/)).toBeInTheDocument()
   })
 
   it('观察者只读：显示只读说明且导入按钮禁用', async () => {
@@ -469,6 +555,208 @@ describe('攻方能力中心（A1/A3 界面）', () => {
     await userEvent.click(screen.getByRole('tab', { name: /工具接入/ }))
     const submit = await screen.findByRole('button', { name: /导入并分析/ })
     expect(submit).toBeDisabled()
+  })
+})
+
+const ANALYSIS_INPUTS = [
+  { input_type: 'domain', label: '域名', example: 'example.com', plain: '输入域名先解析 IP' },
+  { input_type: 'url', label: '网址', example: 'http://127.0.0.1:8020/', plain: '对入口做连通与响应头检查' },
+  {
+    input_type: 'region',
+    label: '地区',
+    example: '菲律宾 马尼拉',
+    plain: '地区级检索需要外部数据源，未接入时只给方案',
+  },
+]
+
+const ANALYSIS_ENV = {
+  id: 'env-uuid',
+  environment_id: 'ENV-TEST-001',
+  project_id: 'p-1',
+  name: '本机隔离环境',
+  env_type: 'local',
+  isolation_level: 'isolated',
+  authorization_status: 'authorized',
+  status: 'active',
+  isolation_verified: true,
+  network_cidr: '127.0.0.1/32',
+  notes: null,
+  created_at: '2026-12-24T00:00:00',
+  updated_at: null,
+}
+
+const ANALYSIS_PLAN = {
+  input_type: 'url',
+  input_value: 'http://127.0.0.1:8020/',
+  normalized: { host: '127.0.0.1', scheme: 'http', port: 8020, url: 'http://127.0.0.1:8020/', cidr: null },
+  environment: {
+    environment_id: 'ENV-TEST-001',
+    name: '本机隔离环境',
+    status: 'active',
+    authorization_status: 'authorized',
+    isolation_level: 'isolated',
+    isolation_verified: true,
+  },
+  gate: { env_ok: true, env_reason: '', target: true, target_reason: '目标已登记', target_registered: true },
+  summary: '共 3 步，其中 3 步现在就能执行。',
+  steps: [
+    {
+      step_no: 1,
+      capability_key: 'web.http_baseline',
+      title: '确认网页入口活着',
+      plain_purpose: '打开这个网址，看它是否正常应答',
+      plain_results: 'HTTP 状态码、首屏内容',
+      executable: true,
+      blocked_reason: null,
+      requires_tools: [],
+      note: null,
+    },
+    {
+      step_no: 2,
+      capability_key: 'web.policy_files',
+      title: '看公开的策略文件',
+      plain_purpose: '读 robots.txt 与 security.txt',
+      plain_results: '两个文件是否存在、大小',
+      executable: false,
+      blocked_reason: '目标未在该环境登记为目标',
+      requires_tools: [],
+      note: null,
+    },
+  ],
+  step_total: 2,
+  executable_steps: 1,
+  blocked_steps: 1,
+  probes_available: ['dns_profile', 'policy_files'],
+}
+
+const ANALYSIS_RUN = {
+  run_id: 'RUN-TEST0001',
+  input_type: 'url',
+  input_value: 'http://127.0.0.1:8020/',
+  environment_ref: 'ENV-TEST-001',
+  operation_mode: null,
+  status: 'PARTIAL',
+  summary: '已执行 1/2 步。第 1 步：HTTP 200（结果指纹 abcd1234）',
+  step_total: 2,
+  step_executed: 1,
+  step_blocked: 1,
+  results_hash: 'c'.repeat(64),
+  created_at: '2026-12-24T08:30:00',
+  finished_at: '2026-12-24T08:30:01',
+  plan: ANALYSIS_PLAN,
+  results: [
+    {
+      step_no: 1,
+      capability_key: 'web.http_baseline',
+      title: '确认网页入口活着',
+      status: 'executed',
+      summary: '目标返回 HTTP 200',
+      findings: [{ kind: 'http_status', detail: '状态码 200', severity: 'info' }],
+      findings_count: 1,
+      evidence: [{ type: 'http_response_excerpt', content: 'HTTP/1.0 200 OK' }],
+      metrics: { elapsed_ms: 12 },
+    },
+    {
+      step_no: 2,
+      capability_key: 'web.policy_files',
+      title: '看公开的策略文件',
+      status: 'blocked',
+      summary: '目标未在该环境登记为目标',
+      findings: [],
+      evidence: [],
+    },
+  ],
+}
+
+describe('目标分析与执行页', () => {
+  beforeEach(() => {
+    setupAuth()
+    vi.unstubAllGlobals()
+  })
+
+  it('先出方案：展示每步做什么、能拿到什么、能不能跑', async () => {
+    mockRoutes((url, init) => {
+      if (url.includes('/analysis/inputs')) return json(ANALYSIS_INPUTS)
+      if (url.includes('/analysis/runs') && init?.method === 'POST') return json(ANALYSIS_RUN, 200)
+      if (url.includes('/analysis/plans')) return json(ANALYSIS_PLAN, 200)
+      if (url.includes('/analysis/runs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    })
+    renderPage(<TargetAnalysisPage />)
+    expect(await screen.findByText('第一步：告诉我要测什么')).toBeInTheDocument()
+    await userEvent.type(
+      screen.getByPlaceholderText(/例如：example.com/),
+      'http://127.0.0.1:8020/',
+    )
+    await userEvent.click(screen.getByRole('button', { name: /先看方案/ }))
+    expect(await screen.findByText('打开这个网址，看它是否正常应答')).toBeInTheDocument()
+    expect(screen.getByText('HTTP 状态码、首屏内容')).toBeInTheDocument()
+    expect(screen.getByText('可以执行')).toBeInTheDocument()
+    expect(screen.getByText('目标未在该环境登记为目标')).toBeInTheDocument()
+  })
+
+  it('执行后展示逐步真实结果与证据，观察者按钮禁用', async () => {
+    mockRoutes((url, init) => {
+      if (url.includes('/analysis/inputs')) return json(ANALYSIS_INPUTS)
+      if (url.includes('/analysis/runs') && init?.method === 'POST') return json(ANALYSIS_RUN, 200)
+      if (url.includes('/analysis/runs')) return json([ANALYSIS_RUN])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    })
+    renderPage(<TargetAnalysisPage />)
+    expect(await screen.findByText('RUN-TEST0001')).toBeInTheDocument()
+    await userEvent.type(screen.getByPlaceholderText(/例如：example.com/), 'http://127.0.0.1:8020/')
+    await userEvent.click(screen.getByRole('button', { name: /生成方案并执行/ }))
+    expect(await screen.findByText('目标返回 HTTP 200')).toBeInTheDocument()
+    expect(screen.getByText('· 状态码 200 · 严重度 info')).toBeInTheDocument()
+    expect(screen.getByText(/http_response_excerpt：HTTP\/1.0 200 OK/)).toBeInTheDocument()
+    expect(screen.getAllByText('部分执行').length).toBeGreaterThan(0)
+  })
+
+  it('对象型证据与发现项也能安全渲染（真实接口返回的是对象）', async () => {
+    const runWithObjects = {
+      ...ANALYSIS_RUN,
+      results: [
+        {
+          ...ANALYSIS_RUN.results[0],
+          summary: '响应头检查完成',
+          findings: [{ kind: 'security_headers', detail: { missing: ['x-frame-options'] }, severity: 'medium' }],
+          evidence: [
+            {
+              type: 'http_security_headers',
+              content: { url: 'http://127.0.0.1:8020/', status_code: 200, present: [], missing: ['x-frame-options'] },
+            },
+          ],
+        },
+      ],
+    }
+    mockRoutes((url, init) => {
+      if (url.includes('/analysis/inputs')) return json(ANALYSIS_INPUTS)
+      if (url.includes('/analysis/runs') && init?.method === 'POST') return json(runWithObjects, 200)
+      if (url.includes('/analysis/runs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    })
+    renderPage(<TargetAnalysisPage />)
+    await userEvent.type(await screen.findByPlaceholderText(/例如：example.com/), 'http://127.0.0.1:8020/')
+    await userEvent.click(screen.getByRole('button', { name: /生成方案并执行/ }))
+    expect(await screen.findByText('响应头检查完成')).toBeInTheDocument()
+    expect(screen.getByText(/http_security_headers：/)).toBeInTheDocument()
+    expect(screen.getAllByText(/x-frame-options/).length).toBeGreaterThan(0)
+  })
+
+  it('观察者只读：执行按钮禁用并提示', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => {
+      if (url.includes('/analysis/inputs')) return json(ANALYSIS_INPUTS)
+      if (url.includes('/analysis/runs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    }, OBSERVER)
+    renderPage(<TargetAnalysisPage />)
+    expect(await screen.findByText(/观察者只读：可以查看方案与历史记录/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /生成方案并执行/ })).toBeDisabled()
   })
 })
 
@@ -606,5 +894,192 @@ describe('攻防模式控制（三级执行策略）', () => {
     expect(await screen.findByText(/当前身份为观察者/)).toBeInTheDocument()
     const buttons = await screen.findAllByRole('button', { name: /切换到/ })
     expect(buttons.every((button) => (button as HTMLButtonElement).disabled)).toBe(true)
+  })
+})
+
+const EGRESS_PROFILE = {
+  profile_id: 'EGR-TEST0001',
+  name: '住宅代理-菲律宾',
+  kind: 'proxy',
+  kind_label: '出口代理',
+  endpoint: 'http://127.0.0.1:8080',
+  auth_ref: 'MY_PROXY_CRED',
+  auth_configured: false,
+  ca_bundle_path: null,
+  client_cert_path: null,
+  client_key_path: null,
+  verify_tls: true,
+  waiver_acknowledged: true,
+  is_active: true,
+  status: 'passed',
+  notes: null,
+  last_test_at: '2026-12-24T08:00:00+00:00',
+  last_test_result: {
+    ok: true,
+    detail: '经代理访问成功',
+    target: 'http://127.0.0.1:8020/',
+    exit_ip: '203.0.113.7',
+    pinning_waived: true,
+    waiver_note: '代理模式下无法校验对端 IP',
+  },
+  created_at: '2026-12-24T07:00:00+00:00',
+}
+
+const EGRESS_LIST = {
+  profiles: [EGRESS_PROFILE],
+  summary: {
+    total: 1,
+    active_proxy: EGRESS_PROFILE,
+    active_certificate: null,
+    ip_lookup_configured: false,
+    kinds: [{ kind: 'proxy', label: '出口代理', count: 1 }],
+  },
+  kinds: [{ kind: 'proxy', label: '出口代理' }],
+}
+
+const EXIT_IP = {
+  configured: false,
+  ip: null,
+  detail: '尚未配置出口 IP 查询（如 https://api.ipify.org?format=json）',
+  active_proxy: EGRESS_PROFILE,
+}
+
+describe('攻击方出口与证书页', () => {
+  beforeEach(() => {
+    setupAuth()
+    vi.unstubAllGlobals()
+  })
+
+  it('展示真实出口配置、测试结论与豁免记录', async () => {
+    mockRoutes((url) => {
+      if (url.includes('/egress/profiles')) return json(EGRESS_LIST)
+      if (url.includes('/egress/exit-ip')) return json(EXIT_IP)
+      return undefined
+    })
+    renderPage(<EgressPage />)
+    expect(await screen.findByText('当前出口')).toBeInTheDocument()
+    expect(await screen.findByText('住宅代理-菲律宾')).toBeInTheDocument()
+    expect(screen.getByText('当前生效')).toBeInTheDocument()
+    expect(screen.getByText(/经代理访问成功/)).toBeInTheDocument()
+    expect(screen.getByText(/已记录豁免/)).toBeInTheDocument()
+    expect(screen.queryByText(/secret/i)).toBeNull()
+  })
+
+  it('观察者只读：不能新建配置', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => {
+      if (url.includes('/egress/profiles')) return json({ ...EGRESS_LIST, profiles: [] })
+      if (url.includes('/egress/exit-ip')) return json({ ...EXIT_IP, active_proxy: null })
+      return undefined
+    }, OBSERVER)
+    renderPage(<EgressPage />)
+    expect(await screen.findByText(/观察者只读：可以查看配置与测试结论/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /新建配置/ })).toBeDisabled()
+  })
+})
+
+const CONTENT_MODES = {
+  modes: [
+    {
+      mode: 'image',
+      label: '上传图片找相似',
+      need: '一张参考图片 + 要检索的域名或网址（地区可选）',
+      result: '每张命中图片的相似度、来源页面、原图地址，按阈值过滤',
+      threshold: '默认 0.85；越低命中越多、误报越多',
+    },
+    {
+      mode: 'keyword',
+      label: '输入名称做匹配',
+      need: '一个名称/关键词 + 要检索的域名或网址',
+      result: '页面文本里出现该词的上下文片段，以及图片 alt 命中的图片地址',
+      threshold: '不需要',
+    },
+  ],
+  limits: { max_pages: 3, max_images: 24, max_page_bytes: 524288, max_image_bytes: 2097152 },
+  region_note: '地区级检索需要外部测绘/搜索数据源（FOFA / Shodan / 图片搜索引擎一类），当前未接入',
+  gate_note: '范围里的主机必须先在所选环境登记为目标',
+}
+
+const CONTENT_JOB = {
+  job_id: 'CJ-TEST0001',
+  mode: 'keyword',
+  query_text: 'ACME',
+  scope: 'http://127.0.0.1:8020/gallery',
+  region: null,
+  threshold: null,
+  environment_ref: 'ENV-001',
+  image_sha256: null,
+  image_hash: null,
+  status: 'EXECUTED',
+  summary: '在 2 个页面上匹配「ACME」：命中 2 处（结果指纹 abcdef0123456789）',
+  coverage: { pages_requested: 2, pages_with_content: 2, images_seen: 3, images_compared: 0, pinning_waived: false },
+  results: {
+    mode: 'keyword',
+    scope: 'http://127.0.0.1:8020/gallery',
+    pages: [{ url: 'http://127.0.0.1:8020/gallery', status: 200, images: 2 }],
+    matches: [
+      {
+        match_id: 'MAT-0001',
+        match_type: 'text',
+        source_url: 'http://127.0.0.1:8020/gallery',
+        image_url: null,
+        similarity: null,
+        snippet: '这里是 ACME 官方产品图片与说明',
+        width: null,
+        height: null,
+      },
+    ],
+  },
+  results_hash: 'abcdef0123456789',
+  error: null,
+  created_at: '2026-12-24T08:10:00+00:00',
+  finished_at: '2026-12-24T08:10:02+00:00',
+  interpretation: {
+    headline: '在 2 个页面上匹配「ACME」：命中 2 处',
+    what_you_got: ['真实抓取 2 个页面，看到 3 张图片', '命中「ACME」1 处'],
+    what_you_can_do: ['把命中的位置整理成复核清单，逐条人工确认'],
+    limits: [],
+    next_steps: ['对命中的每条记录点开来源页确认'],
+  },
+}
+
+describe('图片相似 / 名称匹配页', () => {
+  beforeEach(() => {
+    setupAuth()
+    vi.unstubAllGlobals()
+  })
+
+  it('名称匹配执行后展示命中来源与自然语言解读', async () => {
+    mockRoutes((url, init) => {
+      if (url.includes('/content/modes')) return json(CONTENT_MODES)
+      if (url.includes('/content/jobs') && init?.method === 'POST') return json(CONTENT_JOB, 201)
+      if (url.includes('/content/jobs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    })
+    renderPage(<ContentMatchPage />)
+    expect(await screen.findByText('第一步：告诉我要找什么')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('radio', { name: '输入名称做匹配' }))
+    await userEvent.type(screen.getByPlaceholderText(/要匹配的名称/), 'ACME')
+    await userEvent.type(screen.getByPlaceholderText(/127.0.0.1:8020/), 'http://127.0.0.1:8020/gallery')
+    await userEvent.click(screen.getByRole('button', { name: /执行并取结果/ }))
+    expect(await screen.findByText(/命中 2 处/)).toBeInTheDocument()
+    expect(await screen.findByText('这里是 ACME 官方产品图片与说明')).toBeInTheDocument()
+    expect(await screen.findByText('这次拿到了什么')).toBeInTheDocument()
+    expect(screen.getByText(/真实抓取 2 个页面/)).toBeInTheDocument()
+  })
+
+  it('观察者只读：执行按钮禁用且提示地区维度限制', async () => {
+    setupAuth(OBSERVER)
+    mockRoutes((url) => {
+      if (url.includes('/content/modes')) return json(CONTENT_MODES)
+      if (url.includes('/content/jobs')) return json([])
+      if (url.includes('/environments')) return json([ANALYSIS_ENV])
+      return undefined
+    }, OBSERVER)
+    renderPage(<ContentMatchPage />)
+    expect(await screen.findByText(/观察者只读：可以查看历史任务与命中明细/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /执行并取结果/ })).toBeDisabled()
+    expect(screen.getAllByText(/地区级检索需要外部测绘\/搜索数据源/).length).toBeGreaterThan(0)
   })
 })

@@ -581,9 +581,18 @@ export interface CapabilityCatalogItem {
   risk_level: string | null
   runner_key: string | null
   runner_available: boolean
+  /** 内置只读探针键（dns_profile / tls_certificate / …）；计划中的能力为 null */
+  probe_key: string | null
+  probe_available: boolean
   status: 'available' | 'planned'
   executable: boolean
   description: string | null
+  /** 自然语言：这个能力做什么（执行页面只显示这句话） */
+  plain_purpose: string | null
+  /** 自然语言：能拿到什么结果 */
+  plain_results: string | null
+  requires_tools: string[] | null
+  plan_hint: string | null
   input_contract: Record<string, unknown>
   output_contract: Record<string, unknown>
   evidence_types: string[]
@@ -598,6 +607,8 @@ export interface CapabilityInventory {
   planned: number
   by_category: Record<string, { available: number; planned: number }>
   runners_registered: string[]
+  /** 后端已注册的只读探针键 */
+  probes_registered: string[]
   /** 声明 available 却找不到 runner 的能力（配置错误，必须为 0） */
   misconfigured_available_capabilities: string[]
 }
@@ -891,4 +902,278 @@ export interface LaboratoryCreatePayload {
   snapshot_backend: string
   snapshot_reference?: string | null
   budget?: Record<string, number> | null
+}
+
+// ===== 工具台账（Alembic 0014 / GET /api/v1/attack-tools）=====
+
+export type AttackToolStatus = 'installed' | 'not_installed'
+
+export interface AttackToolItem {
+  tool_key: string
+  name: string
+  group_key: string
+  group_label: string
+  phase: string
+  /** 自然语言：这个工具用来干什么 */
+  plain_purpose: string
+  /** 自然语言：装上后能拿到什么 */
+  plain_results: string
+  exec_mode: string
+  status: AttackToolStatus
+  detected_path: string | null
+  detected_version: string | null
+  probe_command: string | null
+  last_probe_at: string | null
+  safety_note: string | null
+  doc_source: string | null
+  binary_candidates: string[]
+}
+
+export interface AttackToolGroupStat {
+  label: string
+  total: number
+  installed: number
+}
+
+export interface AttackToolSummary {
+  total: number
+  installed: number
+  installed_keys: string[]
+  not_installed: number
+  by_group: Record<string, AttackToolGroupStat>
+  last_probe_at: string | null
+}
+
+export interface AttackToolDetectResult {
+  checked: number
+  installed: string[]
+  not_installed: string[]
+  probed_at: string
+}
+
+// ===== 目标分析 → 执行 → 结果（Alembic 0014 / /api/v1/analysis）=====
+
+export interface AnalysisInputGuide {
+  input_type: string
+  label: string
+  example: string
+  plain: string
+}
+
+export interface AnalysisGate {
+  env_ok: boolean
+  env_reason: string
+  target: boolean
+  target_reason: string
+  target_registered: boolean | null
+}
+
+export interface AnalysisStep {
+  step_no: number
+  capability_key: string
+  title: string
+  plain_purpose: string
+  plain_results: string
+  executable: boolean
+  blocked_reason: string | null
+  requires_tools: string[]
+  note: string | null
+}
+
+export interface AnalysisPlan {
+  input_type: string
+  input_value: string
+  normalized?: {
+    host: string | null
+    scheme: string | null
+    port: number | null
+    url: string | null
+    cidr: string | null
+  }
+  environment: {
+    environment_id: string
+    name: string
+    status: string
+    authorization_status: string
+    isolation_level: string
+    isolation_verified: boolean
+  } | null
+  gate?: AnalysisGate
+  summary: string
+  steps: AnalysisStep[]
+  step_total: number
+  executable_steps: number
+  blocked_steps?: number
+  probes_available?: string[]
+}
+
+export interface AnalysisFinding {
+  kind?: string
+  detail?: string
+  severity?: string
+  [key: string]: unknown
+}
+
+export interface AnalysisEvidence {
+  type?: string
+  content?: string
+  [key: string]: unknown
+}
+
+export interface AnalysisStepResult {
+  step_no: number
+  capability_key: string
+  title: string
+  status: 'executed' | 'blocked' | 'error' | string
+  summary: string
+  findings: AnalysisFinding[]
+  findings_count?: number
+  evidence: AnalysisEvidence[]
+  metrics?: Record<string, unknown>
+  error?: string | null
+  probe?: string
+}
+
+export interface AnalysisRun {
+  run_id: string
+  input_type: string
+  input_value: string
+  environment_ref: string | null
+  operation_mode: string | null
+  status: 'PLANNED' | 'EXECUTED' | 'PARTIAL' | 'BLOCKED' | 'ERROR' | string
+  summary: string
+  step_total: number
+  step_executed: number
+  step_blocked: number
+  results_hash: string
+  created_at: string
+  finished_at: string | null
+  plan: AnalysisPlan
+  results: AnalysisStepResult[]
+}
+
+// --------------------------------------------------------------------- 出口网络配置
+
+export interface EgressProfile {
+  profile_id: string
+  name: string
+  kind: 'proxy' | 'proxy_pool_api' | 'ip_lookup' | 'certificate' | string
+  kind_label: string
+  endpoint: string | null
+  auth_ref: string | null
+  auth_configured: boolean
+  ca_bundle_path: string | null
+  client_cert_path: string | null
+  client_key_path: string | null
+  verify_tls: boolean
+  waiver_acknowledged: boolean
+  is_active: boolean
+  status: 'unverified' | 'passed' | 'failed' | string
+  notes: string | null
+  last_test_at: string | null
+  last_test_result: Record<string, unknown> | null
+  created_at: string | null
+}
+
+export interface EgressSummary {
+  total: number
+  active_proxy: EgressProfile | null
+  active_certificate: EgressProfile | null
+  ip_lookup_configured: boolean
+  kinds: { kind: string; label: string; count: number }[]
+}
+
+export interface EgressListResponse {
+  profiles: EgressProfile[]
+  summary: EgressSummary
+  kinds: { kind: string; label: string }[]
+}
+
+export interface ExitIpResponse {
+  configured: boolean
+  ip: string | null
+  detail: string
+  active_proxy: EgressProfile | null
+}
+
+// --------------------------------------------------------------------- 内容匹配
+
+export interface ContentModeGuide {
+  mode: string
+  label: string
+  need: string
+  result: string
+  threshold: string
+}
+
+export interface ContentModesResponse {
+  modes: ContentModeGuide[]
+  limits: Record<string, number>
+  region_note: string
+  gate_note: string
+}
+
+export interface ContentPlanStep {
+  step: number
+  what: string
+  ok: boolean
+}
+
+export interface ContentPreview {
+  can_execute: boolean
+  reason: string
+  scope_host: string | null
+  steps: ContentPlanStep[]
+}
+
+export interface ContentMatchRow {
+  match_id: string
+  match_type: 'image' | 'text' | string
+  source_url: string | null
+  image_url: string | null
+  similarity: number | null
+  snippet: string | null
+  width: number | null
+  height: number | null
+}
+
+export interface ContentJob {
+  job_id: string
+  mode: 'image' | 'keyword' | string
+  query_text: string | null
+  scope: string | null
+  region: string | null
+  threshold: number | null
+  environment_ref: string | null
+  image_sha256?: string | null
+  image_hash: string | null
+  status: 'PLANNED' | 'EXECUTED' | 'PARTIAL' | 'BLOCKED' | 'ERROR' | string
+  summary: string | null
+  coverage: Record<string, unknown> | null
+  results: {
+    mode?: string
+    scope?: string | null
+    region?: string | null
+    threshold?: number | null
+    pages?: { url: string; status?: number; bytes?: number; images?: number; error?: string }[]
+    matches?: ContentMatchRow[]
+    coverage?: Record<string, unknown>
+    query_image_hash?: string | null
+  } | null
+  results_hash: string | null
+  error: string | null
+  created_at: string
+  finished_at: string | null
+  match_rows?: ContentMatchRow[]
+  interpretation?: Interpretation
+}
+
+export interface Interpretation {
+  headline: string
+  what_you_got: string[]
+  what_you_can_do: string[]
+  limits: string[]
+  next_steps: string[]
+  evidence_steps?: { capability?: string; status?: string; reason?: string }[]
+  result_fingerprint?: string | null
 }

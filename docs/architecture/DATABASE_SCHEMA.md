@@ -2,7 +2,7 @@
 
 > 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
 > 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
-> 迁移 head：`0013_operation_modes`（`migrate verify` 实测通过，2026-12-24 三级攻防模式）
+> 迁移 head：`0014_attack_tools_and_plans`（`migrate verify` 实测通过，2026-12-24 工具台账 + 目标分析）
 
 ---
 
@@ -10,19 +10,19 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 13 个：`0001_baseline_core` … `0010_capability_registry`、`0011_environment_recognition`、`0012_reports`、`0013_operation_modes` |
-| ORM 模型表 | **25 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、`laboratories`、`mode_policy_versions`、`operation_mode_configs`、`operation_mode_history`） |
-| 库中实际表 | **27 张** = 25 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
-| 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 11 行（3 条 `available` + 8 条 `planned`） |
+| Alembic 版本 | 14 个：`0001_baseline_core` … `0011_environment_recognition`、`0012_reports`、`0013_operation_modes`、`0014_attack_tools_and_plans` |
+| ORM 模型表 | **27 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`） |
+| 库中实际表 | **29 张** = 27 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
+| 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 15 行（8 条 `available`＝3 Runner + 5 只读探针，7 条 `planned`）、`attack_tools` 32 行 |
 | 裸 SQL 未纳管 | `migrations/001–013`，共 **13 个** SQL，运行库中**不存在**这些表 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`） |
 | 中文 Windows 兼容 | **本轮修复**：`migrate.py` 以 UTF-8 读 `alembic.ini`（原实现用 Alembic 默认 locale 编码，GBK 下崩溃） |
 
-> 27 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **25 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports` 与 4 张模式表）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
+> 29 张表的构成（实测 `sqlite_master` 计数，2026-12-24）：`alembic_version` + **27 张 ORM 表**（含后期新增的 `capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`）+ `network_evidence`（有表无模型的历史死表，未接管也未删除）。
 
 ---
 
-## 2. 实际表清单与列（27 张）
+## 2. 实际表清单与列（29 张）
 
 > 方括号内为迁移后的真实行数。
 
@@ -71,14 +71,25 @@
 
 | 表 | 列 |
 |---|---|
-| `capability_catalog` [11] | id, capability_key, name, category, attack_stage, kind, risk_level, runner_key, status, description, input_contract, output_contract, evidence_types, requires_authorization, created_at, updated_at |
+| `capability_catalog` [15] | id, capability_key, name, category, attack_stage, kind, risk_level, runner_key, status, description, input_contract, output_contract, evidence_types, requires_authorization, **plain_purpose, plain_results, requires_tools, plan_hint, probe_key**（0014 新增 5 列）, created_at, updated_at |
 | `tool_imports` [1] | id, import_id, filename, stored_path, size_bytes, sha256, language, entrypoint, dependencies, risk_flags, capability_tags, declared_plugin_key, declared_category, status, health_check, reviewer, reviewed_at, notes, created_by, created_at |
 
 > `capability_catalog.status` 只有 `available` / `planned` 两种：`available` 必须绑定真实 `runner_key`（否则 `/capabilities/inventory` 会把它列入 `misconfigured_available_capabilities`）；`planned` 必须无 runner，调用时固定返回 `not_implemented`。
 > `capability_catalog.kind` 限定 `static_check` / `behavior_sim` / `isolated_validation`，用于区分"静态检查、行为模拟、隔离验证"，禁止用同一种执行方式冒充。
 > `tool_imports` 只登记上传文件的元信息与静态分析结论（`dependencies` / `risk_flags` / `capability_tags` 为 JSON），文件本体落 `var/tool_imports/<import_id>/`；`status` 取值 `pending_review` / `approved` / `rejected`；`health_check` 存 `adapter_ok` / `no_runner` / `not_adaptable` / `adapter_problem` 的结论与时间。**平台不执行导入文件**。
 
-### 2.6 三级攻防模式（0013 新增，2026-12-24 实测列）
+### 2.6 攻方工具台账与手动分析（0014 新增，2026-12-24 实测列）
+
+| 表 | 行数 | 列 |
+|---|---|---|
+| `attack_tools` | 32 | id, tool_key, name, group_key, group_label, purpose, plain_results, install_hint, safety_boundary, detect_kind, detect_command, version_command, required_for, status, last_checked_at, created_at, updated_at |
+| `analysis_runs` | 10 | id, run_id, input_value, input_type, environment_id, operation_mode, status, summary, plan（JSON）, results（JSON）, results_hash, step_total, step_executed, step_blocked, created_at, finished_at |
+
+> 索引（实测）：`attack_tools` 上 `ix_attack_tools_tool_key`（唯一）、`ix_attack_tools_group_key`；`analysis_runs` 上 `ix_analysis_runs_run_id`（唯一）、`ix_analysis_runs_environment_id`、`ix_analysis_runs_created_at`。
+> `attack_tools.group_key` 五组：`offense`（侦察/漏扫/C2/提权横向）、`defense`（Wazuh/Zeek/Wireshark）、`lab`（Docker/Juice Shop/WebGoat）、`reverse`（Ghidra/JADX/Frida）、`base`（Python/Node/Git）。`detect_kind` 取 `which` / `docker_image`；`status` 只由真实探测写入（`installed` / `not_installed`），不接受手工置位。
+> `analysis_runs.plan`/`results` 为 JSON：方案含每步 `plain_purpose`/`plain_results`/`executable`/`blocked_reason`/`requires_tools`；结果含逐 step 的 `status`/`summary`/`findings`/`evidence`/`error`。`results_hash` = 对 results 规范化 JSON 取 sha256，漂移即不匹配。
+
+### 2.7 三级攻防模式（0013 新增，2026-12-24 实测列）
 
 | 表 | 行数 | 列 |
 |---|---|---|
@@ -91,7 +102,7 @@
 > `mode_policy_versions` 只追加不修改：每次切换写一条 `MPV-` + `policy`(JSON) + `policy_hash`(sha256)；`operation_mode_configs` 一个实验室一行，存当前模式与当前版本；`operation_mode_history` 存 `from/to/reason/actor/checks` 供审计。
 > `test_tasks` 的三列在**任务创建时冻结**，之后不随实验室当前模式变化；执行前由 `policy_engine` 的 9.2 段比对，不一致即拒绝。
 
-### 2.7 框架表
+### 2.8 框架表
 
 | 表 | 列 |
 |---|---|
@@ -121,12 +132,14 @@
 cd D:\D\MyRemote-Admin-1.0-main
 $py = ".\backend\venv\Scripts\python.exe"
 
-& $py -m backend.db.migrate head       # 代码 head：0013_operation_modes
+& $py -m backend.db.migrate head       # 代码 head：0014_attack_tools_and_plans
 & $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
 & $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
 ```
 
-**本轮实测记录（0013 批次）**：`migrate head` → `0013_operation_modes`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224134824` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **27 张表**；`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_configs` 1 行、`operation_mode_history` 2 行；降级路径已实测（先删索引再删列，否则 SQLite 报 `error in index ... after drop column`）。
+**本轮实测记录（0014 批次）**：`migrate head` → `0014_attack_tools_and_plans`；`migrate upgrade` 备份 `test_database.db.bak-20261224131933` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **29 张表**；`attack_tools` 32 行、`capability_catalog` 15 行（8 available）、`analysis_runs` 10 行；`capability_catalog` 5 个新列已回填自然语言文案（15/15）。
+
+**0013 批次实测记录**：`migrate head` → `0013_operation_modes`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224134824` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **27 张表**；`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_configs` 1 行、`operation_mode_history` 2 行；降级路径已实测（先删索引再删列，否则 SQLite 报 `error in index ... after drop column`）。
 
 **历史实测记录**：
 
@@ -139,7 +152,7 @@ $py = ".\backend\venv\Scripts\python.exe"
 
 ## 5. 变更纪律（后续必须遵守）
 
-1. 任何表结构变更只能通过新增 `0014+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
+1. 任何表结构变更只能通过新增 `0015+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
 2. 每次迁移必须同时更新本文件（表/列/索引）与 `FEATURE_ACCEPTANCE_MATRIX.md` 中对应功能的"数据库状态"列。
 3. 迁移脚本必须可在中文 Windows 与 UTF-8 环境双向下执行（已由 `migrate.py` 的 UTF-8 载入保证）。
 4. 涉及敏感字段（凭据、Token、私钥）时，迁移中必须显式声明脱敏或加密存储策略。

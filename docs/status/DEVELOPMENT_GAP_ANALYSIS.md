@@ -473,3 +473,15 @@
 | 工具链 | 真机探测仅 `git` 存在；`docker`/`nmap`/`zap`/`syft`/`grype`/`wazuh-agent` 全部缺失 | 工具集成 = 0，契约与顺序已写进 `docs/planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md` |
 | 仍缺（按影响排序） | ① 模式参数未驱动执行器并发/步骤/证据频率；② 无防御事件与关联（`defense_events`、`task_defense_correlations`）；③ 无统一发现模型（`findings`）；④ 无工具安装登记与试跑（`tool_installations`、`tool_execution_records`） | 三级模式"策略层"已通，"执行层"与"防御侧"未通 |
 | 基线数字 | 后端 206 passed；前端 22 passed；head `0013_operation_modes`；27 张表；77 路径 / 86 装饰器；矩阵 54 项 43.1% | 数字全部来自实测，不用文件数推算 |
+
+### 12.8 第六批次后的差距变化（2026-12-24，工具台账 + 只读探针 + 手动输入执行）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 攻方工具台账 | 迁移 `0014` 建 `attack_tools`（32 条 / 五组），`POST /attack-tools/detect` 用 `shutil.which` + 版本命令真实探测；真机 installed 3/32（`git` / `nodejs` / `python`） | 「工具链文档化」→「工具有台账且状态可复测」；但装不上仍是外部条件（Docker/Nmap/ZAP/Wazuh 均缺） |
+| 只读侦察探针 | `services/recon_probes.py` 5 条：`dns_profile`/`tls_certificate`/`http_security_headers`/`policy_files`/`port_surface`；`capability_catalog` 8 条 available（3 Runner + 5 探针），7 条 planned 仍如实 `not_implemented` | 攻方能力从 3 条执行器扩到 8 条真实可执行，且全部只读、零载荷 |
+| 手动输入 → 方案 → 执行 | 五类输入识别（域名/网址/IP/网段/地区）、环境 + 目标双闸门、逐步执行、`results_hash` 指纹；`analysis_runs` 留痕；真机 `RUN-8692F70617` EXECUTED 3/3 | 从"只能在任务里跑固定能力"→"管理员给一段输入就能拿到方案与结果" |
+| 真实缺陷 | 页面内执行暴露 `UnicodeError: label empty or too long` → HTTP 500（`http://.0.0.1:8020/`） | 已修：解析异常捕获 + 主机名/端口合法性校验 + 非法输入改 422 + 2 条回归 |
+| 能力表达 | 能力中心主表只显示「能做什么 / 能拿到什么 / 现在能用吗」，技术字段收进抽屉；自然语言文案 15/15 条 | 减少"看起来能跑"的误解；`executable` 仍由 runner/probe 双条件计算 |
+| 仍缺（按影响排序） | ① 地区级检索无外部测绘数据源；② 网段级需 Nmap；③ 工具装不了 → 侦察深度受限；④ 无 `findings` 统一发现模型与防御事件关联；⑤ 模式参数未驱动执行器 | 平台"能看能测"已成形，"能打能防"仍缺 |
+| 基线数字 | 后端 223 passed；前端 27 passed；head `0014_attack_tools_and_plans`；29 张表；84 路径 / 96 装饰器；矩阵 55 项 45.3%（27 达成 / 8 部分 / 20 未开始） | 数字全部来自实测，不用文件数推算 |

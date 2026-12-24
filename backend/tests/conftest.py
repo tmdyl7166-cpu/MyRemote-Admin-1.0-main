@@ -98,6 +98,29 @@ TEST_ACCOUNT = {"username": "pytest-user", "password": "Pytest@123456"}
 TEST_SESSION_TOKEN = "pytest-session-token"
 
 
+def _synthetic_image(kind: str) -> bytes:
+    """生成测试用合成图片：base 与 near 近似、diff 完全不同（确定性，不用随机）。"""
+    import io
+
+    from PIL import Image, ImageDraw
+
+    img = Image.new("RGB", (120, 120), (250, 250, 250))
+    draw = ImageDraw.Draw(img)
+    if kind == "base":
+        draw.ellipse((20, 20, 100, 100), fill=(30, 80, 200))
+        draw.rectangle((50, 50, 70, 70), fill=(255, 220, 0))
+    elif kind == "near":
+        draw.ellipse((22, 20, 102, 100), fill=(32, 82, 198))
+        draw.rectangle((51, 50, 71, 70), fill=(252, 218, 4))
+    else:
+        draw.rectangle((0, 0, 60, 60), fill=(10, 10, 10))
+        draw.rectangle((60, 60, 120, 120), fill=(200, 30, 30))
+        draw.line((0, 120, 120, 0), fill=(255, 255, 255), width=6)
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
 class _TestTargetHandler(BaseHTTPRequestHandler):
     """本地回环合成测试目标：Web 响应头 / 合成登录 / 受限上传下载端点。
 
@@ -105,6 +128,7 @@ class _TestTargetHandler(BaseHTTPRequestHandler):
     """
 
     received: dict = {}
+    image_hits: list = []
 
     def log_message(self, format, *args):  # noqa: A002
         return
@@ -136,6 +160,34 @@ class _TestTargetHandler(BaseHTTPRequestHandler):
                 self._json(200, {"detail": "synthetic protected resource", "synthetic": True})
             else:
                 self._json(401, {"detail": "authentication required"})
+            return
+        if path == "/ip":
+            self._json(200, {"ip": "203.0.113.7", "synthetic": True})
+            return
+        if path in ("/img/base.png", "/img/near.png", "/img/diff.png"):
+            kind = path.rsplit("/", 1)[-1].split(".", 1)[0]
+            self.image_hits.append(path)
+            self._send(200, _synthetic_image(kind), "image/png")
+            return
+        if path == "/gallery":
+            html = (
+                "<html><body><h1>ACME 产品画廊</h1>"
+                "<p>这里是 ACME 官方产品图片与说明，供内容匹配测试使用。</p>"
+                '<img src="/img/base.png" alt="ACME 产品正面图">'
+                '<img src="/img/diff.png" alt="无关素材">'
+                '<a href="/about">关于我们</a>'
+                "</body></html>"
+            ).encode("utf-8")
+            self._send(200, html, "text/html; charset=utf-8")
+            return
+        if path == "/about":
+            html = (
+                "<html><body><h1>关于我们</h1>"
+                "<p>ACME 团队成立于测试环境，主营产品为合成素材。</p>"
+                '<img src="/img/near.png" alt="ACME 团队合影">'
+                "</body></html>"
+            ).encode("utf-8")
+            self._send(200, html, "text/html; charset=utf-8")
             return
         if path.startswith("/received/"):
             marker = path.rsplit("/", 1)[-1]
@@ -225,6 +277,72 @@ class _SlowTargetHandler(BaseHTTPRequestHandler):
             return
 
 
+class _TinyProxyHandler(BaseHTTPRequestHandler):
+    """真实可用的极简 HTTP 正向代理（只做 GET/绝对 URL 转发），用于证明流量确实过代理。
+
+    只在本机回环上跑测试，不缓存、不记日志、不转发非 http 目标。
+    """
+
+    hits: list = []
+
+    def log_message(self, format, *args):  # noqa: A002
+        return
+
+    def do_GET(self):  # noqa: N802
+        import http.client
+        from urllib.parse import urlparse
+
+        target = self.path
+        if not target.lower().startswith("http://"):
+            body = b"tiny proxy only supports absolute http:// GET targets"
+            self.send_response(400)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        parsed = urlparse(target)
+        self.__class__.hits.append(target)
+        try:
+            conn = http.client.HTTPConnection(parsed.hostname, parsed.port or 80, timeout=5)
+            conn.request("GET", parsed.path or "/", headers={"Host": parsed.netloc})
+            response = conn.getresponse()
+            data = response.read()
+            content_type = response.getheader("Content-Type") or "text/plain; charset=utf-8"
+            status = response.status
+            conn.close()
+        except Exception as exc:  # noqa: BLE001 - 代理到目标失败时如实回 502
+            body = f"tiny proxy upstream error: {type(exc).__name__}: {exc}".encode("utf-8")
+            self.send_response(502)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("X-Tiny-Proxy", "hit")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@pytest.fixture()
+def tiny_proxy():
+    """本机真实正向代理：请求经它转发，hits 记录被转发的绝对 URL。"""
+    _TinyProxyHandler.hits.clear()
+    server = ThreadingHTTPServer(("127.0.0.1", 0), _TinyProxyHandler)
+    server.daemon_threads = True
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield {"host": "127.0.0.1", "port": port, "url": f"http://127.0.0.1:{port}", "hits": _TinyProxyHandler.hits}
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 @pytest.fixture()
 def slow_http_target():
     """本地回环慢响应目标（6 秒后响应），用于验证执行器真实超时。"""
@@ -244,12 +362,19 @@ def slow_http_target():
 def http_target():
     """本地回环 HTTP 测试目标（真实可达，用于连通性检查与受限执行器测试）"""
     _TestTargetHandler.received.clear()
+    _TestTargetHandler.image_hits.clear()
     server = ThreadingHTTPServer(("127.0.0.1", 0), _TestTargetHandler)
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield {"host": "127.0.0.1", "port": port, "url": f"http://127.0.0.1:{port}"}
+        yield {
+            "host": "127.0.0.1",
+            "port": port,
+            "url": f"http://127.0.0.1:{port}",
+            "image_hits": _TestTargetHandler.image_hits,
+            "image": lambda kind: _synthetic_image(kind),
+        }
     finally:
         server.shutdown()
         server.server_close()

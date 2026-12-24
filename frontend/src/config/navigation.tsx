@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import {
+  AimOutlined,
   DashboardOutlined,
   ProjectOutlined,
   UnorderedListOutlined,
@@ -18,6 +19,8 @@ import {
   ExperimentOutlined,
   FileDoneOutlined,
   SettingOutlined,
+  ApiOutlined,
+  PictureOutlined,
 } from '@ant-design/icons'
 
 export type NavGroupKey = 'overview' | 'testing' | 'core' | 'governance'
@@ -120,6 +123,33 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <BugOutlined />,
     group: 'core',
     description: '漏洞发现、分类、验证、复测与修复建议管理',
+  },
+  {
+    key: 'target-analysis',
+    path: '/target-analysis',
+    labelEn: 'Target Analysis & Run',
+    labelZh: '目标分析与执行',
+    icon: <AimOutlined />,
+    group: 'core',
+    description: '输入域名、网址、IP、网段或地区，先得到自然语言方案，再执行可执行步骤并取回真实结果',
+  },
+  {
+    key: 'content-match',
+    path: '/content-match',
+    labelEn: 'Image & Name Match',
+    labelZh: '图片相似 / 名称匹配',
+    icon: <PictureOutlined />,
+    group: 'core',
+    description: '上传一张图或输入一个名称，在指定域名/地区范围内真实抓取，按相似度或关键词比对并给出可复核的来源',
+  },
+  {
+    key: 'egress',
+    path: '/egress',
+    labelEn: 'Egress & Certificates',
+    labelZh: '攻击方出口与证书',
+    icon: <ApiOutlined />,
+    group: 'governance',
+    description: '配置攻击方出口：代理、代理池 IP 接口、出口 IP 查询与自签 CA / 双向 TLS 证书；只存引用与路径',
   },
   {
     key: 'capabilities',

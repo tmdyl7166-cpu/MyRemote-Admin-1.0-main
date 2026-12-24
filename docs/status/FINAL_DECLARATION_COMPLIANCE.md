@@ -15,10 +15,10 @@
 |---|---|---|
 | 九条最终定位 | 达标 3 条、部分 4 条、未达标 2 条 | 未达成"最终完成标准"；2.4 环境识别、2.6 监控仍为部分 |
 | 攻方能力 A1–A11 | A1 完成、A2 完成（被动识别层）、A3 完成第一层、A4–A11 未实现 | 完成 2.5 / 11 |
-| 功能验收矩阵 | 54 项：25 达成 / 8 部分 / 21 未开始 → **43.1%** | 阶段 B 中段 |
+| 功能验收矩阵 | 55 项：27 达成 / 8 部分 / 20 未开始 → **45.3%** | 阶段 B 中段 |
 | 可执行能力 | 11 条能力中 3 条绑真实 runner，8 条如实标 `planned`；识别结果给出「当前环境可执行 2 项」 | 能力调用与任务执行均已实测 |
 | 任务级端到端 | **已跑通 10/10 步**（`TASK-0D17D035` → `EXECUTED` → `RPT-19FA11904A`，4 步、1 执行、2 证据、Markdown/HTML 导出） | 可复现；报告数据与执行记录逐项一致 |
-| 代码与测试 | 77 个 API 路径、86 个路由装饰器、27 张表；后端 **206** / 前端 22 / 监控 48 全绿 | 可运行、可回归 |
+| 代码与测试 | 84 个 API 路径、96 个路由装饰器、29 张表；后端 **223** / 前端 27 / 监控 48 全绿 | 可运行、可回归 |
 | Git / CI | 仓库无 `.git/`，无 workflow | BLOCKED |
 
 **最重要的新发现（本轮实测）**：不是"没做任务功能"，而是**任务创建时的策略检查按设计拒绝了本次执行**——项目未登记授权信息（`project_authorization`）、环境未激活（`environment_active`）、目标未固定解析地址（`target_dns_pinned`，`verified_ips` 为空）、工具要求环境已通过隔离校验、场景要求的环境类型为 `container/isolated_network/vm` 而当前是 `local`。另外实测确认：任务的 `target` 字段必须传**已登记目标 ID**，传 URL 会被判"目标未登记"。
@@ -36,7 +36,7 @@
 | 未达标 | 无实现，或仅有文字设计 |
 | BLOCKED | 受外部条件限制（缺 Git、缺真实靶场、缺凭据）无法验证 |
 
-完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（54 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
+完成度只取自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`（55 项功能的状态加权），**不用文件数、页面数、代码行数推算**。
 
 ---
 
@@ -45,7 +45,7 @@
 ### 2.1 产品形态：管理员自用的授权安全测试与防御验证平台（不做第三方交付、不做安装包、不做 SaaS 多租户）
 
 - 现状：仓库内无打包/安装器工程（无 PyInstaller/Inno Setup/NSIS 脚本）、无租户表、无计费与开户流程；服务以 `uvicorn` + `vite` 本机运行。
-- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 27 张表中无 `tenant`/`plan`/`subscription` 类表。
+- 证据：根目录仅 `backend/ frontend/ development-monitor/ migrations/ UDA-Manager/ docs/`；数据库 29 张表中无 `tenant`/`plan`/`subscription` 类表。
 - 判定：**达标（范围已按此收敛）**。但"长期运行"侧的服务管理、备份恢复尚未建设（见 2.8）。
 
 ### 2.2 用户权限：管理员全权 + 观察用户只读
@@ -206,7 +206,7 @@
 
 ## 5. 功能完成度（唯一数据源）
 
-`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 54 项，加权 **43.1%**（25 达成 / 8 部分 / 21 未开始）。
+`docs/status/FEATURE_ACCEPTANCE_MATRIX.md` → 55 项，加权 **45.3%**（27 达成 / 8 部分 / 20 未开始）。
 
 | 子系统 | 项数 | 达成 | 部分 | 未开始 | 完成度 |
 |---|---|---|---|---|---|
@@ -228,12 +228,12 @@
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **77** 条（含 `/operation-modes`、`/operation-modes/switch`、`/operation-modes/history`、`/laboratories`、`/laboratories/{laboratory_ref}/restore-test`）；`@router.*` 装饰器 **86** 个；服务分组 14 个（`/api/v1/status` 已含 `operation_modes`） |
-| 数据 | 迁移 head `0013_operation_modes`；**27 张表**（25 ORM + `alembic_version` + 无模型死表 `network_evidence`），新增 `laboratories`/`mode_policy_versions`/`operation_mode_configs`/`operation_mode_history`，`test_tasks` 加 3 列；`reports` 1 行、`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_history` 2 行 |
-| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 2（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 11、场景 8、导入 1、用户 2 |
-| 测试 | 后端 **206 passed / 178.64 s**（新增 `test_operation_modes.py` 7 条）；前端 **22 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（21.11 s） |
-| 前端 | 19 个页面路由 / 13 个已接真实 API / 6 个占位页；环境页新增识别按钮与结果抽屉（依赖/目标/能力），`tsc` 与浏览器实测均通过 |
-| 能力 | 11 条（3 `available` + 8 `planned`），`runner_available` 与 `executable` 双字段防"看起来能跑" |
+| API | `app.openapi()['paths']` **84** 条（新增 `/attack-tools`、`/attack-tools/summary`、`/attack-tools/detect`、`/analysis/inputs`、`/analysis/plans`、`/analysis/runs`、`/analysis/runs/{run_ref}`）；`@router.*` 装饰器 **96** 个；服务分组 **16** 个（`/api/v1/status` 已含 `attack_tools`、`analysis`） |
+| 数据 | 迁移 head `0014_attack_tools_and_plans`；**29 张表**（27 ORM + `alembic_version` + 无模型死表 `network_evidence`），0014 新增 `attack_tools`/`analysis_runs` 与 `capability_catalog` 5 列；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 10 行、`reports` 1 行 |
+| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 2（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 10、场景 8、导入 1、用户 2 |
+| 测试 | 后端 **223 passed / 187.15 s**（新增 `test_attack_tools_and_plans.py` 17 条）；前端 **27 passed / 4 files**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 通过（26.71 s） |
+| 前端 | 20 个页面路由 / 15 个已接真实 API / 5 个占位页；新增 `/target-analysis`（目标分析与执行）与 `/capabilities` 的「工具台账」页签，浏览器实测通过 |
+| 能力 | 15 条（8 `available` = 3 Runner + 5 只读探针，7 `planned`），`runner_available`/`probe_available`/`executable` 三字段防"看起来能跑"；工具台账 32 条本机真实探测（installed 3） |
 | 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |
 
 ---
@@ -252,6 +252,8 @@
 | R-8 | P2 | 7 个占位页、任务页未接 steps/events、凭据中心无页面 | 控制台不完整 | 待办 |
 | R-9 | P2 | `import_id` 与 `{import_ref}` 命名不一致；`GET /tools/imports/{ref}` 无前端 | 接口口径不统一 | 待办 |
 | R-10 | P1 | 任务 `target` 必须传目标 ID（传 URL → `target_registered=False`） | 管理员按直觉填 URL 必被拒 | 后端已确定口径（本轮实测）；**任务页界面仍未限定只能选已登记目标**，待修 |
+| R-11 | P1 | ~~`POST /analysis/runs` 遇畸形主机名（`http://.0.0.1:8020/`）抛 `UnicodeError` → ASGI 500~~ | 页面内执行直接失败，前端拿不到结构化错误 | **已修（2026-12-24）**：`resolve_host_ips` 捕获 `UnicodeError/OSError/ValueError`；`plan_analysis.normalize` 增加主机名与端口的合法性校验，非法输入改 **422**；补 2 条回归（`test_malformed_host_is_rejected_with_422`、`test_resolve_host_ips_never_raises_on_illegal_name`） |
+| R-12 | P1 | 地区级检索无外部测绘数据源 | 「地区」输入只能给方案与合规提示 | 待决策（接 FOFA/Shodan/ZoomEye 涉及密钥与配额） |
 
 ---
 
@@ -279,7 +281,7 @@
 ## 9. 可复现命令
 
 ```powershell
-# 后端测试（206 项）
+# 后端测试（223 项）
 cd D:\D\MyRemote-Admin-1.0-main
 .\backend\venv\Scripts\python.exe -m pytest backend\tests -q
 
@@ -289,7 +291,7 @@ cd D:\D\MyRemote-Admin-1.0-main
 # 前端
 cd frontend; npm run test:ci; npm run build
 
-# 监控（矩阵解析，应为 54 项 / 43.1%）
+# 监控（矩阵解析，应为 55 项 / 45.3%）
 cd ..\development-monitor; .\.venv\Scripts\python.exe -m pytest -q
 
 # 路由与能力事实
@@ -305,5 +307,5 @@ $env:PYTHONPATH="D:\D\MyRemote-Admin-1.0-main"
 - 4.2 的第 10 步「生成报告」已于同批次补齐并实测（`RPT-19FA11904A`）：报告内容全部来自真实执行记录与证据哈希，`integrity` 6 项自检通过，未写入任何手填结论；证据 2 条同属 `EXE-4D5A300E26CF`（原始 HTTP 响应 + 发现集），不是两次执行。
 - A2 的「识别」与「激活」是两件事：识别只写 `recognition`，激活只由 `/check` 决定。界面文案与测试都按这个口径断言。
 - 能力层"可执行"的证据来自真实 HTTP 调用（`web.http_baseline` 对 8020 返回 `executed`、HTTP 200、1 次请求），不等于任务层可执行。
-- 54 项矩阵与 43.1% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
+- 55 项矩阵与 45.3% 来自矩阵结构化状态（`development-monitor` 解析实测），未按页面数或文件数估算。
 - 观察者只读的"人工验收签字"未做，只能给自动化与实测证据。

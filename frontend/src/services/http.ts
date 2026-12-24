@@ -80,6 +80,8 @@ interface RequestOptions {
   auth?: boolean
   /** 401 时是否触发全局登出处理，默认 true */
   notifyUnauthorized?: boolean
+  /** 超时毫秒数，默认 10s；真实抓取类接口需要更长 */
+  timeoutMs?: number
 }
 
 function extractDetail(payload: unknown, fallback: string): string {
@@ -104,7 +106,7 @@ function extractDetail(payload: unknown, fallback: string): string {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, notifyUnauthorized = true } = options
+  const { method = 'GET', body, auth = true, notifyUnauthorized = true, timeoutMs = REQUEST_TIMEOUT_MS } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth) {
@@ -113,7 +115,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   let res: Response
   try {
     res = await fetch(`${API_BASE}${path}`, {
