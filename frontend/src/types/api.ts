@@ -1,6 +1,6 @@
 // 真实后端 API 数据类型（与 backend/api/v1/*.py 响应保持一致）
 
-export type UserRole = 'admin' | 'observer'
+export type UserRole = 'admin' | 'observer' | 'operator'
 
 export interface BackendUser {
   id: string
@@ -9,8 +9,10 @@ export interface BackendUser {
   is_superuser: boolean
   is_active: boolean
   roles: string[]
-  /** 后端 users.role：admin 管理员 / observer 只读观察者 */
+  /** 后端 users.role：admin 管理员 / observer 只读观察者 / operator 普通测试用户（迁移 0018） */
   role?: UserRole
+  /** 模块权限（迁移 0018）：admin/superuser 不受限；operator 只在这些模块内可写 */
+  permissions?: string[]
   /** 展示名（迁移 0017，如「夜灵」）；为空时界面回退 username */
   display_name?: string | null
 }

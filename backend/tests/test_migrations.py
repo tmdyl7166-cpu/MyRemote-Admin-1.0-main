@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0017_user_display_name"
+HEAD = "0019_recon_cookie_redirect"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -68,7 +68,8 @@ def test_fresh_database_migrates_to_head(tmp_path):
             "web_security_runner", "authz_runner", "data_integrity_runner"
         }
         assert {probe for status, _, probe in cap_rows if status == "available" and probe} == {
-            "dns_profile", "tls_certificate", "http_security_headers", "policy_files", "port_surface"
+            "dns_profile", "tls_certificate", "http_security_headers", "policy_files", "port_surface",
+            "cookie_attributes", "redirect_behavior",
         }
         assert all(key is None and probe is None for status, key, probe in cap_rows if status == "planned")
 
@@ -131,6 +132,32 @@ def test_fresh_database_migrates_to_head(tmp_path):
         # 0017：users.display_name（展示名与登录名分离）
         user_cols = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
         assert "display_name" in user_cols
+
+        # 0018：设备测试中心五张表 + users.permissions + 平台限制
+        assert {
+            "lab_devices", "lab_consents", "lab_tasks", "lab_events", "platform_limits",
+        } <= tables
+        assert "permissions" in user_cols
+        device_cols = {row[1] for row in conn.execute("PRAGMA table_info(lab_devices)")}
+        assert {
+            "device_ref", "os_family", "model", "os_version", "agent_version", "status",
+            "scopes", "device_token_hash", "owner", "environment_id", "note",
+            "last_heartbeat", "created_at",
+        } <= device_cols
+        task_cols = {row[1] for row in conn.execute("PRAGMA table_info(lab_tasks)")}
+        assert {
+            "task_ref", "device_id", "kind", "status", "payload", "result",
+            "reject_reason", "created_by", "created_at", "completed_at",
+        } <= task_cols
+
+        # 0019：两条只读侦察能力（Cookie 属性 / 跳转与 HSTS）
+        probe_rows = conn.execute(
+            "SELECT capability_key, probe_key, status FROM capability_catalog WHERE capability_key IN "
+            "('web.cookie_attributes', 'web.redirect_behavior')"
+        ).fetchall()
+        assert len(probe_rows) == 2
+        assert all(status == "available" for _, _, status in probe_rows)
+        assert {probe for _, probe, _ in probe_rows} == {"cookie_attributes", "redirect_behavior"}
     finally:
         conn.close()
 

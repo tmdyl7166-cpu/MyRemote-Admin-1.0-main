@@ -110,6 +110,19 @@ docs/
 8. **验证部署**  
    访问 http://localhost:3000 确认前端页面加载，并通过 API 接口（如 `/api/health`) 检查后端是否正常。
 
+## 账号与权限（本机已建）
+
+| 展示名（界面显示） | 登录账号 | 角色 | 能做什么 |
+|---|---|---|---|
+| 夜灵 | `yeling` | `admin` + 超级管理员（`is_superuser=true`） | 全部权限，含账号管理 `GET/POST /api/v1/admin/users`、`PATCH /api/v1/admin/users/{username}` |
+| 只读访客 | `yeling-view` | `observer` | 只能查看：所有写方法与账号管理接口由后端统一返回 403 |
+| 开发验收管理员 | `dev-admin` | `admin` | 验收用管理员账号 |
+| 开发验收观察者 | `dev-observer` | `observer` | 验收用只读账号 |
+
+- 登录入口：前端 `/login` 或 `POST /api/v1/auth/login`（body `{"username","password"}`）。
+- 密码只在创建时设定并保存为哈希，**不写入仓库文档**；需要重置时由超级管理员调用 `PATCH /api/v1/admin/users/{username}`（body `{"password":"新密码"}`）。
+- `display_name`（展示名）只影响界面显示，登录仍用 `username`；迁移 `0017_user_display_name` 提供该列。
+
 # AI 辅助部署程序指南
 
 - **根目录入口文档**（本文档 `README.md`）是所有后续 AI 部署程序的入口，也是仓库根目录唯一的 Markdown。  

@@ -35,9 +35,13 @@ class Users(Base):
     display_name = Column(String(100), nullable=True)
     is_superuser = Column(Boolean, default=False, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
-    # 平台角色（迁移 0009）：admin = 管理员，observer = 只读观察用户。
+    # 平台角色（迁移 0009 / 0018）：admin = 管理员，observer = 只读观察用户，
+    # operator = 普通测试用户（只能在被授予的模块里做测试类写操作）。
     # 历史 is_superuser=True 的用户在迁移中被回填为 admin；新注册用户默认 observer。
     role = Column(String(20), default="observer", nullable=False)
+    # 模块权限（迁移 0018）：["redteam", "crawler", "analysis", ...]；
+    # 空/None 表示不额外授权（admin 与 superuser 不受此列限制）。
+    permissions = Column(JSON, nullable=True)
     date_joined = Column(DateTime, default=_utcnow, nullable=False)
     last_login = Column(DateTime, nullable=True)
 
@@ -795,3 +799,89 @@ class CrawlRuns(Base):
 
     def __repr__(self):
         return f"<CrawlRun {self.run_id}:{self.status}>"
+
+
+# --- 红方设备测试中心（迁移 0018） ---
+
+class LabDevices(Base):
+    """同意优先的设备测试登记（不是远控：只记录设备上报的事实与用户授权范围）。
+
+    - `scopes` 是**用户明确授予**的测试范围（photo / contact / file），撤销即移出；
+    - `status` 由心跳驱动（ONLINE / OFFLINE / PENDING），后台不做任何隐蔽保活；
+    - `device_token_hash` 只存设备令牌的 sha256，明文令牌只在登记响应里返回一次。
+    """
+    __tablename__ = "lab_devices"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    device_ref = Column(String(20), unique=True, nullable=False, index=True)
+    os_family = Column(String(20), nullable=False, index=True)
+    model = Column(String(120), nullable=True)
+    os_version = Column(String(60), nullable=True)
+    agent_version = Column(String(40), nullable=True)
+    status = Column(String(20), default="PENDING", nullable=False, index=True)
+    scopes = Column(JSON, nullable=True)
+    device_token_hash = Column(String(128), nullable=False)
+    owner = Column(String(100), nullable=True)
+    environment_id = Column(String, nullable=True)
+    note = Column(Text, nullable=True)
+    last_heartbeat = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class LabConsents(Base):
+    """授权变更历史：谁、什么时候、对哪个设备、授予或撤销了哪一项。"""
+    __tablename__ = "lab_consents"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    device_id = Column(String, ForeignKey("lab_devices.id"), nullable=False, index=True)
+    scope = Column(String(40), nullable=False)
+    action = Column(String(20), nullable=False)  # grant / revoke
+    actor = Column(String(100), nullable=True)
+    reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class LabTasks(Base):
+    """设备测试任务：只能是合成样本任务，且执行前必须校验授权范围未撤销。"""
+    __tablename__ = "lab_tasks"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    task_ref = Column(String(20), unique=True, nullable=False, index=True)
+    device_id = Column(String, ForeignKey("lab_devices.id"), nullable=False, index=True)
+    kind = Column(String(30), nullable=False)  # photo_sample / contact_sample / file_sample
+    status = Column(String(20), default="QUEUED", nullable=False, index=True)
+    payload = Column(JSON, nullable=True)
+    result = Column(JSON, nullable=True)
+    reject_reason = Column(Text, nullable=True)
+    created_by = Column(String(100), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True)
+
+
+class LabEvents(Base):
+    """设备事件流（注册 / 心跳 / 授权 / 任务 / 结果），供实时监控页读取。"""
+    __tablename__ = "lab_events"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    device_id = Column(String, ForeignKey("lab_devices.id"), nullable=True, index=True)
+    event_type = Column(String(40), nullable=False, index=True)
+    message = Column(Text, nullable=False)
+    payload = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class PlatformLimits(Base):
+    """平台级限制开关（迁移 0018）：超级管理员可设置/解除，写入即生效。
+
+    `value` 统一存 JSON（布尔/整数/字符串），读取方按 key 取默认值兜底，
+    避免"改了配置但实际没生效"的假开关。
+    """
+    __tablename__ = "platform_limits"
+
+    key = Column(String(60), primary_key=True)
+    value = Column(JSON, nullable=False)
+    label = Column(String(120), nullable=False)
+    description = Column(Text, nullable=True)
+    group_key = Column(String(40), nullable=False, default="general")
+    updated_by = Column(String(100), nullable=True)
+    updated_at = Column(DateTime, default=_utcnow, nullable=False)

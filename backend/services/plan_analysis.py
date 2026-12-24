@@ -257,6 +257,22 @@ def build_plan(
                   blocked_reason=None if (gate["env_ok"] and target_gate) else (gate["env_reason"] or target_reason),
                   note="只读两个公开文件")
         )
+        steps.append(
+            _step(len(steps) + 1, "web.cookie_attributes", "看 Cookie 的安全属性",
+                  "读一次响应的 Set-Cookie，检查 Secure / HttpOnly / SameSite 是否设置",
+                  "每个 Cookie 的名称与属性命中情况、缺失项清单",
+                  executable=gate["env_ok"] and target_gate,
+                  blocked_reason=None if (gate["env_ok"] and target_gate) else (gate["env_reason"] or target_reason),
+                  note="只解析响应头，不携带 Cookie、不登录")
+        )
+        steps.append(
+            _step(len(steps) + 1, "web.redirect_behavior", "看跳转与 HSTS",
+                  "不跟随重定向地请求一次，看是否强制 HTTPS、有没有 HSTS",
+                  "状态码、跳转目标、HSTS 值",
+                  executable=gate["env_ok"] and target_gate,
+                  blocked_reason=None if (gate["env_ok"] and target_gate) else (gate["env_reason"] or target_reason),
+                  note="只发一次 GET，不跟随跳转")
+        )
     elif normalized.input_type == "ip":
         steps.append(
             _step(1, "network.port_surface", "看单机哪些常见端口能连上",
@@ -479,6 +495,10 @@ def _run_step(
             )
         elif probe == "policy_files":
             outcome = recon_probes.policy_files(normalized.url or "", expected_ips=expected_ips)
+        elif probe == "cookie_attributes":
+            outcome = recon_probes.cookie_attributes(normalized.url or "", expected_ips=expected_ips)
+        elif probe == "redirect_behavior":
+            outcome = recon_probes.redirect_behavior(normalized.url or "", expected_ips=expected_ips)
         elif probe == "port_surface":
             outcome = recon_probes.port_surface(normalized.host or "")
         else:  # pragma: no cover - 注册表里有但这里没接

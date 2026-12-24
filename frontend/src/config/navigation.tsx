@@ -22,6 +22,8 @@ import {
   ApiOutlined,
   PictureOutlined,
   GlobalOutlined,
+  MobileOutlined,
+  LockOutlined,
 } from '@ant-design/icons'
 
 export type NavGroupKey = 'overview' | 'testing' | 'core' | 'governance'
@@ -151,6 +153,24 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <GlobalOutlined />,
     group: 'core',
     description: '从已登记的入口地址真实抓页面、抽图片与链接，按名称标注命中，并给出 robots 判定与跳过原因',
+  },
+  {
+    key: 'redteam',
+    path: '/redteam',
+    labelEn: 'Consent-first Device Lab',
+    labelZh: '红方设备中心',
+    icon: <MobileOutlined />,
+    group: 'core',
+    description: '登记自己的测试设备，按项授予测试范围，下发只使用合成样本的任务并核对证据哈希（不是远控）',
+  },
+  {
+    key: 'access-control',
+    path: '/access-control',
+    labelEn: 'Limits & Permissions',
+    labelZh: '限制中心与权限分配',
+    icon: <LockOutlined />,
+    group: 'governance',
+    description: '超级管理员设置/解除平台限制，并给普通测试用户按模块分配写权限（普通用户与只读账号对比用）',
   },
   {
     key: 'egress',

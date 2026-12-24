@@ -36,6 +36,8 @@ def test_catalog_seeded_with_real_and_planned_capabilities(client, superuser):
         "http_security_headers",
         "policy_files",
         "port_surface",
+        "cookie_attributes",
+        "redirect_behavior",
     }
     # 声明可执行的能力必须真的有 runner 或探针
     assert all((r["runner_available"] or r["probe_available"]) and r["executable"] for r in available)
@@ -50,11 +52,11 @@ def test_inventory_reports_counts_and_misconfiguration(client, superuser, db):
     assert res.status_code == 200
     data = res.json()
     assert data["misconfigured_available_capabilities"] == []
-    assert data["available"] == 8
+    assert data["available"] == 10
     assert data["planned"] >= 7
-    assert sum(bucket["available"] for bucket in data["by_category"].values()) == 8
+    assert sum(bucket["available"] for bucket in data["by_category"].values()) == 10
     assert "web_security_runner" in data["runners_registered"]
-    assert len(data["probes_registered"]) >= 5
+    assert len(data["probes_registered"]) >= 7
 
 
 def test_inventory_flags_available_capability_without_runner(client, superuser, db):

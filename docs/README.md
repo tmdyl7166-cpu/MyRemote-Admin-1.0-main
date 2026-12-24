@@ -68,6 +68,9 @@ docs/
 | `content-match-keyword-20261224.png` | 图片相似 / 名称匹配页：名称「ACME」在本机 8031 真实抓取 2 页命中 4 处 + 第四步自然语言解读（`CJ-1F4016518F`） |
 | `content-match-image-20261224.png` | 同一页面图片模式结果 `CJ-93318F4CAB`：3 图比对、`base.png` 100.00% / `near.png` 92.59%，含来源 URL 与解读 |
 | `crawler-run-20261224.png` | 爬虫采集页四步实测：`CR-0901DE7221` 抓 3 页 / 3 图 / 4 链接 / 「ACME」命中 7 处，robots 拦下 `/private`，下方为自然语言解读与历史采集（含 1 条如实 ERROR） |
+| `login-brand-promo-20261224.png` | 登录页左侧品牌区底部开发者广告位（口号「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`） |
+| `superadmin-yeling-20261224.png` | 超级管理员「夜灵」（账号 `yeling`）真实登录后的控制台：顶栏展示名、侧栏底部广告位 |
+| `readonly-account-20261224.png` | 只读账号「只读访客」（账号 `yeling-view`）登录后：只读横幅、无新建入口、管理员接口 403 |
 
 ## 阅读顺序建议
 

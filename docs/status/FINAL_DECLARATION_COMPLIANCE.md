@@ -253,14 +253,27 @@
 
 ---
 
+### 4.8 多账号、展示名与开发者广告位（2026-12-24 真机）
+
+| 项 | 现状 |
+|---|---|
+| 数据结构 | `0017_user_display_name` 给 `users` 加 `display_name`（可空，仅界面展示，登录仍用 `username`），表数仍 33 |
+| 接口 | `GET /api/v1/admin/users`、`POST /api/v1/admin/users`、`PATCH /api/v1/admin/users/{username}`，仅超级管理员可用；`is_superuser=true` 但 `role≠admin` → 422，重名/重邮箱 → 400，改自己被降级或停用 → 409 |
+| 真机账号 | `yeling`（展示名「夜灵」/ `admin` / `is_superuser=true`）、`yeling-view`（展示名「只读访客」/ `observer`），均为 `POST /admin/users` 真实创建 |
+| 真机验证 | 夜灵：登录 200、`/auth/me` 回 `display_name=夜灵`、`/admin/users` 200；只读账号：`GET /projects` 200，`POST /projects`、`GET /admin/users`、`PATCH /admin/users/yeling-view` 均 403；错误密码 401 |
+| 界面 | 登录页左侧底部与侧栏底部渲染「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`；顶栏与用户菜单显示展示名；侧栏菜单独立滚动、广告位固定底部（避免被菜单挤出可视区） |
+| 边界 | 仍是单机本地账号体系（密码哈希存本机库）；账号管理只有接口，没有管理页面；只读账号可读全部业务数据（管理接口除外） |
+
+---
+
 ## 6. 可运行性与工程事实（本轮采集）
 
 | 项 | 实测值 |
 |---|---|
-| API | `app.openapi()['paths']` **101** 条（本轮新增 `/crawler/*` 5 条，真机 `openapi.json` 复核）；`@router.*` 装饰器 **109** 个；服务分组 **18** 个（`/api/v1/status` 已含 `egress`、`content-match`、`crawler`） |
-| 数据 | 迁移 head `0016_crawler_runs`；**33 张表**（31 ORM + `alembic_version` + 无模型死表 `network_evidence`），0016 新增 `crawl_runs`；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`reports` 1 行 |
-| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 3（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 13、出口配置 2、内容任务 3（均 EXECUTED）、命中 10、场景 8、导入 1、用户 2 |
-| 测试 | 后端 **262 passed / 255.87 s**（新增 `test_crawler.py` 16 条）；前端 **33 passed / 4 files / 84.62 s**；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 上次通过（35.22 s） |
+| API | `app.openapi()['paths']` **103** 条（本轮新增 `/admin/users` 与 `/admin/users/{username}` 2 条，真机 `openapi.json` 复核）；`@router.*` 装饰器 **118** 个；服务分组 **18** 个（`/api/v1/status` 已含 `egress`、`content-match`、`crawler`） |
+| 数据 | 迁移 head `0017_user_display_name`；**33 张表**（31 ORM + `alembic_version` + 无模型死表 `network_evidence`），0017 仅给 `users` 加 `display_name` 列；`attack_tools` 32 行、`capability_catalog` 15 行、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`reports` 1 行 |
+| 数据量 | 项目 1、环境 1（active）、实验室 1、目标 3（1 启用）、任务 3（2 `EXECUTED` / 1 `PLANNED` 负向对照）、步骤 4、执行 1、证据 2、工具 3、能力 15（8 available）、攻击工具台账 32、分析运行 13、出口配置 2、内容任务 3（均 EXECUTED）、命中 10、场景 8、导入 1、用户 4（`yeling` 超级管理员 / `yeling-view` 只读观察者 / 两个开发验收账号） |
+| 测试 | 后端 **268 passed / 383.75 s**（新增 `test_admin_users.py` 6 条）；前端 **36 passed / 5 files / 153.29 s**（新增 `brand.test.tsx` 3 条）；监控 **48 passed**；`npx tsc --noEmit` 无输出；`npm run build` 本轮通过（36.26 s） |
 | 前端 | 20 个页面路由 / 15 个已接真实 API / 5 个占位页；新增 `/target-analysis`（目标分析与执行）与 `/capabilities` 的「工具台账」页签，浏览器实测通过 |
 | 能力 | 15 条（8 `available` = 3 Runner + 5 只读探针，7 `planned`），`runner_available`/`probe_available`/`executable` 三字段防"看起来能跑"；工具台账 32 条本机真实探测（installed 3） |
 | 安全边界 | 能力调用要求 `authorization_status=authorized` + 隔离等级 `isolated/strict`；目标必须先在环境登记；凭据接口 `extra="forbid"` 拒收明文密码/私钥/Token |

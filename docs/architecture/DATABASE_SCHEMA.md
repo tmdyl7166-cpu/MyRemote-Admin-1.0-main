@@ -2,7 +2,7 @@
 
 > 生成方式：在空开发库上真实执行 `python -m backend.db.migrate upgrade`，再用 `PRAGMA table_info` 导出实际结构（**不是**从文档抄写）。
 > 生成时点：2026-12-24 · 数据库：`sqlite:///./test_database.db`（`backend/core/config.py` 的 `DATABASE_URL` 默认值）
-> 迁移 head：`0016_crawler_runs`（`migrate verify` 实测通过，2026-12-24 爬虫采集目录 + 任务表）
+> 迁移 head：`0017_user_display_name`（`migrate upgrade` + `verify` 实测通过，2026-12-24 账号展示名）
 
 ---
 
@@ -10,7 +10,7 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 16 个：`0001_baseline_core` … `0011_environment_recognition`、`0012_reports`、`0013_operation_modes`、`0014_attack_tools_and_plans`、`0015_egress_and_content_match`、`0016_crawler_runs` |
+| Alembic 版本 | 17 个：`0001_baseline_core` … `0013_operation_modes`、`0014_attack_tools_and_plans`、`0015_egress_and_content_match`、`0016_crawler_runs`、`0017_user_display_name` |
 | ORM 模型表 | **31 张**（`backend/db/models.py`，含 `task_steps`、`credentials`、`capability_catalog`、`tool_imports`、`reports`、4 张模式表、`attack_tools`、`analysis_runs`、`egress_profiles`、`content_jobs`、`content_matches`、`crawl_runs`） |
 | 库中实际表 | **33 张** = 31 ORM 表 + `alembic_version` + **`network_evidence`**（有表无模型的死表） |
 | 种子数据 | `attack_scenarios` 8 行、`test_tools` 3 行（3 个真实 Runner）、`capability_catalog` 15 行（8 条 `available`＝3 Runner + 5 只读探针，7 条 `planned`）、`attack_tools` 32 行 |
@@ -30,7 +30,7 @@
 
 | 表 | 列 |
 |---|---|
-| `users` [0] | id, username, email, password_hash, is_superuser, is_active, **role**（admin/observer）, date_joined, last_login |
+| `users` [0] | id, username, email, password_hash, **display_name**（0017 新增，界面展示名，如「夜灵」）, is_superuser, is_active, **role**（admin/observer）, date_joined, last_login |
 | `roles` [0] | id, name, description, is_system_role |
 | `permissions` [0] | id, name, codename, description |
 | `user_roles` [0] | user_id, role_id, assigned_at |
@@ -158,14 +158,14 @@
 cd D:\D\MyRemote-Admin-1.0-main
 $py = ".\backend\venv\Scripts\python.exe"
 
-& $py -m backend.db.migrate head       # 代码 head：0016_crawler_runs
+& $py -m backend.db.migrate head       # 代码 head：0017_user_display_name
 & $py -m backend.db.migrate upgrade    # 升级（SQLite 自动先备份）
 & $py -m backend.db.migrate verify     # 校验是否在 head；不在 head 时退出码非 0
 ```
 
 **本轮实测记录（0016 批次）**：`migrate head` → `0016_crawler_runs`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224165115` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **33 张表**；`crawl_runs` 5 行（`CR-0901DE7221` / `CR-86B190DB05` / `CR-77F8C22877` / `CR-2A559533BE` 为 EXECUTED，`CR-46C44CF38B` 因出口代理 8899 已停如实记 ERROR）；3 个索引已建；`test_migrations.py` 的 `HEAD` 常量同步改 0016 并断言 `crawl_runs` 列与索引。
 
-**本轮实测记录（0015 批次）**：`migrate head` → `0015_egress_and_content_match`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224154420` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **32 张表**；`egress_profiles` 2 行（`EGR-D4DE3642BA` proxy/passed、`EGR-CCC9E4456A` ip_lookup/unverified）、`content_jobs` 3 行（`CJ-7CE7F52CB4`、`CJ-93318F4CAB`、`CJ-1F4016518F` 全部 EXECUTED）、`content_matches` 10 行；11 个显式索引已建；`test_migrations.py` 的 `HEAD` 常量同步改 0015 并断言 3 张新表。
+**本轮实测记录（0017 批次，2026-12-24）**：`migrate head` → `0017_user_display_name`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224174217` 后执行 `0016_crawler_runs -> 0017_user_display_name`（user display name），exit 0；`/health` 返回 `schema_revision=0017_user_display_name`；`sqlite_master` 仍 **33 张表**（只加列不加表）；`users` 4 行：`dev-admin`（superuser）、`dev-observer`（observer）、`yeling`（display_name=夜灵 / admin / superuser）、`yeling-view`（display_name=只读访客 / observer），后两者经 `POST /api/v1/admin/users` 真实创建。**本轮实测记录（0015 批次）**：`migrate head` → `0015_egress_and_content_match`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224154420` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **32 张表**；`egress_profiles` 2 行（`EGR-D4DE3642BA` proxy/passed、`EGR-CCC9E4456A` ip_lookup/unverified）、`content_jobs` 3 行（`CJ-7CE7F52CB4`、`CJ-93318F4CAB`、`CJ-1F4016518F` 全部 EXECUTED）、`content_matches` 10 行；11 个显式索引已建；`test_migrations.py` 的 `HEAD` 常量同步改 0015 并断言 3 张新表。
 
 **0013 批次实测记录**：`migrate head` → `0013_operation_modes`；`migrate upgrade` 自动备份 `test_database.db.bak-20261224134824` 后执行；`migrate verify` → at head，exit 0；`sqlite_master` 计数 **27 张表**；`laboratories` 1 行、`mode_policy_versions` 2 行、`operation_mode_configs` 1 行、`operation_mode_history` 2 行；降级路径已实测（先删索引再删列，否则 SQLite 报 `error in index ... after drop column`）。
 
@@ -180,7 +180,7 @@ $py = ".\backend\venv\Scripts\python.exe"
 
 ## 5. 变更纪律（后续必须遵守）
 
-1. 任何表结构变更只能通过新增 `0016+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
+1. 任何表结构变更只能通过新增 `0018+` 迁移完成，禁止手改库、禁止新增裸 SQL 目录。
 2. 每次迁移必须同时更新本文件（表/列/索引）与 `FEATURE_ACCEPTANCE_MATRIX.md` 中对应功能的"数据库状态"列。
 3. 迁移脚本必须可在中文 Windows 与 UTF-8 环境双向下执行（已由 `migrate.py` 的 UTF-8 载入保证）。
 4. 涉及敏感字段（凭据、Token、私钥）时，迁移中必须显式声明脱敏或加密存储策略。

@@ -390,6 +390,105 @@ def port_surface(
     )
 
 
+# --------------------------------------------------------------------------- 会话与跳转
+
+def cookie_attributes(url: str, *, expected_ips: Optional[List[str]] = None, timeout: float = 5.0) -> Dict[str, Any]:
+    """读一次响应的 Set-Cookie，检查 Secure / HttpOnly / SameSite 这些基础属性。
+
+    只解析响应头，不发送任何 Cookie，也不登录。
+    """
+    started = time.monotonic()
+    response, blocked, failure, used = _http_get(url, expected_ips=expected_ips, max_requests=1, timeout=timeout)
+    if blocked:
+        return _result(status=STATUS_BLOCKED, summary=blocked, error=blocked)
+    if failure or response is None:
+        return _result(
+            status=STATUS_ERROR,
+            summary=f"读取 Cookie 属性失败：{failure}",
+            error=failure,
+            metrics={"requests_sent": used},
+        )
+    raw_cookies = [value for name, value in response.headers.multi_items() if name.lower() == "set-cookie"]
+    cookies: List[Dict[str, Any]] = []
+    findings: List[Dict[str, Any]] = []
+    for raw in raw_cookies:
+        parts = [part.strip() for part in raw.split(";")]
+        name = parts[0].split("=")[0].strip() if parts else ""
+        lowered = raw.lower()
+        flags = {
+            "secure": "secure" in lowered,
+            "httponly": "httponly" in lowered,
+            "samesite": next((p.split("=", 1)[1].strip() for p in parts if p.lower().startswith("samesite=")), None),
+        }
+        cookies.append({"name": name, "flags": flags, "raw_length": len(raw)})
+        if not flags["secure"]:
+            findings.append({"kind": "cookie_missing_secure", "detail": f"Cookie {name} 没有 Secure", "severity": "medium"})
+        if not flags["httponly"]:
+            findings.append({"kind": "cookie_missing_httponly", "detail": f"Cookie {name} 没有 HttpOnly", "severity": "medium"})
+        if not flags["samesite"]:
+            findings.append({"kind": "cookie_missing_samesite", "detail": f"Cookie {name} 没有 SameSite", "severity": "low"})
+    if not raw_cookies:
+        findings.append({"kind": "no_set_cookie", "detail": "这次响应没有下发 Cookie", "severity": "info"})
+    return _result(
+        status=STATUS_OK,
+        summary=f"{url} 返回 {response.status_code}；Set-Cookie {len(cookies)} 条，属性问题 {len(findings)} 条",
+        findings=findings,
+        evidence=[{"type": "cookie_attributes", "content": {"url": url, "cookies": cookies}}],
+        metrics={
+            "requests_sent": used,
+            "cookies": len(cookies),
+            "elapsed_ms": int((time.monotonic() - started) * 1000),
+        },
+    )
+
+
+def redirect_behavior(url: str, *, expected_ips: Optional[List[str]] = None, timeout: float = 5.0) -> Dict[str, Any]:
+    """不跟随重定向地请求一次，看跳转目标与 HSTS，判断是否强制 HTTPS。"""
+    started = time.monotonic()
+    response, blocked, failure, used = _http_get(url, expected_ips=expected_ips, max_requests=1, timeout=timeout)
+    if blocked:
+        return _result(status=STATUS_BLOCKED, summary=blocked, error=blocked)
+    if failure or response is None:
+        return _result(status=STATUS_ERROR, summary=f"读取跳转行为失败：{failure}", error=failure, metrics={"requests_sent": used})
+    location = response.headers.get("location")
+    hsts = response.headers.get("strict-transport-security")
+    scheme = url.split("://", 1)[0].lower() if "://" in url else "http"
+    findings: List[Dict[str, Any]] = []
+    if response.status_code in (301, 302, 303, 307, 308):
+        target = (location or "").lower()
+        findings.append(
+            {
+                "kind": "redirect",
+                "detail": f"{response.status_code} 跳转到 {location or '（无 Location）'}",
+                "severity": "info",
+            }
+        )
+        if scheme == "http" and target.startswith("https://"):
+            findings.append({"kind": "http_to_https", "detail": "明文入口跳转到 HTTPS，属于正确做法", "severity": "info"})
+        if scheme == "http" and target.startswith("http://") and target:
+            findings.append({"kind": "plaintext_redirect", "detail": "明文入口仍然跳明文，传输不加密", "severity": "medium"})
+    if not hsts:
+        findings.append({"kind": "missing_hsts", "detail": "响应没有 HSTS（Strict-Transport-Security）", "severity": "low"})
+    return _result(
+        status=STATUS_OK,
+        summary=f"{url} 返回 {response.status_code}；{'有跳转' if location else '无跳转'}；HSTS {'已设置' if hsts else '未设置'}",
+        findings=findings,
+        evidence=[
+            {
+                "type": "redirect_behavior",
+                "content": {
+                    "url": url,
+                    "status_code": response.status_code,
+                    "location": location,
+                    "hsts": hsts,
+                    "follow_redirects": False,
+                },
+            }
+        ],
+        metrics={"requests_sent": used, "elapsed_ms": int((time.monotonic() - started) * 1000)},
+    )
+
+
 # --------------------------------------------------------------------------- 注册表
 
 PROBES = {
@@ -398,6 +497,8 @@ PROBES = {
     "http_security_headers": http_security_headers,
     "policy_files": policy_files,
     "port_surface": port_surface,
+    "cookie_attributes": cookie_attributes,
+    "redirect_behavior": redirect_behavior,
 }
 
 

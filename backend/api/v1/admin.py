@@ -28,6 +28,7 @@ from backend.db.models import (
     Users,
 )
 from backend.services.events import normalize_task_status
+from backend.services import platform_limits
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -198,19 +199,34 @@ class AdminUserCreate(BaseModel):
     password: str = Field(..., min_length=6, max_length=200)
     email: Optional[str] = Field(default=None, max_length=191)
     display_name: Optional[str] = Field(default=None, max_length=100)
-    role: str = Field(default="observer", pattern="^(admin|observer)$")
+    role: str = Field(default="observer", pattern="^(admin|observer|operator)$")
     is_superuser: bool = False
+    permissions: List[str] = Field(default_factory=list)
 
 
 class AdminUserUpdate(BaseModel):
     display_name: Optional[str] = Field(default=None, max_length=100)
-    role: Optional[str] = Field(default=None, pattern="^(admin|observer)$")
+    role: Optional[str] = Field(default=None, pattern="^(admin|observer|operator)$")
     is_active: Optional[bool] = None
     password: Optional[str] = Field(default=None, min_length=6, max_length=200)
+    permissions: Optional[List[str]] = None
+
+
+# 模块权限目录：权限名 -> 能做什么（写进页面的下拉项，避免出现"授予了但没有对应的东西"）
+PERMISSION_CATALOG = [
+    {"key": "redteam", "label": "红方设备测试中心", "what": "登记设备、授予/撤销测试范围、下发合成样本任务"},
+    {"key": "crawler", "label": "爬虫采集", "what": "创建采集任务（只读采集，受环境与 robots 限制）"},
+    {"key": "analysis", "label": "目标分析", "what": "运行只读侦察探针与方案分析"},
+    {"key": "content_match", "label": "内容匹配", "what": "创建关键词/图片相似度比对任务"},
+]
+VALID_PERMISSIONS = {item["key"] for item in PERMISSION_CATALOG}
 
 
 def _effective_role(user: Users) -> str:
-    return "admin" if (user.is_superuser or getattr(user, "role", None) == "admin") else "observer"
+    if user.is_superuser or getattr(user, "role", None) == "admin":
+        return "admin"
+    role = getattr(user, "role", None)
+    return role if role in ("observer", "operator") else "observer"
 
 
 def _user_row(user: Users) -> Dict[str, Any]:
@@ -221,9 +237,30 @@ def _user_row(user: Users) -> Dict[str, Any]:
         "role": _effective_role(user),
         "is_superuser": bool(user.is_superuser),
         "is_active": bool(user.is_active),
+        "permissions": list(getattr(user, "permissions", None) or []),
         "date_joined": user.date_joined.isoformat() if user.date_joined else None,
         "last_login": user.last_login.isoformat() if user.last_login else None,
     }
+
+
+def _clean_permissions(values: List[str]) -> List[str]:
+    unknown = [v for v in values if v not in VALID_PERMISSIONS]
+    if unknown:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"未知的权限项：{unknown}；可选 {sorted(VALID_PERMISSIONS)}",
+        )
+    return sorted({v for v in values})
+
+
+def _check_password_length(db: Session, password: str) -> None:
+    """密码长度下限从平台限制读，避免"页面写了 8 位、后端只查 6 位"。"""
+    minimum = int(platform_limits.get_value(db, "auth.password_min_length"))
+    if len(password) < minimum:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"密码至少 {minimum} 位（当前平台限制）",
+        )
 
 
 def _require_superuser(current_user: Users) -> None:
@@ -268,6 +305,7 @@ async def create_admin_user(
     ).first()
     if existing:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="用户名或邮箱已存在")
+    _check_password_length(db, request.password)
     user = Users(
         username=request.username,
         email=email,
@@ -276,6 +314,7 @@ async def create_admin_user(
         is_superuser=bool(request.is_superuser),
         is_active=True,
         role=request.role,
+        permissions=_clean_permissions(request.permissions),
     )
     db.add(user)
     db.commit()
@@ -303,13 +342,74 @@ async def update_admin_user(
     if request.display_name is not None:
         user.display_name = request.display_name.strip() or None
     if request.role is not None:
+        if user.id == current_user.id and request.role != "admin":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="不能把自己降级")
         user.role = request.role
         if request.role != "admin":
             user.is_superuser = False
+        if request.role != "operator":
+            user.permissions = []
+    if request.permissions is not None:
+        user.permissions = _clean_permissions(request.permissions)
     if request.is_active is not None:
         user.is_active = bool(request.is_active)
     if request.password:
+        _check_password_length(db, request.password)
         user.password_hash = hash_password(request.password)
     db.commit()
     db.refresh(user)
     return _user_row(user)
+
+
+# --- 限制中心（迁移 0018：platform_limits） ---
+# 超级管理员可以设置 / 解除任何一项平台限制；每一项都真实生效在代码里（见 platform_limits 文档）。
+
+class LimitsUpdate(BaseModel):
+    values: Dict[str, Any] = Field(..., description="限制项 key -> 新值（类型必须与默认值一致）")
+
+
+@router.get("/limits")
+async def get_limits(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """限制清单：当前值、默认值、来源（db/default）、最后修改人。"""
+    _require_superuser(current_user)
+    return {
+        "items": platform_limits.get_all(db),
+        "note": "source=default 表示还没被改过；reset 会把所有改动删掉，回到默认值",
+    }
+
+
+@router.patch("/limits")
+async def update_limits(
+    request: LimitsUpdate,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """设置限制：写进去立即生效（下一次请求就按新值判定）。"""
+    _require_superuser(current_user)
+    try:
+        changed = platform_limits.set_values(db, request.values, actor=current_user.username)
+    except (ValueError, KeyError) as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    return {"changed": changed, "items": platform_limits.get_all(db)}
+
+
+@router.post("/limits/reset")
+async def reset_limits(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """解除全部限制：删掉所有自定义值，全部回到默认（默认值本身也会限制，见文档）。"""
+    _require_superuser(current_user)
+    return {"items": platform_limits.reset_to_defaults(db, actor=current_user.username)}
+
+
+@router.get("/permissions")
+async def permission_catalog(
+    current_user: Users = Depends(get_current_user),
+):
+    """权限目录：给"分配权限"页面用的可选项与说明。"""
+    _require_superuser(current_user)
+    return {"items": PERMISSION_CATALOG, "note": "admin / 超级管理员不受模块权限限制；observer 只能读"}

@@ -28,3 +28,73 @@ export function parseAdminDashboard(payload: unknown): AdminDashboard {
 export function getAdminSystem(): Promise<AdminSystemOverview> {
   return apiRequest<AdminSystemOverview>('/admin/system')
 }
+
+// --- 限制中心 / 账号与权限（迁移 0018，仅超级管理员） ---
+
+export interface PlatformLimit {
+  key: string
+  label: string
+  description: string
+  group: string
+  value: boolean | number | string
+  default: boolean | number | string
+  source: 'db' | 'default'
+  updated_by?: string | null
+  updated_at?: string | null
+}
+
+export interface AdminUserRow {
+  username: string
+  display_name?: string | null
+  email: string
+  role: 'admin' | 'observer' | 'operator'
+  is_superuser: boolean
+  is_active: boolean
+  permissions: string[]
+  date_joined?: string | null
+  last_login?: string | null
+}
+
+export interface PermissionItem {
+  key: string
+  label: string
+  what: string
+}
+
+export function listLimits(): Promise<{ items: PlatformLimit[]; note: string }> {
+  return apiRequest('/admin/limits')
+}
+
+export function updateLimits(values: Record<string, boolean | number | string>): Promise<{ changed: PlatformLimit[] }> {
+  return apiRequest('/admin/limits', { method: 'PATCH', body: { values } })
+}
+
+export function resetLimits(): Promise<{ items: PlatformLimit[] }> {
+  return apiRequest('/admin/limits/reset', { method: 'POST', body: {} })
+}
+
+export function listPermissionCatalog(): Promise<{ items: PermissionItem[] }> {
+  return apiRequest('/admin/permissions')
+}
+
+export function listAdminUsers(): Promise<{ total: number; items: AdminUserRow[]; note: string }> {
+  return apiRequest('/admin/users')
+}
+
+export function createAdminUser(payload: {
+  username: string
+  password: string
+  display_name?: string
+  role: 'admin' | 'observer' | 'operator'
+  is_superuser?: boolean
+  permissions?: string[]
+}): Promise<AdminUserRow> {
+  return apiRequest('/admin/users', { method: 'POST', body: payload })
+}
+
+export function updateAdminUser(
+  username: string,
+  payload: { display_name?: string; role?: string; is_active?: boolean; password?: string; permissions?: string[] },
+): Promise<AdminUserRow> {
+  return apiRequest(`/admin/users/${encodeURIComponent(username)}`, { method: 'PATCH', body: payload })
+}

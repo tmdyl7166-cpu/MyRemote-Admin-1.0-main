@@ -1,5 +1,7 @@
-# MyRemote-Admin-1.0 实施路线（v4.0 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
+# MyRemote-Admin-1.0 实施路线（v4.2 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
 
+> 版本：v4.2（2026-12-24，第八批次：多账号 + 展示名 + 开发者广告位）。
+> 第八批次变更（0017）：`users.display_name` 与 `GET/POST /admin/users`、`PATCH /admin/users/{username}`（仅超级管理员）；真机建超级管理员「夜灵」（`yeling`）与只读「只读访客」（`yeling-view`），只读账号写与账号接口一律 403；登录页与侧栏底部统一渲染开发者广告位（口号「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`），侧栏菜单独立滚动、广告位固定底部；矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始，0 告警）。
 > 版本：v4.1（2026-12-24，第七批次：爬虫采集独立目录 + 采集任务页 + 真机验收）。
 > 第七批次变更（0016）：`backend/services/crawler/` 四层目录（policy / fetch / extract / engine）承载同源 BFS 真实抓取与 robots 逐条判定；`crawl_runs` 表与 `/crawler/*` 6 个接口；前端新增 `/crawler` 页与导航「爬虫采集」，执行页只展示自然语言功能与可获取结果 + 四段解读；robots 网络不可达改为保守禁止、历史表列宽挤压已修。矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始）。
 > 版本：v4.0（2026-12-24，第六批次：攻方出口与证书 + 图片/名称匹配 + 结果自然语言解读）。
@@ -288,4 +290,6 @@
 | 2026-12-24 | 文档同步（本轮） | 矩阵 AS-18/AS-19/AS-20 与三条基线段；`CURRENT_PROJECT_STATE` / `FINAL_DECLARATION_COMPLIANCE` / `DATABASE_SCHEMA` / `DEVELOPMENT_GAP_ANALYSIS` §12.9 / `docs/README.md` 全部对齐 0015 / 32 表 / 243 / 31 / 96 路径；清理 `services/egress.py` 未使用的 `ssl` 导入并复跑该文件 20 passed | 矩阵解析 `overall=47.1`、58 项（30 达成 / 8 部分 / 20 未开始）、0 告警；`migrate verify` at 0015；表数 32、索引 11 | PASS |
 | 2026-12-24 | S1 | Git 基线 | 仓库无 `.git` | BLOCKED |
 | 2026-12-24 | 爬虫采集独立目录 + 页面 + 真机验收（A5 的数据采集前置） | `backend/services/crawler/`（policy/fetch/extract/engine）；迁移 `0016_crawler_runs`（`crawl_runs` 23 列）；接口 `GET /crawler/guide`、`POST /crawler/preview`、`GET/POST /crawler/runs`、详情、解读；真机 `CR-0901DE7221` EXECUTED 3 页 / 3 图 / 4 链接 / 命中 7 处、robots 拦下 `/private`；失败样本 `CR-46C44CF38B` 如实 ERROR；后端 262 passed / 前端 33 passed；截图 `docs/acceptance/crawler-run-20261224.png` |
-| 2026-12-24 | 文档同步（本轮） | 矩阵 AS-21 与「爬虫采集（同源真实抓取）」基线段；`CURRENT_PROJECT_STATE` / `FINAL_DECLARATION_COMPLIANCE` §4.7 / `DATABASE_SCHEMA` §2.9 / `DEVELOPMENT_GAP_ANALYSIS` §12.10 / `docs/README` 截图清单同步 |
+| 2026-12-24 | 文档同步（本轮） | 矩阵 AS-21 与「爬虫采集（同源真实抓取）」基线段；`CURRENT_PROJECT_STATE` / `FINAL_DECLARATION_COMPLIANCE` §4.7 / `DATABASE_SCHEMA` §2.9 / `DEVELOPMENT_GAP_ANALYSIS` §12.10 / `docs/README` 截图清单同步 || 2026-12-24 | 多账号 + 展示名 + 开发者广告位 | 迁移 `0017_user_display_name`（`users.display_name`）；接口 `GET/POST /admin/users`、`PATCH /admin/users/{username}`（仅超级管理员）；`/auth/login`、`/auth/me` 返回 `display_name`；前端 `components/BrandPromo.tsx`（登录页 + 侧栏底部，统一文案）；侧栏改菜单独立滚动、广告位固定底部 | 真机建 `yeling`（夜灵/admin/superuser）与 `yeling-view`（只读访客/observer）：夜灵 `/auth/me` 回展示名且 `/admin/users` 200；只读账号读 200、写与账号接口 403；后端 **268 passed**（`test_admin_users.py` 6）、前端 **36 passed**（`brand.test.tsx` 3）、`tsc --noEmit` exit 0；截图 3 张 | PASS |
+| 2026-12-24 | 文档同步（账号批次） | 矩阵基线段新增「多账号与开发者广告位」+ 更新记录；`CURRENT_PROJECT_STATE`（268/36/103 路径/0017）；`DATABASE_SCHEMA`（head 0017、`users.display_name`、0017 实测记录）；`FINAL_DECLARATION_COMPLIANCE` §4.8；`DEVELOPMENT_GAP_ANALYSIS` §12.11；`docs/README` 3 张截图；根 `README` 账号与权限表；官方 `progress.parse_matrix()` 复算 47.6%（59 项 / 0 告警） | 数字全部来自本轮实测 | PASS |
+

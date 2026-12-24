@@ -43,6 +43,8 @@ from backend.api.v1.analysis import router as analysis_router
 from backend.api.v1.content_match import router as content_match_router
 from backend.api.v1.crawler import router as crawler_router
 from backend.api.v1.egress import router as egress_router
+from backend.api.v1.redteam import router as redteam_router
+from backend.services import platform_limits
 
 # 启动时校验通过的数据库结构版本（健康检查返回，便于确认实际运行版本）
 _SCHEMA_REVISION: str | None = None
@@ -103,36 +105,80 @@ OBSERVER_ALLOWED_WRITE_PATHS = {
     "/api/v1/auth/login",
     "/api/v1/auth/change-password",
 }
+# 只读维护模式开启后仍然可用的写路径：登录、改密、以及超级管理员解除限制本身。
+# 不豁免"解除限制"会导致开了维护模式就再也回不来（只能改库），是假开关。
+MAINTENANCE_ALLOWED_WRITE_PATHS = OBSERVER_ALLOWED_WRITE_PATHS | {
+    "/api/v1/admin/limits",
+    "/api/v1/admin/limits/reset",
+}
+# 普通测试用户（operator）可执行的写操作：只限设备测试中心的同意优先流程。
+OPERATOR_WRITE_PREFIXES = {
+    "/api/v1/redteam": "redteam",
+}
+OPERATOR_WRITE_PATHS = OBSERVER_ALLOWED_WRITE_PATHS
+
+
+def _operator_module(path: str):
+    for prefix, module in OPERATOR_WRITE_PREFIXES.items():
+        if path == prefix or path.startswith(prefix + "/"):
+            return module
+    return None
 
 
 @app.middleware("http")
 async def observer_read_only_guard(request, call_next):
-    """观察用户全局只读：任何写方法在进入业务接口前被拦住。
+    """写操作的统一闸门，按顺序判三件事：
 
-    为什么放在中间件：现有写接口分布在 60+ 条路由上，逐个加依赖容易漏；
-    这里按"方法 + 角色"统一判定，未认证/无效令牌仍由各接口的鉴权依赖返回 401。
+    1. 只读维护模式（平台级开关，超级管理员可开可关）；
+    2. 观察用户（observer）除登录/改密外一律只读；
+    3. 普通测试用户（operator）只能在被授予模块的许可前缀内写。
+
+    为什么放在中间件：写接口分布在 60+ 条路由上，逐个加依赖容易漏；
+    未认证/无效令牌仍由各接口的鉴权依赖返回 401。
     """
     path = request.url.path
-    if (
-        request.method in WRITE_METHODS
-        and path.startswith("/api/v1")
-        and path not in OBSERVER_ALLOWED_WRITE_PATHS
-    ):
+    if request.method in WRITE_METHODS and path.startswith("/api/v1"):
         auth_header = request.headers.get("authorization") or ""
-        if auth_header.lower().startswith("bearer "):
-            payload = decode_token(auth_header[7:].strip())
-            subject = payload.get("sub")
-            if subject:
-                db = SessionLocal()
-                try:
-                    user = db.get(Users, subject)
-                    if user is not None and not is_admin_user(user):
-                        return JSONResponse(
-                            status_code=403,
-                            content={"detail": "观察用户仅有查看权限，不能执行管理或写操作"},
-                        )
-                finally:
-                    db.close()
+        if not auth_header.lower().startswith("bearer "):
+            return await call_next(request)
+        payload = decode_token(auth_header[7:].strip())
+        subject = payload.get("sub")
+        if not subject:
+            return await call_next(request)
+        db = SessionLocal()
+        try:
+            if path not in MAINTENANCE_ALLOWED_WRITE_PATHS and platform_limits.is_enabled(
+                db, "maintenance.read_only"
+            ):
+                return JSONResponse(
+                    status_code=403,
+                    content={
+                        "detail": "平台处于只读维护模式，写操作已冻结；超级管理员可在「限制中心」解除"
+                    },
+                )
+            user = db.get(Users, subject)
+            if user is None or is_admin_user(user):
+                return await call_next(request)
+            if user.role == "operator":
+                module = _operator_module(path)
+                granted = set(user.permissions or [])
+                if module is None or module not in granted:
+                    if path in OPERATOR_WRITE_PATHS:
+                        return await call_next(request)
+                    return JSONResponse(
+                        status_code=403,
+                        content={
+                            "detail": "普通测试用户没有该模块的写权限；请由超级管理员在「权限分配」中授予"
+                        },
+                    )
+                return await call_next(request)
+            if path not in OBSERVER_ALLOWED_WRITE_PATHS:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "观察用户仅有查看权限，不能执行管理或写操作"},
+                )
+        finally:
+            db.close()
     return await call_next(request)
 
 # CORS —— 仅允许 backend/.env 中明确配置的前端访问地址（不再使用 *）
@@ -188,7 +234,7 @@ def api_status():
             "auth", "projects", "environments", "scenarios",
             "tools", "tasks", "evidence", "events", "credentials", "admin",
             "capabilities", "tool_intake", "reports", "operation_modes",
-            "attack_tools", "analysis", "egress", "content-match", "crawler",
+            "attack_tools", "analysis", "egress", "content-match", "crawler", "redteam",
         ],
         "database": "ok" if _db_ok() else "unavailable",
         "environment": settings.ENVIRONMENT,
@@ -216,6 +262,7 @@ app.include_router(analysis_router, prefix="/api/v1")
 app.include_router(egress_router, prefix="/api/v1")
 app.include_router(content_match_router, prefix="/api/v1")
 app.include_router(crawler_router, prefix="/api/v1")
+app.include_router(redteam_router, prefix="/api/v1")
 app.include_router(admin_router, prefix="/api/v1")
 
 

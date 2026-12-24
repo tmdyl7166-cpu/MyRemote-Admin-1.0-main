@@ -19,10 +19,10 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...18 组...]}`，`app.openapi()['paths']` = **96** |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0016_crawler_runs`；`verify` → at head，exit 0；库中 **33 张表**（新增 `crawl_runs`）；`attack_tools` 32 行、`capability_catalog` 15 行（8 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR） |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **262 passed, 0 failed**（2026-12-24 爬虫批次实测 255.87s；在 246 条上新增 `test_crawler.py` 16 条） |
-| 前端测试 | 通过 | `npm run test:ci` → **33 passed / 4 files / 84.62s**（新增爬虫页执行展示与观察者只读用例） |
+| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...18 组...]}`，`app.openapi()['paths']` = **103** |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0017_user_display_name`；`verify` → at head，exit 0；库中 **33 张表**（0017 只给 `users` 加 `display_name` 列）；`users` 4 行；`attack_tools` 32 行、`capability_catalog` 15 行（8 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR） |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **268 passed, 0 failed**（2026-12-24 账号批次实测 383.75s；在 262 条上新增 `test_admin_users.py` 6 条） |
+| 前端测试 | 通过 | `npm run test:ci` → **36 passed / 5 files / 153.29s**（新增 `brand.test.tsx` 3 条：广告位文案与链接、展示名回退、登录页同源文案） |
 | 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（35.22s）；`npx tsc --noEmit` 无输出 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
@@ -31,6 +31,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 环境连接测试 | 后端可用（TCP） | `connect-test` 真实 socket，开放/关闭端口结果可区分；只允许环境内登记主机 |
 | 角色权限 | 前后端均已落地 | `users.role`（admin/observer）；观察用户所有写方法 403；顶栏与首页按角色显示"管理员/观察者只读"，观察者无新建入口 |
 | 管理员控制台聚合 | 前后端已连通 | `GET /admin/dashboard`、`/admin/system` 真实表计数；首页"管理员控制台 · 真实聚合"面板已消费该接口，浏览器实测项目 1 / 环境 1 / 工具 3；截图 `docs/acceptance/` |
+| 账号与展示名 / 开发者广告位 | 前后端已连通 | `0017_user_display_name` 给 `users` 加 `display_name`；`GET/POST /admin/users`、`PATCH /admin/users/{username}` 三条接口仅超级管理员可用；真机账号 `yeling`（展示名「夜灵」/ admin / superuser，密码由用户指定）与 `yeling-view`（展示名「只读访客」/ observer）：夜灵 `/auth/me` 回 `display_name=夜灵` 且 `/admin/users` 200，只读账号读 200、写与 `/admin/users` 全 403；登录页与侧栏底部渲染「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`（侧栏菜单独立滚动、广告位固定底部）；截图 `login-brand-promo-20261224.png`、`superadmin-yeling-20261224.png`、`readonly-account-20261224.png`。**未做**：账号管理页面（只有接口） |
 | 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
 | 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown|html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
 | 三级攻防模式控制器 | 前后端已连通（超级管理员独占） | `0013_operation_modes` 迁移；`GET /operation-modes`（三档可切换性+blockers）、`POST /operation-modes/switch`、`GET /operation-modes/history`、`POST /laboratories`、`POST /laboratories/{ref}/restore-test`；真机 `LAB-594B794B`：`L1→L2` 200 冻结 `MPV-7782D8A8`、`L3` 409（5 项检查失败）、`restore-test` 409（无 Docker）；任务冻结 L2 后降级 → 提交 403；`/operation-modes` 页浏览器实测，截图 `docs/acceptance/operation-modes-20261224.png`。**未实现**：模式参数尚未驱动执行器并发/证据频率、L3 无靶场、无防御关联 |
@@ -49,7 +50,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 3. 已实现的能力（按层）
 
-### 3.1 后端（109 个路由装饰器 / 运行态 96 条 path）
+### 3.1 后端（118 个路由装饰器 / 运行态 103 条 path）
 
 - 身份与权限：JWT 登录、`/auth/me`（含 `role`）、`role=admin/observer`；观察者写操作由中间件统一 403。
 - 项目管理：`/projects` 全 CRUD。
