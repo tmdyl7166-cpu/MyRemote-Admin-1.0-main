@@ -1,9 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu, Popover, Space, Tag, Tooltip, Typography, type MenuProps } from 'antd'
 import {
   BellOutlined,
   CheckCircleOutlined,
+  CloudServerOutlined,
+  DashboardOutlined,
   DisconnectOutlined,
   ExperimentOutlined,
   GlobalOutlined,
@@ -11,17 +13,19 @@ import {
   MailOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  RadarChartOutlined,
   SafetyCertificateOutlined,
   SyncOutlined,
+  ThunderboltOutlined,
+  ToolOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { NAV_GROUPS, NAV_ITEMS, findNavByPath, type NavItem } from '../config/navigation'
+import { NAV_GROUPS, NAV_ITEMS, findNavByPath, navItemsOfGroup, type NavGroupKey, type NavItem } from '../config/navigation'
 import { describeUserRole, isAdminUser, useAuth } from '../contexts/AuthContext'
 import { useBackend } from '../contexts/BackendContext'
 import DataSourceTag from '../components/DataSourceTag'
 import BrandPromo, { displayNameOf } from '../components/BrandPromo'
 import { listEvents } from '../services/events'
-import { useEffect } from 'react'
 import type { ApiTaskEvent } from '../types/api'
 
 const { Header, Content, Sider } = Layout
@@ -58,10 +62,11 @@ export default function AdminLayout() {
 
   const currentNav = findNavByPath(location.pathname) ?? NAV_ITEMS[0]
   const label = (item: NavItem) => (lang === 'zh' ? item.labelZh : item.labelEn)
+  const groupOf = (groupKey: string) => NAV_GROUPS.find((x) => x.key === groupKey)
   const groupLabel = (groupKey: string) => {
-    const g = NAV_GROUPS.find((x) => x.key === groupKey)
+    const g = groupOf(groupKey)
     if (!g) return groupKey
-    return lang === 'zh' ? g.labelZh : g.labelEn
+    return `${g.code} ${lang === 'zh' ? g.labelZh : g.labelEn}`
   }
 
   const toggleLang = () => {
@@ -70,21 +75,37 @@ export default function AdminLayout() {
     localStorage.setItem(LANG_KEY, next)
   }
 
+  const groupIcon: Record<NavGroupKey, ReactNode> = {
+    control: <DashboardOutlined />,
+    redteam: <ThunderboltOutlined />,
+    blueteam: <RadarChartOutlined />,
+    tools: <ToolOutlined />,
+    range: <CloudServerOutlined />,
+  }
+
+  // 五个业务工作区做成可折叠子菜单（收起侧边栏时自动变成悬浮侧拉窗）
   const menuItems = useMemo<MenuProps['items']>(
     () =>
       NAV_GROUPS.map((group) => ({
-        type: 'group' as const,
         key: group.key,
-        label: collapsed ? null : lang === 'zh' ? group.labelZh : group.labelEn,
-        children: NAV_ITEMS.filter((item) => item.group === group.key).map((item) => ({
+        icon: groupIcon[group.key],
+        label: collapsed ? (lang === 'zh' ? group.labelZh : group.labelEn) : `${group.code} ${lang === 'zh' ? group.labelZh : group.labelEn}`,
+        children: navItemsOfGroup(group.key).map((item) => ({
           key: item.path,
           icon: item.icon,
           label: label(item),
+          title: item.description,
         })),
       })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [lang, collapsed],
   )
+
+  // 当前工作区默认展开，切页面时保持在展开状态
+  const [openKeys, setOpenKeys] = useState<string[]>([currentNav.group])
+  useEffect(() => {
+    setOpenKeys((prev) => (prev.includes(currentNav.group) ? prev : [...prev, currentNav.group]))
+  }, [currentNav.group])
 
   const unread = notifications.length
   const roleLabel = describeUserRole(session?.user)
@@ -158,6 +179,8 @@ export default function AdminLayout() {
           theme="dark"
           mode="inline"
           selectedKeys={[currentNav.path]}
+          openKeys={collapsed ? undefined : openKeys}
+          onOpenChange={(keys) => setOpenKeys(keys as string[])}
           items={menuItems}
           onClick={({ key }) => navigate(String(key))}
           style={{ background: 'transparent', borderInlineEnd: 'none', paddingTop: 8 }}

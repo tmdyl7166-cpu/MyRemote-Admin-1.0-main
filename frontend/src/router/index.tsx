@@ -34,6 +34,22 @@ const DeveloperCenterPage = lazy(() => import('../pages/DeveloperCenterPage'))
 const PlatformHubPage = lazy(() => import('../pages/PlatformHubPage'))
 const PlatformApiMatrixPage = lazy(() => import('../pages/PlatformApiMatrixPage'))
 const RedteamActivityLedgerPage = lazy(() => import('../pages/RedteamActivityLedgerPage'))
+const RangeOverviewPage = lazy(() => import('../pages/RangeOverviewPage'))
+const RangeTargetsPage = lazy(() => import('../pages/RangeTargetsPage'))
+const RangeTargetNewPage = lazy(() => import('../pages/RangeTargetNewPage'))
+const RangeTargetDetailPage = lazy(() => import('../pages/RangeTargetDetailPage'))
+const RangeChecksPage = lazy(() => import('../pages/RangeChecksPage'))
+const RangeAuthorizationPage = lazy(() => import('../pages/RangeAuthorizationPage'))
+const RangeTestConfigPage = lazy(() => import('../pages/RangeTestConfigPage'))
+const RangeTasksPage = lazy(() => import('../pages/RangeTasksPage'))
+const RangeResultsPage = lazy(() => import('../pages/RangeResultsPage'))
+const RangeEvidencePage = lazy(() => import('../pages/RangeEvidencePage'))
+const RangeReportsPage = lazy(() => import('../pages/RangeReportsPage'))
+const RangeNodesPage = lazy(() => import('../pages/RangeNodesPage'))
+const BlueTeamPage = lazy(() => import('../pages/BlueTeamPage'))
+const BlueTeamLogsPage = lazy(() => import('../pages/BlueTeamLogsPage'))
+const BlueTeamCorrelationPage = lazy(() => import('../pages/BlueTeamCorrelationPage'))
+const ObserverPage = lazy(() => import('../pages/ObserverPage'))
 
 function PageFallback() {
   return (
@@ -103,6 +119,25 @@ export default function AppRoutes() {
           <Route path="platform" element={<PlatformHubPage />} />
           <Route path="platform/api-matrix" element={<PlatformApiMatrixPage />} />
           <Route path="redteam/activity-ledger" element={<RedteamActivityLedgerPage />} />
+          {/* 05 远程靶场 */}
+          <Route path="range" element={<RangeOverviewPage />} />
+          <Route path="range/targets" element={<RangeTargetsPage />} />
+          <Route path="range/targets/new" element={<RangeTargetNewPage />} />
+          <Route path="range/targets/:ref" element={<RangeTargetDetailPage />} />
+          <Route path="range/checks" element={<RangeChecksPage />} />
+          <Route path="range/authorization" element={<RangeAuthorizationPage />} />
+          <Route path="range/test-config" element={<RangeTestConfigPage />} />
+          <Route path="range/tasks" element={<RangeTasksPage />} />
+          <Route path="range/results" element={<RangeResultsPage />} />
+          <Route path="range/evidence" element={<RangeEvidencePage />} />
+          <Route path="range/reports" element={<RangeReportsPage />} />
+          <Route path="range/nodes" element={<RangeNodesPage />} />
+          {/* 03 蓝方防御工作台 */}
+          <Route path="blueteam" element={<BlueTeamPage />} />
+          <Route path="blueteam/logs" element={<BlueTeamLogsPage />} />
+          <Route path="blueteam/correlation" element={<BlueTeamCorrelationPage />} />
+          {/* 观察方 */}
+          <Route path="observer" element={<ObserverPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

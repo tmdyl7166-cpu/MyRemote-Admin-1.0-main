@@ -60,7 +60,22 @@ class RangeError(ValueError):
 
 
 def _now() -> datetime:
-    return datetime.now(timezone.utc)
+    """库内统一存 UTC naive 时间，避免 SQLite 与时区感知对象混用。"""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _parse_dt(value: Any) -> Optional[datetime]:
+    """把前端传来的 ISO 字符串转成 UTC naive datetime；空值返回 None。"""
+    if value in (None, ""):
+        return None
+    if isinstance(value, datetime):
+        return value.astimezone(timezone.utc).replace(tzinfo=None) if value.tzinfo else value
+    text = str(value).strip().replace("Z", "+00:00")
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise RangeError("expires_at_invalid", f"时间格式无法解析：{value}") from exc
+    return parsed.astimezone(timezone.utc).replace(tzinfo=None) if parsed.tzinfo else parsed
 
 
 def _iso(value: Optional[datetime]) -> Optional[str]:
@@ -198,7 +213,7 @@ def create_target(db: Session, payload: Dict[str, Any], *, actor: Optional[str])
         port=parsed["port"],
         environment_note=payload.get("environment_note"),
         owner=payload.get("owner") or actor,
-        expires_at=payload.get("expires_at"),
+        expires_at=_parse_dt(payload.get("expires_at")),
         authorization_scope=scope or None,
         connection_mode=payload.get("connection_mode") or ("https" if parsed["scheme"] == "https" else "http"),
         connection_status="UNCHECKED",
@@ -233,7 +248,7 @@ def update_target(db: Session, target_ref: str, payload: Dict[str, Any], *, acto
     if "owner" in payload:
         target.owner = payload["owner"]
     if "expires_at" in payload:
-        target.expires_at = payload["expires_at"]
+        target.expires_at = _parse_dt(payload["expires_at"])
     if "authorization_scope" in payload and isinstance(payload["authorization_scope"], dict):
         target.authorization_scope = payload["authorization_scope"]
     if "defense_log_status" in payload and payload["defense_log_status"] in DEFENSE_LOG_STATUS:
