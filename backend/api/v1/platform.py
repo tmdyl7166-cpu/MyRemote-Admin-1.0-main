@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import Users
@@ -26,7 +27,11 @@ def get_catalog(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ) -> Dict[str, Any]:
-    return catalog_service.build_catalog(db, current_user)
+    """平台结构目录：全局静态结构，登录即可读；全库行数只对全局管理员展示。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    return catalog_service.build_catalog(
+        db, current_user, include_row_counts=ctx.is_global_admin
+    )
 
 
 @router.get("/api-matrix")
@@ -60,6 +65,10 @@ def preview_approval(
     current_user: Users = Depends(get_current_user),
 ) -> Dict[str, Any]:
     """评估一次申请：自动批准 / 人工审核 / 拒绝，并给出逐条理由与真实依据。"""
+    if payload.project_id:
+        # 预演会读取项目授权状态，必须限定在自己有权访问的项目内
+        ctx = AuthzContext(db=db, user=current_user)
+        ctx.ensure_project(payload.project_id, "project.read")
     return policy_service.evaluate(
         db,
         project_id=payload.project_id,

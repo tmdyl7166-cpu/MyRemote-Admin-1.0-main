@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, NOT_FOUND_DETAIL, get_authz
 from backend.core.security import get_current_user, get_current_active_superuser
 from backend.db.base import get_db
 from backend.db.models import Users, TestCampaigns, TestTasks
@@ -111,8 +112,9 @@ def _authorization_of(project: TestCampaigns) -> Optional[Dict[str, Any]]:
     return auth if isinstance(auth, dict) else None
 
 
-def _can_manage_project(project: TestCampaigns, user: Users) -> bool:
-    return bool(user.is_superuser or project.created_by == user.id)
+def _can_manage_project(project: TestCampaigns, ctx: AuthzContext) -> bool:
+    """项目级管理能力：由 RBAC 权限码 + 有效成员关系决定（不再是"创建者"模型）。"""
+    return ctx.has("project.update", project.id)
 
 
 # --- 端点 ---
@@ -154,10 +156,10 @@ async def list_projects(
     current_user: Users = Depends(get_current_user),
     status_filter: Optional[str] = None,
 ):
-    """查询项目列表（超级管理员看全部，普通用户看自己创建的）"""
-    query = select(TestCampaigns)
-    if not current_user.is_superuser:
-        query = query.where(TestCampaigns.created_by == current_user.id)
+    """查询项目列表（全局管理员看全部，其他用户只看自己是有效成员的项目）"""
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("project.read")
+    query = ctx.scope_query(select(TestCampaigns), TestCampaigns.id)
     if status_filter:
         query = query.where(TestCampaigns.status == status_filter)
     result = db.execute(query.order_by(TestCampaigns.created_at.desc()))
@@ -170,12 +172,9 @@ async def get_project(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """获取单个项目详情"""
-    project = db.scalar(select(TestCampaigns).where(TestCampaigns.id == project_id))
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
-    if not current_user.is_superuser and project.created_by != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此项目")
+    """获取单个项目详情（越权统一 404）"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.read")
     return _project_to_dict(project)
 
 
@@ -186,12 +185,9 @@ async def update_project(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """编辑项目"""
-    project = db.scalar(select(TestCampaigns).where(TestCampaigns.id == project_id))
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
-    if not current_user.is_superuser and project.created_by != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此项目")
+    """编辑项目（需要该项目上的 project.update 权限）"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.update")
 
     if project_update.status is not None:
         if project_update.status not in PROJECT_STATUSES:
@@ -248,11 +244,8 @@ async def get_project_authorization(
     current_user: Users = Depends(get_current_user),
 ):
     """读取项目授权登记信息（未登记时返回 status=missing）。"""
-    project = db.scalar(select(TestCampaigns).where(TestCampaigns.id == project_id))
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
-    if not _can_manage_project(project, current_user):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此项目")
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.read")
     auth = _authorization_of(project)
     if not auth:
         return {"project_id": project.id, "status": "missing", "authorization": None}
@@ -271,11 +264,8 @@ async def register_project_authorization(
     这是任务创建前策略 `project_authorization` 的唯一真实数据来源：
     没有 status=authorized、有效 expires_at 与授权引用时，任务一律无法创建。
     """
-    project = db.scalar(select(TestCampaigns).where(TestCampaigns.id == project_id))
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
-    if not _can_manage_project(project, current_user):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此项目")
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.update")
 
     expires = _parse_authorization_expiry(payload.expires_at)
     now = datetime.now(timezone.utc)
@@ -310,11 +300,8 @@ async def revoke_project_authorization(
     current_user: Users = Depends(get_current_user),
 ):
     """撤销项目授权：状态置 revoked 后，创建任务会被策略立即拒绝。"""
-    project = db.scalar(select(TestCampaigns).where(TestCampaigns.id == project_id))
-    if not project:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
-    if not _can_manage_project(project, current_user):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此项目")
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.update")
     auth = _authorization_of(project)
     if not auth:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="该项目尚未登记授权，无需撤销")

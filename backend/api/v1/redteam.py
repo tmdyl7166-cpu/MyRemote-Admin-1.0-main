@@ -25,6 +25,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import (
+    AuthzContext,
+    ensure_device_access,
+    ensure_environment_access,
+    environment_ids_of,
+)
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import LabDevices, LabTasks, Users
@@ -73,6 +79,15 @@ def _device_auth(db: Session, ref: str, token: Optional[str]) -> LabDevices:
     if not token or registration._hash_token(token) != device.device_token_hash:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="设备令牌无效")
     return device
+
+
+def _user_device(db: Session, ref: str, user: Users, permission: str = "device.read") -> LabDevices:
+    """用户侧取设备：按"设备 → 环境 → 项目"校验归属（越权统一 404）。
+
+    设备自身用 `X-Device-Token` 的接口（心跳 / 拉任务 / 回传）不走这里。
+    """
+    ctx = AuthzContext(db=db, user=user)
+    return ensure_device_access(ctx, ref, permission)
 
 
 class DeviceCreate(BaseModel):
@@ -137,6 +152,17 @@ def create_device(
 ):
     if payload.os_family not in ("ios", "android", "windows"):
         raise HTTPException(status_code=422, detail="os_family 只支持 ios / android / windows")
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("device.manage")
+    if payload.environment_id:
+        # 设备归属由"环境 → 项目"确定，环境必须在自己有权限的项目里
+        env = ensure_environment_access(ctx, payload.environment_id, "device.manage")
+        payload.environment_id = env.id
+    elif not ctx.is_global_admin:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="非全局管理员登记设备必须指定自己有权限的环境（environment_id）",
+        )
     device, token = registration.create_device(
         db,
         os_family=payload.os_family,
@@ -161,7 +187,14 @@ def list_devices(
     user: Users = Depends(get_current_user),
     limit: int = Query(50, ge=1, le=200),
 ):
-    rows = db.scalars(select(LabDevices).order_by(LabDevices.created_at.desc()).limit(limit)).all()
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("device.read")
+    query = select(LabDevices)
+    env_ids = environment_ids_of(ctx)
+    if env_ids is not None:
+        # 设备没有自己的 project_id：通过 environment_id → 环境 → 项目 在 SQL 阶段收敛
+        query = query.where(LabDevices.environment_id.in_(env_ids))
+    rows = db.scalars(query.order_by(LabDevices.created_at.desc()).limit(limit)).all()
     items = []
     for device in rows:
         online, seconds = device_status.evaluate(device)
@@ -171,7 +204,7 @@ def list_devices(
 
 @router.get("/devices/{ref}")
 def device_detail(ref: str, db: Session = Depends(get_db), user: Users = Depends(get_current_user)):
-    device = _device_or_404(db, ref)
+    device = _user_device(db, ref, user, "device.read")
     online, seconds = device_status.evaluate(device)
     tasks = db.scalars(
         select(LabTasks).where(LabTasks.device_id == device.id).order_by(LabTasks.created_at.desc()).limit(50)
@@ -202,7 +235,7 @@ def set_consent(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
-    device = _device_or_404(db, ref)
+    device = _user_device(db, ref, user, "device.manage")
     try:
         return consent_records.apply(
             db,
@@ -222,7 +255,7 @@ def revoke_all_consents(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
-    device = _device_or_404(db, ref)
+    device = _user_device(db, ref, user, "device.manage")
     return revoke.revoke_all(db, device, actor=user.username, reason="一次性撤销全部测试范围")
 
 
@@ -233,7 +266,7 @@ def create_task(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
-    device = _device_or_404(db, ref)
+    device = _user_device(db, ref, user, "device.manage")
     try:
         task = task_queue.create(
             db,
@@ -256,7 +289,7 @@ def list_tasks(
     user: Users = Depends(get_current_user),
     limit: int = Query(50, ge=1, le=200),
 ):
-    device = _device_or_404(db, ref)
+    device = _user_device(db, ref, user, "execution.read")
     rows = db.scalars(
         select(LabTasks).where(LabTasks.device_id == device.id).order_by(LabTasks.created_at.desc()).limit(limit)
     ).all()
@@ -300,7 +333,20 @@ def recent_events(
     limit: int = Query(30, ge=1, le=200),
     device_ref: Optional[str] = Query(None, max_length=20),
 ):
-    return {"items": telemetry.recent(db, limit=limit, device_ref=device_ref)}
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("execution.read")
+    if device_ref:
+        # 指定设备时先校验设备归属（越权统一 404）
+        ensure_device_access(ctx, device_ref, "execution.read")
+    env_ids = environment_ids_of(ctx)
+    device_ids = None
+    if env_ids is not None:
+        device_ids = set(
+            db.scalars(
+                select(LabDevices.id).where(LabDevices.environment_id.in_(env_ids))
+            ).all()
+        )
+    return {"items": telemetry.recent(db, limit=limit, device_ref=device_ref, device_ids=device_ids)}
 
 
 @router.get("/activity-ledger")
@@ -314,5 +360,10 @@ def activity_ledger(
     """红方测试活动全链路台账：手段 / 设备 / 设备影响 / 状态 / 产出数据 / 留存 / 授权依据。
 
     只读聚合现有表，字段在库里不存在时返回 None 并登记 missing_dimensions，不填充示例值。
+    项目范围在聚合查询里过滤（项目任务按 campaign_id，设备任务按 设备→环境→项目）。
     """
-    return activity_ledger_service.build_ledger(db, limit=limit, offset=offset, source=source)
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("execution.read")
+    return activity_ledger_service.build_ledger(
+        db, limit=limit, offset=offset, source=source, campaign_ids=ctx.campaign_ids
+    )

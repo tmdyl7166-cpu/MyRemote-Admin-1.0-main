@@ -16,6 +16,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from backend.core.authz import AuthzContext, NOT_FOUND_DETAIL
 from backend.core.security import get_current_active_superuser, get_current_user
 from backend.db.base import get_db
 from backend.db.models import (
@@ -112,15 +113,9 @@ def _resolve_task(db: Session, ref: str) -> Optional[TestTasks]:
 
 
 def _can_access_task(db: Session, user: Users, task: TestTasks) -> bool:
-    if user.is_superuser:
-        return True
-    if task.created_by == user.id:
-        return True
-    if task.campaign_id:
-        project = db.get(TestCampaigns, task.campaign_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
+    """项目级可见性：全局管理员 或 任务所属项目的有效成员（角色权限不在这里判）。"""
+    ctx = AuthzContext(db=db, user=user)
+    return ctx.can_access_campaign(task.campaign_id)
 
 
 def _task_to_dict(db: Session, task: TestTasks) -> Dict[str, Any]:
@@ -181,12 +176,18 @@ def _policy_denied(result: PolicyResult) -> HTTPException:
     )
 
 
-def _require_task(db: Session, task_ref: str, user: Users) -> TestTasks:
+def _require_task(
+    db: Session, task_ref: str, user: Users, permission: str = "task.read"
+) -> TestTasks:
+    """取任务并做项目级隔离 + 权限码校验（越权统一 404，不泄露存在性）。"""
     task = _resolve_task(db, task_ref)
     if task is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试任务不存在")
-    if not _can_access_task(db, user, task):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问此测试任务")
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    ctx = AuthzContext(db=db, user=user)
+    if not ctx.can_access_campaign(task.campaign_id):
+        ctx.audit_denial(permission=permission, campaign_id=task.campaign_id)
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    ctx.require(permission, task.campaign_id)
     return task
 
 
@@ -201,7 +202,14 @@ async def list_tasks(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    rows = db.scalars(select(TestTasks).order_by(TestTasks.created_at.desc())).all()
+    # 项目级隔离在 SQL 阶段完成：非全局管理员只能查到自己是成员的项目下的任务
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("task.read")
+    rows = db.scalars(
+        ctx.scope_query(
+            select(TestTasks).order_by(TestTasks.created_at.desc()), TestTasks.campaign_id
+        )
+    ).all()
     project_id_filter = None
     env_id_filter = None
     scenario_id_filter = None
@@ -216,8 +224,6 @@ async def list_tasks(
         scenario_id_filter = scenario.id if scenario else "__none__"
     result = []
     for task in rows:
-        if not _can_access_task(db, current_user, task):
-            continue
         if project_id_filter and task.campaign_id != project_id_filter:
             continue
         if env_id_filter and task.environment_id != env_id_filter:
@@ -240,8 +246,9 @@ async def create_task(
     project = _resolve_project(db, payload.campaign_id)
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试项目不存在")
-    if not current_user.is_superuser and project.created_by != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权在此项目下创建任务")
+    # 项目归属 + task.create 权限：越权统一 404（不暴露项目是否存在）
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.ensure_campaign(project.id, "task.create")
     env = _resolve_env(db, payload.environment_id)
     if env is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
@@ -343,7 +350,7 @@ async def update_task(
     current_user: Users = Depends(get_current_user),
 ):
     """编辑待执行任务（仅 PLANNED 状态）；修改绑定后重新执行 Policy Engine 检查"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.update")
     current_status = normalize_task_status(task.status)
     if current_status != "PLANNED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 PLANNED 状态任务可编辑（当前 {current_status}）")
@@ -432,7 +439,7 @@ async def submit_task(
     current_user: Users = Depends(get_current_user),
 ):
     """提交审批（PLANNED → SUBMITTED），强制通过 Policy Engine submit 阶段检查"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.update")
     current_status = normalize_task_status(task.status)
     if current_status != "PLANNED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 PLANNED 状态任务可提交审批（当前 {current_status}）")
@@ -487,7 +494,7 @@ async def approve_task(
     current_user: Users = Depends(get_current_user),
 ):
     """批准任务（SUBMITTED → APPROVED，仅超级管理员，走 Policy Engine approve 阶段）"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.approve")
     current_status = normalize_task_status(task.status)
     if current_status != "SUBMITTED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 SUBMITTED 状态任务可批准（当前 {current_status}）")
@@ -538,7 +545,7 @@ async def reject_task(
     current_user: Users = Depends(get_current_active_superuser),
 ):
     """拒绝任务（SUBMITTED → REJECTED，仅超级管理员）"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.approve")
     current_status = normalize_task_status(task.status)
     if current_status != "SUBMITTED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 SUBMITTED 状态任务可拒绝（当前 {current_status}）")
@@ -581,7 +588,7 @@ async def execute_task_endpoint(
     current_user: Users = Depends(get_current_user),
 ):
     """执行已批准任务：调用受限执行器，强制 Policy Engine execute 阶段检查"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "execution.run")
     current_status = normalize_task_status(task.status)
     if current_status != "APPROVED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 APPROVED 状态任务可执行（当前 {current_status}）")
@@ -605,7 +612,7 @@ async def execute_task_async(
 
     Phase 1.4：避免同步执行阻塞事件循环；同一任务并发提交返回 409。
     """
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "execution.run")
     current_status = normalize_task_status(task.status)
     if current_status != "APPROVED":
         raise HTTPException(
@@ -656,7 +663,7 @@ async def pause_task(
     current_user: Users = Depends(get_current_user),
 ):
     """暂停已批准任务（APPROVED → PAUSED）"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.update")
     current_status = normalize_task_status(task.status)
     if current_status != "APPROVED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 APPROVED 状态任务可暂停（当前 {current_status}）")
@@ -689,7 +696,7 @@ async def resume_task(
     current_user: Users = Depends(get_current_user),
 ):
     """恢复已暂停任务（PAUSED → APPROVED）"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.update")
     current_status = normalize_task_status(task.status)
     if current_status != "PAUSED":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"仅 PAUSED 状态任务可恢复（当前 {current_status}）")
@@ -722,7 +729,7 @@ async def cancel_task(
     current_user: Users = Depends(get_current_user),
 ):
     """取消未完成任务（PLANNED/SUBMITTED/APPROVED/PAUSED/REJECTED → CANCELLED）"""
-    task = _require_task(db, task_ref, current_user)
+    task = _require_task(db, task_ref, current_user, "task.update")
     current_status = normalize_task_status(task.status)
     if current_status not in CANCELLABLE_STATUSES:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=f"当前状态 {current_status} 不允许取消")

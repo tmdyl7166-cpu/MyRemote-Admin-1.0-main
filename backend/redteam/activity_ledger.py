@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from backend.db.models import (
     LabTasks,
     TaskApprovals,
     TestCampaigns,
+    TestEnvironments,
     TestTasks,
 )
 
@@ -267,13 +268,38 @@ def _project_task_row(db: Session, task: TestTasks, campaign: Optional[TestCampa
 
 
 def build_ledger(
-    db: Session, *, limit: int = 50, offset: int = 0, source: Optional[str] = None
+    db: Session,
+    *,
+    limit: int = 50,
+    offset: int = 0,
+    source: Optional[str] = None,
+    campaign_ids: Optional[Set[str]] = None,
 ) -> Dict[str, Any]:
-    """把现有表聚合成统一活动台账。只读：不写库、不推断不存在的字段。"""
+    """把现有表聚合成统一活动台账。只读：不写库、不推断不存在的字段。
+
+    `campaign_ids=None` 表示全局（超级管理员）；否则只聚合这些项目下的活动：
+    - 项目任务按 `test_tasks.campaign_id` 过滤；
+    - 设备任务按"设备 → 环境 → 项目"链路过滤（`lab_devices.environment_id`）。
+    统计口径与列表同源，避免只隐藏明细却通过计数泄漏。
+    """
     rows: List[Dict[str, Any]] = []
 
     if source in (None, "", "device_task"):
-        lab_tasks = db.query(LabTasks).order_by(LabTasks.created_at.desc()).all()
+        device_query = db.query(LabDevices)
+        if campaign_ids is not None:
+            env_ids = [
+                row[0]
+                for row in db.query(TestEnvironments.id)
+                .filter(TestEnvironments.project_id.in_(campaign_ids))
+                .all()
+            ]
+            device_query = device_query.filter(LabDevices.environment_id.in_(env_ids))
+        scoped_devices = device_query.all()
+        device_ids = {d.id for d in scoped_devices}
+        lab_task_query = db.query(LabTasks)
+        if campaign_ids is not None:
+            lab_task_query = lab_task_query.filter(LabTasks.device_id.in_(device_ids))
+        lab_tasks = lab_task_query.order_by(LabTasks.created_at.desc()).all()
         device_ids = {t.device_id for t in lab_tasks if t.device_id}
         devices = {d.id: d for d in db.query(LabDevices).filter(LabDevices.id.in_(device_ids)).all()} if device_ids else {}
         events = (
@@ -287,7 +313,10 @@ def build_ledger(
             rows.append(_device_task_row(db, task, device, task_events))
 
     if source in (None, "", "project_task"):
-        tasks = db.query(TestTasks).order_by(TestTasks.created_at.desc()).all()
+        task_query = db.query(TestTasks)
+        if campaign_ids is not None:
+            task_query = task_query.filter(TestTasks.campaign_id.in_(campaign_ids))
+        tasks = task_query.order_by(TestTasks.created_at.desc()).all()
         campaign_ids = {t.campaign_id for t in tasks if t.campaign_id}
         campaigns = (
             {c.id: c for c in db.query(TestCampaigns).filter(TestCampaigns.id.in_(campaign_ids)).all()}

@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, ensure_environment_access
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import (
@@ -159,15 +160,8 @@ def _env_ref(db: Session, ref: str) -> Optional[TestEnvironments]:
 
 
 def _can_access_env(db: Session, user: Users, env: TestEnvironments) -> bool:
-    if user.is_superuser:
-        return True
-    if env.created_by == user.id:
-        return True
-    if env.project_id:
-        project = db.get(TestCampaigns, env.project_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
+    """环境可见性 = 环境所属项目上的有效成员关系（全局管理员看全部）。"""
+    return AuthzContext(db=db, user=user).can_access_campaign(env.project_id)
 
 
 def _check_to_dict(check: EnvironmentChecks) -> Dict[str, Any]:
@@ -314,26 +308,22 @@ async def list_environments(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """查询测试环境列表（超级管理员看全部，普通用户看自己或自己项目下的环境）"""
-    envs = db.scalars(
-        select(TestEnvironments).order_by(TestEnvironments.created_at.desc())
-    ).all()
-    project_filter_id = None
+    """查询测试环境列表（按有效项目成员关系在 SQL 阶段过滤；全局管理员看全部）"""
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("environment.read")
+    query = select(TestEnvironments)
+    campaign_ids = ctx.campaign_ids
+    if campaign_ids is not None:
+        query = query.where(TestEnvironments.project_id.in_(campaign_ids))
     if project_id:
         project = _project_ref(db, project_id)
         if project is None:
             return []
-        project_filter_id = project.id
-    result = []
-    for env in envs:
-        if not _can_access_env(db, current_user, env):
-            continue
-        if project_filter_id and env.project_id != project_filter_id:
-            continue
-        if status_filter and env.status != status_filter:
-            continue
-        result.append(_env_to_dict(db, env))
-    return result
+        query = query.where(TestEnvironments.project_id == project.id)
+    if status_filter:
+        query = query.where(TestEnvironments.status == status_filter)
+    envs = db.scalars(query.order_by(TestEnvironments.created_at.desc())).all()
+    return [_env_to_dict(db, env) for env in envs]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -346,8 +336,9 @@ async def create_environment(
     project = _project_ref(db, payload.project_id)
     if project is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试项目不存在")
-    if not current_user.is_superuser and project.created_by != current_user.id:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权在此项目下登记测试环境")
+    # 项目归属 + environment.manage：越权统一 404（不暴露项目是否存在）
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.ensure_campaign(project.id, "environment.manage")
 
     if payload.env_type not in ALLOWED_ENV_TYPES:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"环境类型必须为 {sorted(ALLOWED_ENV_TYPES)} 之一")
@@ -397,11 +388,8 @@ async def get_environment(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.read")
     return _env_to_dict(db, env, with_targets=True)
 
 
@@ -413,11 +401,8 @@ async def update_environment(
     current_user: Users = Depends(get_current_user),
 ):
     """编辑测试环境；修改隔离级别 / 网段 / 配置后自动重置为未验证状态"""
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
 
     dirty = False
     if payload.env_type is not None:
@@ -482,11 +467,8 @@ async def disable_environment(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权停用此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     env.status = "disabled"
     _mark_unverified(db, env)
     db.commit()
@@ -501,11 +483,8 @@ async def enable_environment(
     current_user: Users = Depends(get_current_user),
 ):
     """重新启用已停用环境（仍需重新执行环境检查才能变为 active）"""
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权启用此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     env.status = "pending_check"
     _mark_unverified(db, env)
     db.commit()
@@ -520,11 +499,8 @@ async def check_environment(
     current_user: Users = Depends(get_current_user),
 ):
     """执行真实环境检查（隔离级别 / 网段 / 授权 / 目标连通性），全部通过才置为 active"""
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权检查此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     if env.status == "disabled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的环境不能执行检查，请先启用")
     check = run_environment_check(db, env, current_user)
@@ -540,11 +516,8 @@ async def list_environment_checks(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.read")
     checks = db.scalars(
         select(EnvironmentChecks)
         .where(EnvironmentChecks.environment_id == env.id)
@@ -564,10 +537,8 @@ async def recognize_environment_endpoint(
     只读取 HTTP 响应头/标题与 TCP banner，不发送攻击载荷、不读取凭据。
     识别不改变环境激活状态：激活仍只由 `/check` 的真实检查决定。
     """
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    _require_admin(current_user)
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     if env.status == "disabled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的环境不能执行识别，请先启用")
     report = recognize_environment(db, env)
@@ -578,8 +549,11 @@ async def recognize_environment_endpoint(
 # --- 端点：环境凭据绑定与连接测试（连接中心） ---
 
 def _require_admin(user: Users) -> None:
-    if not user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="仅管理员可以管理环境凭据")
+    """已废弃：环境相关管理动作统一走 `ensure_environment_access(..., "environment.manage")`。
+
+    保留函数只为兼容可能的外部导入，不再被任何端点调用，也不再按 is_superuser 判权。
+    """
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="该判定已迁移到统一鉴权服务")
 
 
 def _first_enabled_target(db: Session, env: TestEnvironments) -> Optional[EnvironmentTargets]:
@@ -609,14 +583,15 @@ async def bind_environment_credential(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """给环境绑定凭据引用（管理员）。绑定/更换后环境重置为未验证，需重新执行环境检查。"""
-    _require_admin(current_user)
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
+    """给环境绑定凭据引用（需要 environment.manage）。绑定/更换后环境重置为未验证，需重新执行环境检查。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     cred = get_credential(db, payload.credential_id)
     if cred is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
+    if cred.project_id and cred.project_id != env.project_id:
+        # 父子归属一致性：不允许把 A 项目的凭据绑到 B 项目的环境上
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="凭据引用的项目与环境不一致")
     if cred.status != "active":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的凭据引用不能绑定")
     env.credential_ref = cred.id
@@ -634,11 +609,9 @@ async def unbind_environment_credential(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """解除环境凭据绑定（管理员）。环境随即重置为未验证。"""
-    _require_admin(current_user)
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
+    """解除环境凭据绑定（需要 environment.manage）。环境随即重置为未验证。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     env.credential_ref = None
     _mark_unverified(db, env)
     db.commit()
@@ -659,11 +632,8 @@ async def connect_test(
     - 记录本次测试到 environment_checks（status=passed/failed），返回真实耗时与错误；
     - 响应明确标注 mode=tcp_reachability 与 credential_used=false，避免把"能连上"当成"认证通过"。
     """
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权测试此环境连接")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     if env.status == "disabled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的环境不能做连接测试")
 
@@ -756,11 +726,8 @@ async def register_target(
     current_user: Users = Depends(get_current_user),
 ):
     """登记测试目标（地址必须在环境允许的私有/回环网段内，登记后环境需重新检查）"""
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     if env.status == "disabled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的环境不能登记目标")
     if payload.target_type not in TARGET_TYPES:
@@ -797,11 +764,8 @@ async def update_target(
     current_user: Users = Depends(get_current_user),
 ):
     """编辑 / 启停测试目标；任何变更都会重置环境验证状态"""
-    env = _env_ref(db, env_id)
-    if env is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
-    if not _can_access_env(db, current_user, env):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权修改此测试环境")
+    ctx = AuthzContext(db=db, user=current_user)
+    env = ensure_environment_access(ctx, env_id, "environment.manage")
     target = db.scalar(
         select(EnvironmentTargets).where(
             EnvironmentTargets.environment_id == env.id,

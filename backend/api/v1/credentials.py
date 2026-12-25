@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, ensure_credential_access
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import Credentials, TestCampaigns, Users
@@ -63,9 +64,9 @@ class CredentialRotate(BaseModel):
     comment: Optional[str] = Field(None, max_length=255)
 
 
-def _require_admin(user: Users) -> None:
-    if not user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="仅管理员可以管理凭据引用")
+def _require_admin(user: Users, db: Session, campaign_id: Optional[str] = None) -> None:
+    """凭据管理权限由 RBAC 的 credential.manage 决定（不再按 is_superuser 硬判）。"""
+    AuthzContext(db=db, user=user).require("credential.manage", campaign_id)
 
 
 def _validate_payload(kind: str, provider: str, fingerprint: Optional[str]) -> None:
@@ -93,15 +94,11 @@ def _project_ref(db: Session, ref: str) -> Optional[TestCampaigns]:
 
 
 def _can_read(db: Session, user: Users, cred: Credentials) -> bool:
-    if user.is_superuser:
-        return True
-    if cred.created_by == user.id:
-        return True
+    """凭据可见性：全局管理员，或凭据所属项目的有效成员且具备 credential.read。"""
+    ctx = AuthzContext(db=db, user=user)
     if cred.project_id:
-        project = db.get(TestCampaigns, cred.project_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
+        return ctx.has("credential.read", cred.project_id)
+    return ctx.is_global_admin
 
 
 @router.get("")
@@ -111,24 +108,23 @@ async def list_credentials(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """列出凭据引用（管理员看全部，其他用户只看自己的/自己项目的，且引用掩码）。"""
-    project_filter_id = None
+    """列出凭据引用（按有效项目成员关系在 SQL 阶段过滤；未归属项目的只对全局管理员可见）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("credential.read")
+    query = select(Credentials)
+    campaign_ids = ctx.campaign_ids
+    if campaign_ids is not None:
+        query = query.where(Credentials.project_id.in_(campaign_ids))
     if project_id:
         project = _project_ref(db, project_id)
         if project is None:
             return []
-        project_filter_id = project.id
-    rows = db.scalars(select(Credentials).order_by(Credentials.created_at.desc())).all()
-    result = []
-    for cred in rows:
-        if not _can_read(db, current_user, cred):
-            continue
-        if project_filter_id and cred.project_id != project_filter_id:
-            continue
-        if status_filter and cred.status != status_filter:
-            continue
-        result.append(credential_to_dict(cred, masked=not current_user.is_superuser))
-    return result
+        query = query.where(Credentials.project_id == project.id)
+    if status_filter:
+        query = query.where(Credentials.status == status_filter)
+    rows = db.scalars(query.order_by(Credentials.created_at.desc())).all()
+    mask = not ctx.is_global_admin
+    return [credential_to_dict(cred, masked=mask) for cred in rows]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -138,15 +134,20 @@ async def create_credential(
     current_user: Users = Depends(get_current_user),
 ):
     """登记一条凭据引用。这里只存"去哪里取秘密"，不存秘密。"""
-    _require_admin(current_user)
     _validate_payload(payload.kind, payload.provider, payload.secret_fingerprint)
 
+    ctx = AuthzContext(db=db, user=current_user)
     project_id = None
     if payload.project_id:
         project = _project_ref(db, payload.project_id)
         if project is None:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试项目不存在")
+        # 项目归属 + credential.manage：越权统一 404
+        ctx.ensure_campaign(project.id, "credential.manage")
         project_id = project.id
+    else:
+        # 未归属项目的凭据只允许全局管理员创建
+        ctx.require("credential.manage")
 
     credential_code = f"CRED-{uuid.uuid4().hex[:8].upper()}"
     now = _utcnow()
@@ -180,12 +181,9 @@ async def get_credential_detail(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    cred = get_credential(db, cred_ref)
-    if cred is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
-    if not _can_read(db, current_user, cred):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此凭据引用")
-    data = credential_to_dict(cred, masked=not current_user.is_superuser)
+    ctx = AuthzContext(db=db, user=current_user)
+    cred = ensure_credential_access(ctx, cred_ref, "credential.read")
+    data = credential_to_dict(cred, masked=not ctx.is_global_admin)
     data["availability"] = reference_available(cred.provider, cred.reference)
     return data
 
@@ -198,10 +196,9 @@ async def rotate_credential(
     current_user: Users = Depends(get_current_user),
 ):
     """轮换引用：更新指向位置与指纹，记录 rotated_at；不接收新秘密。"""
-    _require_admin(current_user)
-    cred = get_credential(db, cred_ref)
-    if cred is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
+    cred = ensure_credential_access(
+        AuthzContext(db=db, user=current_user), cred_ref, "credential.manage"
+    )
     if cred.status == "disabled":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的凭据引用不能轮换，请先启用")
     if payload.secret_fingerprint and not FINGERPRINT_PATTERN.match(payload.secret_fingerprint):
@@ -234,10 +231,9 @@ async def disable_credential(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    _require_admin(current_user)
-    cred = get_credential(db, cred_ref)
-    if cred is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
+    cred = ensure_credential_access(
+        AuthzContext(db=db, user=current_user), cred_ref, "credential.manage"
+    )
     cred.status = "disabled"
     cred.updated_at = _utcnow()
     db.add(cred)
@@ -252,10 +248,9 @@ async def enable_credential(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    _require_admin(current_user)
-    cred = get_credential(db, cred_ref)
-    if cred is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
+    cred = ensure_credential_access(
+        AuthzContext(db=db, user=current_user), cred_ref, "credential.manage"
+    )
     cred.status = "active"
     cred.updated_at = _utcnow()
     db.add(cred)
@@ -271,11 +266,9 @@ async def credential_availability(
     current_user: Users = Depends(get_current_user),
 ):
     """只回答引用是否可用（环境变量是否设置 / 文件是否存在），不读取秘密内容。"""
-    cred = get_credential(db, cred_ref)
-    if cred is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="凭据引用不存在")
-    if not _can_read(db, current_user, cred):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此凭据引用")
+    cred = ensure_credential_access(
+        AuthzContext(db=db, user=current_user), cred_ref, "credential.read"
+    )
     return {
         "credential_id": cred.credential_id,
         "provider": cred.provider,

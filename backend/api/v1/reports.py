@@ -1,20 +1,26 @@
 """测试报告 API
 
-- `POST /tasks/{task_ref}/reports`：管理员对已执行任务生成报告（重复生成会产出新报告，历史保留）；
-- `GET /reports`：按项目/任务筛选，非管理员只能看到自己项目或自己生成的报告；
+- `POST /tasks/{task_ref}/reports`：对已执行任务生成报告（重复生成会产出新报告，历史保留）；
+- `GET /reports`：按项目/任务筛选，SQL 阶段按有效项目成员关系过滤；
 - `GET /reports/{report_ref}`：报告详情（含结构化内容）；
 - `GET /reports/{report_ref}/download?format=markdown|html`：导出正式格式（HTML 可直接打印为 PDF）。
 
 报告内容一律来自真实执行记录与证据，接口不接受手填结论。
+
+鉴权口径（TASK-AUTH-001）：
+- 报告的项目归属 = `reports.project_id`，缺失时回落到 `task_id → test_tasks.campaign_id`；
+- 读报告需要在该项目上有 `report.read`，越权统一 404（不泄露报告是否存在）；
+- 生成报告在该项目上需要 `report.read`（报告只是既有执行结果的呈现，不改变任务状态）。
 """
 
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, ensure_report_access, ensure_task_access
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import Reports, TestCampaigns, TestTasks, Users
@@ -33,47 +39,14 @@ def _resolve_task(db: Session, task_ref: str) -> Optional[TestTasks]:
     return db.scalar(select(TestTasks).where((TestTasks.id == task_ref) | (TestTasks.task_id == task_ref)))
 
 
-def _resolve_report(db: Session, report_ref: str) -> Optional[Reports]:
-    return db.scalar(select(Reports).where((Reports.id == report_ref) | (Reports.report_id == report_ref)))
-
-
-def _can_access_report(db: Session, user: Users, report: Reports) -> bool:
-    if user.is_superuser:
-        return True
-    if report.generated_by == user.id:
-        return True
-    if report.project_id:
-        project = db.get(TestCampaigns, report.project_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
-
-
-def _task_visible(db: Session, user: Users, task: TestTasks) -> bool:
-    if user.is_superuser:
-        return True
-    if task.created_by == user.id:
-        return True
-    if task.campaign_id:
-        project = db.get(TestCampaigns, task.campaign_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
-
-
 @router.post("/tasks/{task_ref}/reports", status_code=status.HTTP_201_CREATED)
 async def create_task_report(
     task_ref: str,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    if not current_user.is_superuser:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="仅管理员可以生成测试报告")
-    task = _resolve_task(db, task_ref)
-    if task is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试任务不存在")
-    if not _task_visible(db, current_user, task):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问此测试任务")
+    ctx = AuthzContext(db=db, user=current_user)
+    task = ensure_task_access(ctx, task_ref, "report.read")
     try:
         report = generate_report(db, task, generated_by=current_user.username)
     except ReportError as exc:
@@ -89,14 +62,15 @@ async def list_reports(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("report.read")
     stmt = select(Reports).order_by(Reports.generated_at.desc(), Reports.report_id.desc())
-    if not current_user.is_superuser:
-        owned = select(TestCampaigns.id).where(TestCampaigns.created_by == current_user.id)
+    campaign_ids = ctx.campaign_ids
+    if campaign_ids is not None:
+        scoped_task_ids = select(TestTasks.id).where(TestTasks.campaign_id.in_(campaign_ids))
+        # 报告可能只带 task_id（project_id 为空），因此两条归属路径都要覆盖
         stmt = stmt.where(
-            or_(
-                Reports.generated_by == current_user.id,
-                Reports.project_id.in_(owned),
-            )
+            Reports.project_id.in_(campaign_ids) | Reports.task_id.in_(scoped_task_ids)
         )
     if project_id:
         project = db.scalar(
@@ -118,11 +92,8 @@ async def get_report(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    report = _resolve_report(db, report_ref)
-    if report is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="报告不存在")
-    if not _can_access_report(db, current_user, report):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权查看此报告")
+    ctx = AuthzContext(db=db, user=current_user)
+    report = ensure_report_access(ctx, report_ref, "report.read")
     return report_to_dict(report, include_content=True)
 
 
@@ -133,11 +104,8 @@ async def download_report(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    report = _resolve_report(db, report_ref)
-    if report is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="报告不存在")
-    if not _can_access_report(db, current_user, report):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权导出此报告")
+    ctx = AuthzContext(db=db, user=current_user)
+    report = ensure_report_access(ctx, report_ref, "report.read")
     if format == "html":
         body = render_html(report)
         media_type = "text/html; charset=utf-8"

@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, ensure_evidence_access
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import EvidenceRecords, TestCampaigns, TestTasks, Users
@@ -25,24 +26,17 @@ router = APIRouter(prefix="/evidence", tags=["evidence"])
 
 
 def _can_access_task(db: Session, user: Users, task: Optional[TestTasks]) -> bool:
+    """任务可见性 = 任务所属项目上的有效成员关系（保留给依赖它的旧调用点）。"""
     if task is None:
         return False
-    if user.is_superuser:
-        return True
-    if task.created_by == user.id:
-        return True
-    if task.campaign_id:
-        project = db.get(TestCampaigns, task.campaign_id)
-        if project is not None and project.created_by == user.id:
-            return True
-    return False
+    return AuthzContext(db=db, user=user).can_access_campaign(task.campaign_id)
 
 
 def _can_access_evidence(db: Session, user: Users, record: EvidenceRecords) -> bool:
-    if user.is_superuser:
-        return True
+    """证据可见性 = 证据所属任务的项目成员关系；无任务归属的证据只对全局管理员可见。"""
+    ctx = AuthzContext(db=db, user=user)
     if not record.task_id:
-        return False
+        return ctx.is_global_admin
     return _can_access_task(db, user, db.get(TestTasks, record.task_id))
 
 
@@ -63,12 +57,8 @@ def _resolve_evidence(db: Session, ref: str) -> Optional[EvidenceRecords]:
 
 
 def _require_evidence(db: Session, ref: str, user: Users) -> EvidenceRecords:
-    record = _resolve_evidence(db, ref)
-    if record is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="证据不存在")
-    if not _can_access_evidence(db, user, record):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="无权访问此证据")
-    return record
+    """取证据并校验归属（越权统一 404，避免通过证据编号探测其他项目）。"""
+    return ensure_evidence_access(AuthzContext(db=db, user=user), ref, "evidence.read")
 
 
 @router.get("")
@@ -82,8 +72,15 @@ async def list_evidence(
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """查询原始证据元数据列表（按采集时间倒序）"""
+    """查询原始证据元数据列表（按采集时间倒序；项目范围在 SQL 阶段过滤）"""
+    ctx = AuthzContext(db=db, user=current_user)
+    ctx.require("evidence.read")
     query = select(EvidenceRecords).order_by(EvidenceRecords.captured_at.desc())
+    campaign_ids = ctx.campaign_ids
+    if campaign_ids is not None:
+        # 证据没有自己的 project_id：通过 task_id → 任务 → campaign_id 收敛范围
+        scoped_task_ids = select(TestTasks.id).where(TestTasks.campaign_id.in_(campaign_ids))
+        query = query.where(EvidenceRecords.task_id.in_(scoped_task_ids))
     if task_id:
         task = db.scalar(select(TestTasks).where((TestTasks.id == task_id) | (TestTasks.task_id == task_id)))
         if task is None:
@@ -107,7 +104,7 @@ async def list_evidence(
         query = query.where(EvidenceRecords.hash_verification_status == hash_status)
 
     rows = db.scalars(query.limit(max(1, min(limit, 500)))).all()
-    return [_record_to_dict(db, record) for record in rows if _can_access_evidence(db, current_user, record)]
+    return [_record_to_dict(db, record) for record in rows]
 
 
 @router.get("/{evidence_ref}")

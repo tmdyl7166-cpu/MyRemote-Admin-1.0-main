@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -420,8 +420,14 @@ def _count(db: Session, table: str) -> Optional[int]:
         return None
 
 
-def probe_sources(db: Session, category: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """现场核对该类别声明的数据来源是否真实存在、有多少行。"""
+def probe_sources(
+    db: Session, category: Dict[str, Any], include_global_counts: bool = True
+) -> List[Dict[str, Any]]:
+    """现场核对该类别声明的数据来源是否真实存在、有多少行。
+
+    `include_global_counts=False` 时只回答"表是否存在"（普通项目用户看不到全库行数，
+    避免通过来源表行数推断其他项目的数据量）。
+    """
     names = _table_names(db)
     out: List[Dict[str, Any]] = []
     for source in category.get("sources", [])[:MAX_PROBE_TABLES]:
@@ -433,18 +439,26 @@ def probe_sources(db: Session, category: Dict[str, Any]) -> List[Dict[str, Any]]
                 "ref": ref,
                 "note": source.get("note", ""),
                 "exists": exists,
-                "rows": _count(db, ref) if exists else None,
+                "rows": _count(db, ref) if (exists and include_global_counts) else None,
             }
         )
     return out
 
 
-def record_counts(db: Session) -> Dict[str, Dict[str, int]]:
-    """按类别 × 状态统计真实记录数（没有记录就是 0）。"""
-    rows = db.execute(
-        select(InfoCapabilityRecords.category, InfoCapabilityRecords.status, func.count())
-        .group_by(InfoCapabilityRecords.category, InfoCapabilityRecords.status)
-    ).all()
+def record_counts(
+    db: Session, campaign_ids: Optional[Set[str]] = None
+) -> Dict[str, Dict[str, int]]:
+    """按类别 × 状态统计真实记录数（没有记录就是 0）。
+
+    `campaign_ids=None` 表示全局统计（超级管理员）；否则只统计这些项目下的记录，
+    `project_id` 为空的记录不对普通项目用户计数（未归属数据默认不开放）。
+    """
+    stmt = select(
+        InfoCapabilityRecords.category, InfoCapabilityRecords.status, func.count()
+    ).group_by(InfoCapabilityRecords.category, InfoCapabilityRecords.status)
+    if campaign_ids is not None:
+        stmt = stmt.where(InfoCapabilityRecords.project_id.in_(campaign_ids))
+    rows = db.execute(stmt).all()
     counts: Dict[str, Dict[str, int]] = {}
     for category, status, total in rows:
         counts.setdefault(category, {})[status or "IDENTIFIED"] = int(total)
@@ -480,10 +494,16 @@ def _derive_status(source_probe: List[Dict[str, Any]], by_status: Dict[str, int]
     }
 
 
-def category_view(db: Session, category: Dict[str, Any], counts: Optional[Dict[str, Dict[str, int]]] = None) -> Dict[str, Any]:
-    counts = counts if counts is not None else record_counts(db)
+def category_view(
+    db: Session,
+    category: Dict[str, Any],
+    counts: Optional[Dict[str, Dict[str, int]]] = None,
+    campaign_ids: Optional[Set[str]] = None,
+    include_global_counts: bool = True,
+) -> Dict[str, Any]:
+    counts = counts if counts is not None else record_counts(db, campaign_ids)
     by_status = counts.get(category["key"], {})
-    sources = probe_sources(db, category)
+    sources = probe_sources(db, category, include_global_counts=include_global_counts)
     derived = _derive_status(sources, by_status)
     return {
         "key": category["key"],
@@ -512,9 +532,14 @@ def category_view(db: Session, category: Dict[str, Any], counts: Optional[Dict[s
     }
 
 
-def build_overview(db: Session) -> Dict[str, Any]:
-    counts = record_counts(db)
-    items = [category_view(db, category, counts) for category in CATEGORIES]
+def build_overview(db: Session, campaign_ids: Optional[Set[str]] = None) -> Dict[str, Any]:
+    """能力总览。记录数按项目范围统计；普通项目用户看不到来源表的全库行数。"""
+    counts = record_counts(db, campaign_ids)
+    include_global = campaign_ids is None
+    items = [
+        category_view(db, category, counts, include_global_counts=include_global)
+        for category in CATEGORIES
+    ]
     by_capability: Dict[str, int] = {}
     for item in items:
         by_capability[item["capability_status"]] = by_capability.get(item["capability_status"], 0) + 1
@@ -543,11 +568,15 @@ def build_overview(db: Session) -> Dict[str, Any]:
     }
 
 
-def get_category(db: Session, key: str) -> Optional[Dict[str, Any]]:
+def get_category(
+    db: Session, key: str, campaign_ids: Optional[Set[str]] = None
+) -> Optional[Dict[str, Any]]:
     category = CATEGORY_BY_KEY.get(key)
     if not category:
         return None
-    view = category_view(db, category)
+    view = category_view(
+        db, category, campaign_ids=campaign_ids, include_global_counts=campaign_ids is None
+    )
     view["sample_structure"] = {
         "note": "结构示例：只有字段位，没有任何数据；采集能力实现后同一位置显示真实记录",
         "record_ref": None,
@@ -569,7 +598,7 @@ def get_category(db: Session, key: str) -> Optional[Dict[str, Any]]:
             "管理员审核结论（允许留存 / 拒绝留存）",
         ],
     }
-    view["records"] = list_records(db, category=key)
+    view["records"] = list_records(db, category=key, campaign_ids=campaign_ids)
     return view
 
 
@@ -613,9 +642,17 @@ def record_to_dict(record: InfoCapabilityRecords) -> Dict[str, Any]:
     }
 
 
-def list_records(db: Session, category: Optional[str] = None, limit: int = 50) -> List[Dict[str, Any]]:
+def list_records(
+    db: Session,
+    category: Optional[str] = None,
+    limit: int = 50,
+    campaign_ids: Optional[Set[str]] = None,
+) -> List[Dict[str, Any]]:
     stmt = select(InfoCapabilityRecords).order_by(InfoCapabilityRecords.created_at.desc())
     if category:
         stmt = stmt.where(InfoCapabilityRecords.category == category)
+    if campaign_ids is not None:
+        # 未归属项目的记录默认不对普通项目用户开放
+        stmt = stmt.where(InfoCapabilityRecords.project_id.in_(campaign_ids))
     stmt = stmt.limit(max(1, min(limit, 200)))
     return [record_to_dict(row) for row in db.execute(stmt).scalars().all()]

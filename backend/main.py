@@ -22,6 +22,7 @@ from backend.core.config import settings
 from backend.db.base import engine
 from backend.db.migrate import MigrationError, verify_database_revision
 from backend.services.execution_runner import reconcile_stale_executions
+from backend.core.authz import AuthzContext
 from backend.core.security import decode_token, is_admin_user
 from backend.db.base import SessionLocal
 from backend.db.models import Users
@@ -156,13 +157,40 @@ def _operator_module(path: str):
     return None
 
 
+# 已经接入统一鉴权（路由级 `AuthzContext.require`）的写接口前缀：
+# 这些前缀下的写操作由 RBAC + 项目成员关系判定，不再由下面的旧 role 闸门裁定；
+# 其余路径保持旧闸门（默认拒绝），避免"新体系还没接到"的写接口被放大。
+RBAC_WRITE_PREFIXES = (
+    "/api/v1/projects",
+    "/api/v1/tasks",
+    "/api/v1/environments",
+    "/api/v1/credentials",
+    "/api/v1/reports",
+    "/api/v1/evidence",
+    "/api/v1/events",
+    "/api/v1/range",
+    "/api/v1/redteam",
+    "/api/v1/platform",
+    "/api/v1/admin/members",
+    "/api/v1/admin/roles",
+)
+
+
+def _is_rbac_write_path(path: str) -> bool:
+    return any(path == p or path.startswith(p + "/") for p in RBAC_WRITE_PREFIXES)
+
+
 @app.middleware("http")
 async def observer_read_only_guard(request, call_next):
-    """写操作的统一闸门，按顺序判三件事：
+    """写操作的统一闸门，按顺序判四件事：
 
     1. 只读维护模式（平台级开关，超级管理员可开可关）；
-    2. 观察用户（observer）除登录/改密外一律只读；
-    3. 普通测试用户（operator）只能在被授予模块的许可前缀内写。
+    2. 超级管理员 / 旧 admin：放行（新体系里它们有全局权限）；
+    3. 已有 RBAC 身份（项目成员或全局角色）的用户：
+       - 没有任何写权限码（例如纯观察方）→ 全站拦写，即使手动构造请求也拦；
+       - 有写权限码且命中已接入统一鉴权的路径 → 放行，交给路由级判到项目与对象；
+       - 其余路径 → 仍按旧规则拒绝（新体系未覆盖的写接口默认拒绝）；
+    4. 旧 operator / observer 字段规则（迁移兼容期保留）。
 
     为什么放在中间件：写接口分布在 60+ 条路由上，逐个加依赖容易漏；
     未认证/无效令牌仍由各接口的鉴权依赖返回 401。
@@ -190,6 +218,22 @@ async def observer_read_only_guard(request, call_next):
             user = db.get(Users, subject)
             if user is None or is_admin_user(user):
                 return await call_next(request)
+            ctx = AuthzContext(db=db, user=user)
+            if ctx.identity_codes:
+                if path in OBSERVER_ALLOWED_WRITE_PATHS:
+                    return await call_next(request)
+                if not ctx.has_any_write_permission():
+                    ctx.audit_denial(permission="write", detail="观察方写操作被中间件拒绝")
+                    return JSONResponse(
+                        status_code=403,
+                        content={"detail": "观察方仅有查看权限，不能执行管理或写操作"},
+                    )
+                if _is_rbac_write_path(path):
+                    return await call_next(request)
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "该写接口尚未接入项目级鉴权，普通项目成员暂不可写"},
+                )
             if user.role == "operator":
                 module = _operator_module(path)
                 granted = set(user.permissions or [])

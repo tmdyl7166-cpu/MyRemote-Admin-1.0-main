@@ -4,6 +4,7 @@
 `implemented=false` 与原因，避免把"还没做"显示成 0 个结果。
 """
 
+import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
@@ -12,14 +13,19 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, require_superadmin
 from backend.core.security import get_current_user, hash_password, is_admin_user
 from backend.db.base import get_db
 from backend.db.models import (
+    Permissions,
+    ProjectMemberships,
     Reports,
     Credentials,
     EnvironmentChecks,
     EnvironmentTargets,
     EvidenceRecords,
+    RolePermissions,
+    Roles,
     TaskEvents,
     TestCampaigns,
     TestEnvironments,
@@ -481,8 +487,272 @@ async def reset_limits(
 
 @router.get("/permissions")
 async def permission_catalog(
+    db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
-    """权限目录：给"分配权限"页面用的可选项与说明。"""
+    """权限目录：`items` 是旧模块级权限（兼容前端），`rbac_items` 是 RBAC 真实权限码种子。"""
     _require_superuser(current_user)
-    return {"items": PERMISSION_CATALOG, "note": "admin / 超级管理员不受模块权限限制；observer 只能读"}
+    rbac_items = [
+        {"codename": p.codename, "name": p.name, "description": p.description}
+        for p in db.scalars(select(Permissions).order_by(Permissions.codename)).all()
+    ]
+    return {
+        "items": PERMISSION_CATALOG,
+        "rbac_items": rbac_items,
+        "rbac_total": len(rbac_items),
+        "note": "admin / 超级管理员不受模块权限限制；observer 只能读；项目级授权见 /admin/members",
+    }
+
+
+# --- RBAC 与项目成员管理（TASK-AUTH-001 / 第六阶段） ---------------------------
+#
+# 口径：
+# - 全部接口要求超级管理员（`is_superuser` 或 RBAC `superadmin` 全局角色），不做"项目管理员"放权；
+# - 只允许分配 `scope='PROJECT'` 的角色，`superadmin` 不能通过项目成员关系获得；
+# - `user_id` / `role_id` 全部由服务端从真实行解析，请求体里传的 id 不能冒充别人；
+# - 每次分配 / 停用 / 移除都写审计（谁在哪个项目给了谁什么角色）。
+
+
+class MemberAssignRequest(BaseModel):
+    campaign_id: str = Field(..., description="项目内部 id 或业务编号")
+    username: str = Field(..., description="被分配人的登录名（不接受 user_id 冒充）")
+    role_code: str = Field(..., description="PROJECT 作用域角色代码：redteam / blueteam / observer")
+
+
+class MemberStatusRequest(BaseModel):
+    is_active: bool = Field(..., description="是否启用该项目角色")
+
+
+def _role_payload(role: Roles, permission_codes: List[str]) -> Dict[str, Any]:
+    return {
+        "id": role.id,
+        "code": role.code,
+        "name": role.name,
+        "scope": role.scope,
+        "description": role.description,
+        "is_system_role": bool(role.is_system_role),
+        "permissions": permission_codes,
+        "permission_count": len(permission_codes),
+    }
+
+
+def _role_permissions_map(db: Session) -> Dict[str, List[str]]:
+    rows = db.execute(
+        select(Roles.code, Permissions.codename)
+        .join(RolePermissions, RolePermissions.role_id == Roles.id)
+        .join(Permissions, Permissions.id == RolePermissions.permission_id)
+    ).all()
+    mapping: Dict[str, List[str]] = {}
+    for code, codename in rows:
+        if code and codename:
+            mapping.setdefault(code, []).append(codename)
+    return {code: sorted(codes) for code, codes in mapping.items()}
+
+
+@router.get("/roles")
+async def list_roles(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """角色清单 + 角色权限矩阵（数据来自 roles / role_permissions / permissions 三张真实表）。"""
+    require_superadmin(AuthzContext(db=db, user=current_user))
+    roles = db.scalars(select(Roles).order_by(Roles.scope.desc(), Roles.code)).all()
+    matrix = _role_permissions_map(db)
+    items = [_role_payload(role, matrix.get(role.code, [])) for role in roles]
+    return {
+        "total": len(items),
+        "items": items,
+        "scope_note": "GLOBAL 只有 superadmin；PROJECT 角色通过 project_memberships 分配到具体项目",
+    }
+
+
+
+@router.get("/members")
+async def list_members(
+    campaign_id: Optional[str] = None,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """项目成员关系清单（含已停用），可按项目过滤。"""
+    require_superadmin(AuthzContext(db=db, user=current_user))
+    stmt = select(ProjectMemberships).order_by(ProjectMemberships.created_at.desc())
+    if campaign_id:
+        project = db.scalar(
+            select(TestCampaigns).where(
+                (TestCampaigns.id == campaign_id) | (TestCampaigns.campaign_id == campaign_id)
+            )
+        )
+        if project is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
+        stmt = stmt.where(ProjectMemberships.campaign_id == project.id)
+    rows = db.scalars(stmt).all()
+    users = {u.id: u for u in db.scalars(select(Users)).all()}
+    roles = {r.id: r for r in db.scalars(select(Roles)).all()}
+    projects = {p.id: p for p in db.scalars(select(TestCampaigns)).all()}
+    items = []
+    for row in rows:
+        user = users.get(row.user_id)
+        role = roles.get(row.role_id)
+        project = projects.get(row.campaign_id)
+        items.append(
+            {
+                "id": row.id,
+                "campaign_id": row.campaign_id,
+                "campaign_code": project.campaign_id if project else None,
+                "project_name": project.name if project else None,
+                "username": user.username if user else None,
+                "display_name": getattr(user, "display_name", None) if user else None,
+                "role_code": role.code if role else None,
+                "role_name": role.name if role else None,
+                "is_active": bool(row.is_active),
+                "assigned_by": row.assigned_by,
+                "created_at": row.created_at.isoformat() if row.created_at else None,
+                "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+            }
+        )
+    return {"total": len(items), "items": items}
+
+
+@router.post("/members", status_code=status.HTTP_201_CREATED)
+async def assign_member(
+    request_body: MemberAssignRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """给用户分配项目角色。重复分配同一角色会复用并重新启用，不产生重复行。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    require_superadmin(ctx)
+    project = db.scalar(
+        select(TestCampaigns).where(
+            (TestCampaigns.id == request_body.campaign_id)
+            | (TestCampaigns.campaign_id == request_body.campaign_id)
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
+    role = db.scalar(select(Roles).where(Roles.code == request_body.role_code))
+    if role is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="角色代码不存在")
+    if role.scope != "PROJECT":
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="只能分配 PROJECT 作用域角色；superadmin 是全局身份，不能通过项目成员关系获得",
+        )
+    user = db.scalar(select(Users).where(Users.username == request_body.username))
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="用户不存在")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="已停用的账号不能被分配项目角色")
+
+    existing = db.scalar(
+        select(ProjectMemberships).where(
+            ProjectMemberships.campaign_id == project.id,
+            ProjectMemberships.user_id == user.id,
+            ProjectMemberships.role_id == role.id,
+        )
+    )
+    if existing is not None:
+        existing.is_active = True
+        existing.assigned_by = current_user.id
+        membership = existing
+        action = "member.reactivate"
+    else:
+        membership = ProjectMemberships(
+            id=str(uuid.uuid4()),
+            campaign_id=project.id,
+            user_id=user.id,
+            role_id=role.id,
+            is_active=True,
+            assigned_by=current_user.id,
+        )
+        db.add(membership)
+        action = "member.assign"
+    db.commit()
+    db.refresh(membership)
+    audit_service.write_audit(
+        action=action,
+        target_type="project_membership",
+        target_ref=membership.id,
+        actor=current_user,
+        after={
+            "campaign_id": project.id,
+            "campaign_code": project.campaign_id,
+            "username": user.username,
+            "role_code": role.code,
+            "is_active": True,
+        },
+        risk="high",
+        request=http_request,
+    )
+    return {
+        "id": membership.id,
+        "campaign_id": membership.campaign_id,
+        "campaign_code": project.campaign_id,
+        "username": user.username,
+        "role_code": role.code,
+        "is_active": bool(membership.is_active),
+    }
+
+
+@router.patch("/members/{membership_id}")
+async def update_member_status(
+    membership_id: str,
+    request_body: MemberStatusRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """启用 / 停用项目成员关系。停用后该用户立即失去这个项目的访问权。"""
+    require_superadmin(AuthzContext(db=db, user=current_user))
+    membership = db.get(ProjectMemberships, membership_id)
+    if membership is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目成员关系不存在")
+    before = bool(membership.is_active)
+    membership.is_active = bool(request_body.is_active)
+    membership.assigned_by = current_user.id
+    db.add(membership)
+    db.commit()
+    db.refresh(membership)
+    audit_service.write_audit(
+        action="member.status",
+        target_type="project_membership",
+        target_ref=membership.id,
+        actor=current_user,
+        before={"is_active": before},
+        after={"is_active": bool(membership.is_active)},
+        risk="high",
+        request=http_request,
+    )
+    return {"id": membership.id, "is_active": bool(membership.is_active)}
+
+
+@router.delete("/members/{membership_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_member(
+    membership_id: str,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """移除项目成员关系（物理删除分配记录；停用请用 PATCH）。"""
+    require_superadmin(AuthzContext(db=db, user=current_user))
+    membership = db.get(ProjectMemberships, membership_id)
+    if membership is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目成员关系不存在")
+    snapshot = {
+        "campaign_id": membership.campaign_id,
+        "user_id": membership.user_id,
+        "role_id": membership.role_id,
+    }
+    db.delete(membership)
+    db.commit()
+    audit_service.write_audit(
+        action="member.remove",
+        target_type="project_membership",
+        target_ref=membership_id,
+        actor=current_user,
+        before=snapshot,
+        risk="high",
+        request=http_request,
+    )
+    return

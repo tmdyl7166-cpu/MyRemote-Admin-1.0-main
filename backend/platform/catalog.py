@@ -696,13 +696,23 @@ def _module_payload(module: Dict[str, Any], endpoint_index: Dict[str, Dict[str, 
     }
 
 
-def build_catalog(db: Session, user: Any) -> Dict[str, Any]:
+def build_catalog(db: Session, user: Any, include_row_counts: bool = True) -> Dict[str, Any]:
+    """平台结构目录。
+
+    `include_row_counts=False`（非全局管理员）时不返回各表的全库行数，
+    只回答"表是否存在"，避免通过行数推断其他项目的数据量；
+    目录本身是全局静态知识（接口/表/模块声明），登录即可读。
+    """
     visible, viewer_note = viewer_workspaces(user)
     endpoint_index, active_endpoint_count = _active_endpoint_index(db)
     all_tables: List[str] = []
     for module in MODULES:
         all_tables.extend(module["tables"])
     table_facts = _table_facts(db, all_tables)
+    if not include_row_counts:
+        for fact in table_facts.values():
+            fact["rows"] = None
+            fact["rows_hidden_reason"] = "非全局管理员不展示全库行数（项目级统计请按项目查询）"
 
     modules = [
         _module_payload(module, endpoint_index, table_facts)

@@ -17,7 +17,7 @@ import ssl
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 from urllib.parse import urlparse
 
 from sqlalchemy.orm import Session
@@ -457,15 +457,24 @@ def authorize(db: Session, target_ref: str, *, data_categories: Optional[List[st
     }
 
 
-def build_overview(db: Session) -> Dict[str, Any]:
-    targets = db.query(RangeTargets).order_by(RangeTargets.created_at.desc()).all()
+def build_overview(db: Session, campaign_ids: Optional[Set[str]] = None) -> Dict[str, Any]:
+    """靶场总览。`campaign_ids=None` 表示全局（超级管理员），否则只统计这些项目下的目标。"""
+    query = db.query(RangeTargets)
+    if campaign_ids is not None:
+        query = query.filter(RangeTargets.project_id.in_(campaign_ids))
+    targets = query.order_by(RangeTargets.created_at.desc()).all()
     by_type: Dict[str, int] = {}
     by_status: Dict[str, int] = {}
     for target in targets:
         by_type[target.target_type] = by_type.get(target.target_type, 0) + 1
         by_status[target.connection_status] = by_status.get(target.connection_status, 0) + 1
 
-    recent_checks = db.query(RangeChecks).order_by(RangeChecks.created_at.desc()).limit(10).all()
+    check_query = db.query(RangeChecks)
+    if campaign_ids is not None:
+        check_query = check_query.filter(
+            RangeChecks.target_id.in_([t.id for t in targets])
+        )
+    recent_checks = check_query.order_by(RangeChecks.created_at.desc()).limit(10).all()
     active = next((t for t in targets if t.is_active), None)
 
     return {
@@ -492,11 +501,19 @@ def build_overview(db: Session) -> Dict[str, Any]:
     }
 
 
-def observer_summary(db: Session) -> Dict[str, Any]:
+def observer_summary(db: Session, campaign_ids: Optional[Set[str]] = None) -> Dict[str, Any]:
     """观察方自然语言摘要：每个句子都由真实计数拼出，没有数据就说没有。"""
-    targets = db.query(RangeTargets).all()
-    checks = db.query(RangeChecks).all()
-    campaigns = db.query(TestCampaigns).all()
+    target_query = db.query(RangeTargets)
+    campaign_query = db.query(TestCampaigns)
+    if campaign_ids is not None:
+        target_query = target_query.filter(RangeTargets.project_id.in_(campaign_ids))
+        campaign_query = campaign_query.filter(TestCampaigns.id.in_(campaign_ids))
+    targets = target_query.all()
+    campaigns = campaign_query.all()
+    check_query = db.query(RangeChecks)
+    if campaign_ids is not None:
+        check_query = check_query.filter(RangeChecks.target_id.in_([t.id for t in targets]))
+    checks = check_query.all()
     sentences: List[str] = []
 
     if not targets:

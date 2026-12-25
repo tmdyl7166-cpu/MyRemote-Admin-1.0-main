@@ -9,6 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, sta
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from backend.core.authz import AuthzContext, ensure_range_target_access, get_authz
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import RangeTargets, Users
@@ -58,7 +59,10 @@ def _to_http(exc: registry.RangeError) -> HTTPException:
 
 @router.get("/overview")
 def range_overview(db: Session = Depends(get_db), user: Users = Depends(get_current_user)):
-    return registry.build_overview(db)
+    """靶场总览：统计口径与列表同源，都按当前用户的有效项目成员关系过滤。"""
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("range.read")
+    return registry.build_overview(db, campaign_ids=ctx.campaign_ids)
 
 
 @router.get("/targets")
@@ -70,15 +74,22 @@ def list_targets(
     project_id: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
 ):
-    items = db.query(RangeTargets).order_by(RangeTargets.created_at.desc()).all()
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("range.read")
+    # 项目范围在 SQL 阶段过滤：传其他项目 ID 无法扩大范围
+    query = db.query(RangeTargets)
+    allowed = ctx.campaign_ids
+    if allowed is not None:
+        query = query.filter(RangeTargets.project_id.in_(allowed))
     if target_type:
-        items = [t for t in items if t.target_type == target_type]
+        query = query.filter(RangeTargets.target_type == target_type)
     if connection_status:
-        items = [t for t in items if t.connection_status == connection_status]
+        query = query.filter(RangeTargets.connection_status == connection_status)
     if project_id:
-        items = [t for t in items if t.project_id == project_id]
-    items = items[:limit]
-    return {"total": len(items), "items": [registry.target_to_dict(t) for t in items]}
+        query = query.filter(RangeTargets.project_id == project_id)
+    total = query.count()
+    items = query.order_by(RangeTargets.created_at.desc()).limit(limit).all()
+    return {"total": total, "items": [registry.target_to_dict(t) for t in items]}
 
 
 @router.post("/targets", status_code=status.HTTP_201_CREATED)
@@ -88,6 +99,14 @@ def create_target(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
+    # 目标创建：必须归属自己有 range.manage 权限的项目（project_id 由服务端校验，不信客户端）
+    ctx = AuthzContext(db=db, user=user)
+    if not payload.project_id:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="range target 必须归属一个项目（project_id 必填）",
+        )
+    payload.project_id = ctx.ensure_project(payload.project_id, "range.manage").id
     try:
         target = registry.create_target(db, payload.model_dump(), actor=user.username)
     except registry.RangeError as exc:
@@ -106,11 +125,9 @@ def create_target(
 
 @router.get("/targets/{target_ref}")
 def get_target(target_ref: str, db: Session = Depends(get_db), user: Users = Depends(get_current_user)):
-    try:
-        target = registry.get_target(db, target_ref)
-    except registry.RangeError as exc:
-        raise _to_http(exc)
-    checks = registry.list_checks(db, target_ref, limit=10)
+    ctx = AuthzContext(db=db, user=user)
+    target = ensure_range_target_access(ctx, target_ref, "range.read")
+    checks = registry.list_checks(db, target.target_ref, limit=10)
     return {**registry.target_to_dict(target, checks=checks), "checks": [registry._check_to_dict(c) for c in checks]}
 
 
@@ -122,6 +139,8 @@ def update_target(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
+    ctx = AuthzContext(db=db, user=user)
+    ensure_range_target_access(ctx, target_ref, "range.manage")
     try:
         target = registry.update_target(db, target_ref, payload.model_dump(exclude_unset=True), actor=user.username)
     except registry.RangeError as exc:
@@ -145,6 +164,8 @@ def activate_target(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
+    ctx = AuthzContext(db=db, user=user)
+    ensure_range_target_access(ctx, target_ref, "range.manage")
     try:
         target = registry.activate_target(db, target_ref, actor=user.username)
     except registry.RangeError as exc:
@@ -169,6 +190,8 @@ def check_target(
     user: Users = Depends(get_current_user),
 ):
     """真实连通检查：DNS / TCP / TLS / HTTP，结果写入 range_checks 并更新目标状态。"""
+    ctx = AuthzContext(db=db, user=user)
+    ensure_range_target_access(ctx, target_ref, "range.manage")
     try:
         check, target = registry.run_check(db, target_ref, actor=user.username)
     except registry.RangeError as exc:
@@ -192,8 +215,10 @@ def list_target_checks(
     user: Users = Depends(get_current_user),
     limit: int = Query(20, ge=1, le=100),
 ):
+    ctx = AuthzContext(db=db, user=user)
+    target = ensure_range_target_access(ctx, target_ref, "range.read")
     try:
-        checks = registry.list_checks(db, target_ref, limit=limit)
+        checks = registry.list_checks(db, target.target_ref, limit=limit)
     except registry.RangeError as exc:
         raise _to_http(exc)
     return {"items": [registry._check_to_dict(c) for c in checks]}
@@ -206,6 +231,8 @@ def authorize_target(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
+    ctx = AuthzContext(db=db, user=user)
+    ensure_range_target_access(ctx, target_ref, "range.read")
     try:
         return registry.authorize(db, target_ref, data_categories=(payload.data_categories if payload else None))
     except registry.RangeError as exc:
@@ -214,4 +241,6 @@ def authorize_target(
 
 @router.get("/observer-summary")
 def observer_summary(db: Session = Depends(get_db), user: Users = Depends(get_current_user)):
-    return registry.observer_summary(db)
+    ctx = AuthzContext(db=db, user=user)
+    ctx.require("range.read")
+    return registry.observer_summary(db, campaign_ids=ctx.campaign_ids)

@@ -7,7 +7,19 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, String, Text, Boolean, Integer, DateTime, Float, JSON, ForeignKey, func
+from sqlalchemy import (
+    Column,
+    String,
+    Text,
+    Boolean,
+    Integer,
+    DateTime,
+    Float,
+    JSON,
+    ForeignKey,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.orm import relationship
 
 from backend.db.base import Base
@@ -52,18 +64,31 @@ class Users(Base):
 
 
 class Roles(Base):
-    """角色表"""
+    """角色表
+
+    迁移 0024 增补（四身份正式建模）：
+    - `code`：稳定的系统角色代码 `superadmin / redteam / blueteam / observer`，
+      业务判断只认 code，不认可改的显示名 `name`。
+    - `scope`：`GLOBAL` 只用于 superadmin（全局身份）；`PROJECT` 用于
+      redteam / blueteam / observer（项目级身份，靠 project_memberships 分配）。
+    """
     __tablename__ = "roles"
 
     id = Column(String, primary_key=True, default=_new_uuid)
     name = Column(String, unique=True, nullable=False, index=True)
     description = Column(Text, nullable=True)
     is_system_role = Column(Boolean, default=False, nullable=False)
+    # 迁移 0024：系统角色代码与作用域（可空，兼容历史数据；种子数据会回填）
+    code = Column(String(40), unique=True, nullable=True, index=True)
+    scope = Column(String(20), nullable=False, default="PROJECT")
 
     user_roles = relationship("UserRoles", back_populates="role", cascade="all, delete-orphan")
+    permissions = relationship(
+        "RolePermissions", back_populates="role", cascade="all, delete-orphan"
+    )
 
     def __repr__(self):
-        return f"<Role {self.name}>"
+        return f"<Role {self.code or self.name}>"
 
 
 class Permissions(Base):
@@ -75,12 +100,32 @@ class Permissions(Base):
     codename = Column(String, unique=True, nullable=False, index=True)
     description = Column(Text, nullable=True)
 
+    roles = relationship("RolePermissions", back_populates="permission", cascade="all, delete-orphan")
+
     def __repr__(self):
         return f"<Permission {self.codename}>"
 
 
+class RolePermissions(Base):
+    """角色-权限关联表（迁移 0024 新建）
+
+    历史三张表（roles / user_roles / permissions）之间**没有**角色到权限的关联，
+    只有"用户挂角色"和"权限独立存在"两段，无法表达 RBAC。本表补上这一段。
+    """
+    __tablename__ = "role_permissions"
+
+    role_id = Column(String, ForeignKey("roles.id", ondelete="CASCADE"), primary_key=True)
+    permission_id = Column(
+        String, ForeignKey("permissions.id", ondelete="CASCADE"), primary_key=True
+    )
+    granted_at = Column(DateTime, default=_utcnow, nullable=False)
+
+    role = relationship("Roles", back_populates="permissions")
+    permission = relationship("Permissions", back_populates="roles")
+
+
 class UserRoles(Base):
-    """用户-角色关联表"""
+    """用户-角色关联表（全局角色，如 superadmin）"""
     __tablename__ = "user_roles"
 
     user_id = Column(String, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
@@ -89,6 +134,44 @@ class UserRoles(Base):
 
     user = relationship("Users", back_populates="roles")
     role = relationship("Roles", back_populates="user_roles")
+
+
+class ProjectMemberships(Base):
+    """项目成员关系（迁移 0024 新建）
+
+    身份（角色）与项目分开：同一个用户可以在项目 A 是 redteam、项目 B 是
+    blueteam、项目 C 是 observer。访问范围 = 有效成员关系指向的项目。
+
+    - `campaign_id` → `test_campaigns.id`（项目内部 id）
+    - `role_id` 只允许 `roles.scope='PROJECT'`（superadmin 不走这张表）
+    - `is_active=False` 的成员关系立即失去访问权
+    """
+    __tablename__ = "project_memberships"
+    __table_args__ = (
+        UniqueConstraint("campaign_id", "user_id", "role_id", name="uq_project_membership"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    campaign_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(
+        String, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    role_id = Column(
+        String, ForeignKey("roles.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    is_active = Column(Boolean, default=True, nullable=False)
+    assigned_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+    campaign = relationship("TestCampaigns")
+    user = relationship("Users", foreign_keys=[user_id])
+    role = relationship("Roles")
+
+    def __repr__(self):
+        return f"<ProjectMembership {self.campaign_id}:{self.user_id}>"
 
 
 # --- 项目 / 任务 / 环境 ---

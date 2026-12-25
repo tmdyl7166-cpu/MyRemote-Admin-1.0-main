@@ -28,15 +28,26 @@ def emit(
     return row
 
 
-def recent(db: Session, limit: int = 50, device_ref: Optional[str] = None) -> List[Dict[str, Any]]:
-    query = select(LabEvents).order_by(LabEvents.created_at.desc()).limit(limit)
-    rows = db.scalars(query).all()
-    refs = {d.id: d.device_ref for d in db.scalars(select(LabDevices)).all()}
+def recent(
+    db: Session,
+    limit: int = 50,
+    device_ref: Optional[str] = None,
+    device_ids: Optional[set] = None,
+) -> List[Dict[str, Any]]:
+    """最近事件。`device_ids` 为可访问设备 id 集合（None=全局），过滤在 SQL 阶段完成。"""
+    query = select(LabEvents)
+    if device_ids is not None:
+        query = query.where(LabEvents.device_id.in_(device_ids))
     if device_ref:
-        target = next((row for row in db.scalars(select(LabDevices)).all() if row.device_ref == device_ref), None)
+        target = next(
+            (row for row in db.scalars(select(LabDevices)).all() if row.device_ref == device_ref),
+            None,
+        )
         if target is None:
             return []
-        rows = [row for row in rows if row.device_id == target.id]
+        query = query.where(LabEvents.device_id == target.id)
+    rows = db.scalars(query.order_by(LabEvents.created_at.desc()).limit(limit)).all()
+    refs = {d.id: d.device_ref for d in db.scalars(select(LabDevices)).all()}
     return [
         {
             "event_type": row.event_type,
