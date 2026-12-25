@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Alert, Button, Descriptions, Space, Spin, Table, Tag, Typography } from 'antd'
-import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons'
+import { ArrowLeftOutlined, AppstoreAddOutlined, ReloadOutlined } from '@ant-design/icons'
 import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import PanelCard from '../components/PanelCard'
+import InfoCategoryTree from '../components/InfoCategoryTree'
 import { errorMessage } from '../services/http'
 import {
   CAPABILITY_STATUS_COLOR,
   RESULT_STATUS_COLOR,
   SENSITIVITY_COLOR,
+  getInfoCapabilities,
   getInfoCategory,
   type InfoCategoryDetail,
+  type InfoCategorySummary,
   type InfoRecord,
 } from '../services/infoCapability'
 
@@ -18,6 +21,7 @@ export default function RedteamInfoCategoryPage() {
   const { key = '' } = useParams()
   const navigate = useNavigate()
   const [data, setData] = useState<InfoCategoryDetail | null>(null)
+  const [categories, setCategories] = useState<InfoCategorySummary[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -25,7 +29,9 @@ export default function RedteamInfoCategoryPage() {
     if (!key) return
     setLoading(true)
     try {
-      setData(await getInfoCategory(key))
+      const [detail, overview] = await Promise.all([getInfoCategory(key), getInfoCapabilities()])
+      setData(detail)
+      setCategories(overview.categories)
       setError(null)
     } catch (err) {
       setError(errorMessage(err))
@@ -61,7 +67,13 @@ export default function RedteamInfoCategoryPage() {
 
       <Spin spinning={loading}>
         {data ? (
-          <>
+          <div className="info-layout">
+            <InfoCategoryTree
+              categories={categories}
+              activeKey={data.key}
+              onSelect={(next) => navigate(`/redteam/info-capabilities/${next}`)}
+            />
+            <div>
             <Alert
               type="warning"
               showIcon
@@ -237,7 +249,58 @@ export default function RedteamInfoCategoryPage() {
                 {data.next_step}
               </Typography.Paragraph>
             </PanelCard>
-          </>
+
+            {data.platform_profiles && data.platform_profiles.length > 0 && (
+              <PanelCard title="跨平台软件档案（这一类信息的子区域）" hint="Android / iOS / Windows 共用一套字段，不建三套模块">
+                <Table
+                  rowKey="platform"
+                  size="small"
+                  pagination={false}
+                  dataSource={data.platform_profiles}
+                  columns={[
+                    { title: '平台', dataIndex: 'platform', width: 110, render: (value: string) => <Tag color="blue">{value}</Tag> },
+                    {
+                      title: '文件类型',
+                      dataIndex: 'package_types',
+                      width: 200,
+                      render: (values: string[]) => (
+                        <Space size={4} wrap>
+                          {values.map((value) => (
+                            <Tag key={value} className="mono">{value}</Tag>
+                          ))}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: '平台专属字段',
+                      dataIndex: 'fields',
+                      render: (fields: { key: string; label: string }[]) => (
+                        <Space size={[4, 4]} wrap>
+                          {fields.map((field) => (
+                            <Tag key={field.key}>{field.label}</Tag>
+                          ))}
+                        </Space>
+                      ),
+                    },
+                    {
+                      title: '构建状态',
+                      dataIndex: 'status_label',
+                      width: 100,
+                      render: (value: string) => <Tag color="gold">{value}</Tag>,
+                    },
+                  ]}
+                />
+                <Button
+                  style={{ marginTop: 10 }}
+                  icon={<AppstoreAddOutlined />}
+                  onClick={() => navigate('/redteam/software-library')}
+                >
+                  打开跨平台软件档案
+                </Button>
+              </PanelCard>
+            )}
+            </div>
+          </div>
         ) : null}
       </Spin>
     </div>

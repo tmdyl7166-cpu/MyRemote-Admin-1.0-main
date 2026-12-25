@@ -1,6 +1,21 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Avatar, Badge, Breadcrumb, Button, Dropdown, Layout, Menu, Popover, Space, Tag, Tooltip, Typography, type MenuProps } from 'antd'
+import {
+  Avatar,
+  Badge,
+  Breadcrumb,
+  Button,
+  Dropdown,
+  Layout,
+  Menu,
+  Popover,
+  Segmented,
+  Space,
+  Tag,
+  Tooltip,
+  Typography,
+  type MenuProps,
+} from 'antd'
 import {
   BellOutlined,
   CheckCircleOutlined,
@@ -8,6 +23,7 @@ import {
   DashboardOutlined,
   DisconnectOutlined,
   ExperimentOutlined,
+  EyeOutlined,
   GlobalOutlined,
   LogoutOutlined,
   MailOutlined,
@@ -20,7 +36,17 @@ import {
   ToolOutlined,
   UserOutlined,
 } from '@ant-design/icons'
-import { NAV_GROUPS, NAV_ITEMS, findNavByPath, navItemsOfGroup, type NavGroupKey, type NavItem } from '../config/navigation'
+import {
+  NAV_SECTIONS,
+  findGroupByKey,
+  findNavByPath,
+  findSubGroup,
+  navItemsOfGroup,
+  type NavGroup,
+  type NavGroupKey,
+  type NavItem,
+} from '../config/navigation'
+import { IDENTITIES, IDENTITY_BY_KEY, identityOfUser, type IdentityKey } from '../config/identities'
 import { describeUserRole, isAdminUser, useAuth } from '../contexts/AuthContext'
 import { useBackend } from '../contexts/BackendContext'
 import DataSourceTag from '../components/DataSourceTag'
@@ -32,6 +58,7 @@ const { Header, Content, Sider } = Layout
 
 type Lang = 'zh' | 'en'
 const LANG_KEY = 'art_ui_lang'
+const IDENTITY_KEY = 'art_identity_view'
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -42,6 +69,19 @@ export default function AdminLayout() {
   const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'zh'))
   const [notifications, setNotifications] = useState<ApiTaskEvent[]>([])
   const [notificationsError, setNotificationsError] = useState<string | null>(null)
+
+  const isAdmin = isAdminUser(session?.user)
+  const accountIdentity = identityOfUser(session?.user)
+  const [identityView, setIdentityView] = useState<IdentityKey>(() => {
+    const stored = localStorage.getItem(IDENTITY_KEY) as IdentityKey | null
+    if (stored && IDENTITY_BY_KEY[stored]) return stored
+    return identityOfUser(session?.user)
+  })
+
+  useEffect(() => {
+    // 账号变化（重新登录）后，身份视图跟随账号推断结果，避免残留上一个账号的选择
+    if (!isAdmin) setIdentityView(accountIdentity)
+  }, [isAdmin, accountIdentity])
 
   useEffect(() => {
     let cancelled = false
@@ -60,13 +100,26 @@ export default function AdminLayout() {
     }
   }, [location.pathname])
 
-  const currentNav = findNavByPath(location.pathname) ?? NAV_ITEMS[0]
+  const currentNav = findNavByPath(location.pathname) ?? findNavByPath('/control/overview')!
   const label = (item: NavItem) => (lang === 'zh' ? item.labelZh : item.labelEn)
-  const groupOf = (groupKey: string) => NAV_GROUPS.find((x) => x.key === groupKey)
-  const groupLabel = (groupKey: string) => {
-    const g = groupOf(groupKey)
-    if (!g) return groupKey
-    return `${g.code} ${lang === 'zh' ? g.labelZh : g.labelEn}`
+  const groupLabel = (group: NavGroup) => `${group.code} ${lang === 'zh' ? group.labelZh : group.labelEn}`
+  const subGroupLabel = (nameZh: string, nameEn: string) => (lang === 'zh' ? nameZh : nameEn)
+
+  const profile = IDENTITY_BY_KEY[identityView] ?? IDENTITY_BY_KEY.superadmin
+  const visibleGroups = useMemo(
+    () => NAV_SECTIONS.filter((group) => profile.workspaces.includes(group.key)),
+    [profile],
+  )
+
+  const toggleIdentity = (value: IdentityKey) => {
+    setIdentityView(value)
+    localStorage.setItem(IDENTITY_KEY, value)
+    const target = IDENTITY_BY_KEY[value]
+    // 当前页面不在新身份的可见范围内时，落到该身份的默认首页
+    const currentGroup = findGroupByKey(currentNav.group)
+    if (currentGroup && !target.workspaces.includes(currentGroup.key)) {
+      navigate(target.home)
+    }
   }
 
   const toggleLang = () => {
@@ -81,35 +134,85 @@ export default function AdminLayout() {
     blueteam: <RadarChartOutlined />,
     tools: <ToolOutlined />,
     range: <CloudServerOutlined />,
+    observer: <EyeOutlined />,
   }
 
-  // 五个业务工作区做成可折叠子菜单（收起侧边栏时自动变成悬浮侧拉窗）
-  const menuItems = useMemo<MenuProps['items']>(
-    () =>
-      NAV_GROUPS.map((group) => ({
+  // 工作区 → 二级分组 → 页面（三级菜单）；收起侧边栏时 Ant Design 自动变成悬浮侧拉窗
+  const menuItems = useMemo<MenuProps['items']>(() => {
+    const workspaceMenus = visibleGroups
+      .filter((group) => group.isWorkspace)
+      .map((group) => ({
         key: group.key,
         icon: groupIcon[group.key],
-        label: collapsed ? (lang === 'zh' ? group.labelZh : group.labelEn) : `${group.code} ${lang === 'zh' ? group.labelZh : group.labelEn}`,
+        label: collapsed ? subGroupLabel(group.labelZh, group.labelEn) : groupLabel(group),
+        title: group.summary,
+        children: group.subgroups
+          .map((subgroup) => {
+            const items = navItemsOfGroup(group.key).filter((item) => item.sub === subgroup.key)
+            if (!items.length) return null
+            // 只有一个页面且分组名与页面名一致的，直接平铺，避免无意义的第三层
+            if (items.length === 1 && group.subgroups.length === 1) {
+              return items.map((item) => ({ key: item.path, icon: item.icon, label: label(item), title: item.description }))
+            }
+            return {
+              key: `sub:${group.key}/${subgroup.key}`,
+              label: (
+                <span>
+                  <span className="nav-sub-code">{subgroup.code}</span>
+                  {subGroupLabel(subgroup.labelZh, subgroup.labelEn)}
+                </span>
+              ),
+              title: subgroup.summary,
+              children: items.map((item) => ({
+                key: item.path,
+                icon: item.icon,
+                label: (
+                  <span>
+                    {label(item)}
+                    {item.preview ? <span className="nav-preview-dot" title="仅界面预览" /> : null}
+                  </span>
+                ),
+                title: item.description,
+              })),
+            }
+          })
+          .filter(Boolean),
+      }))
+
+    const observerMenu = visibleGroups
+      .filter((group) => !group.isWorkspace)
+      .map((group) => ({
+        key: group.key,
+        icon: groupIcon[group.key],
+        label: collapsed ? subGroupLabel(group.labelZh, group.labelEn) : `${group.code} · ${lang === 'zh' ? group.labelZh : group.labelEn}`,
+        title: group.summary,
         children: navItemsOfGroup(group.key).map((item) => ({
           key: item.path,
           icon: item.icon,
           label: label(item),
           title: item.description,
         })),
-      })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [lang, collapsed],
-  )
+      }))
 
-  // 当前工作区默认展开，切页面时保持在展开状态
-  const [openKeys, setOpenKeys] = useState<string[]>([currentNav.group])
+    return [...workspaceMenus, { type: 'divider' as const }, ...observerMenu]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lang, collapsed, visibleGroups])
+
+  const currentGroup = findGroupByKey(currentNav.group)
+  const currentSubGroup = findSubGroup(currentNav)
+
+  // 当前工作区 + 二级分组默认展开
+  const [openKeys, setOpenKeys] = useState<string[]>([
+    currentNav.group,
+    `sub:${currentNav.group}/${currentNav.sub}`,
+  ])
   useEffect(() => {
-    setOpenKeys((prev) => (prev.includes(currentNav.group) ? prev : [...prev, currentNav.group]))
-  }, [currentNav.group])
+    const need = [currentNav.group, `sub:${currentNav.group}/${currentNav.sub}`]
+    setOpenKeys((prev) => Array.from(new Set([...prev, ...need])))
+  }, [currentNav.group, currentNav.sub])
 
   const unread = notifications.length
   const roleLabel = describeUserRole(session?.user)
-  const isAdmin = isAdminUser(session?.user)
 
   const notificationContent = (
     <div style={{ width: 360 }}>
@@ -165,13 +268,13 @@ export default function AdminLayout() {
 
   return (
     <Layout className="art-layout">
-      <Sider className="art-sider" width={248} collapsedWidth={72} collapsible collapsed={collapsed} trigger={null}>
+      <Sider className="art-sider" width={264} collapsedWidth={72} collapsible collapsed={collapsed} trigger={null}>
         <div className="art-logo">
           <span className="art-logo-mark">ART</span>
           {!collapsed && (
             <span className="art-logo-text">
-              <span className="art-logo-title">夜灵 AI 全球攻防</span>
-              <span className="art-logo-sub">安全攻防模拟与防御验证</span>
+              <span className="art-logo-title">MyRemote-Admin</span>
+              <span className="art-logo-sub">安全测试与攻防管理系统</span>
             </span>
           )}
         </div>
@@ -182,7 +285,11 @@ export default function AdminLayout() {
           openKeys={collapsed ? undefined : openKeys}
           onOpenChange={(keys) => setOpenKeys(keys as string[])}
           items={menuItems}
-          onClick={({ key }) => navigate(String(key))}
+          onClick={({ key }) => {
+            // 二级分组本身不是页面，点了只展开/收起
+            if (String(key).startsWith('sub:')) return
+            navigate(String(key))
+          }}
           style={{ background: 'transparent', borderInlineEnd: 'none', paddingTop: 8 }}
         />
         {!collapsed && (
@@ -199,13 +306,40 @@ export default function AdminLayout() {
               <Tag color="blue" style={{ marginLeft: 4, fontWeight: 400 }}>
                 {currentNav.labelEn}
               </Tag>
+              {currentNav.preview && (
+                <Tag color="gold" style={{ fontWeight: 400 }}>
+                  仅界面预览
+                </Tag>
+              )}
             </span>
             <Breadcrumb
-              items={[{ title: groupLabel(currentNav.group) }, { title: label(currentNav) }]}
+              items={[
+                { title: currentGroup ? groupLabel(currentGroup) : 'MyRemote-Admin' },
+                ...(currentSubGroup
+                  ? [{ title: `${currentSubGroup.code} ${subGroupLabel(currentSubGroup.labelZh, currentSubGroup.labelEn)}` }]
+                  : []),
+                { title: label(currentNav) },
+              ]}
               style={{ fontSize: 12 }}
             />
           </div>
           <div className="art-header-right">
+            {isAdmin ? (
+              <Tooltip title={`${profile.duty}（身份视图只过滤界面，权限仍由后端判定）`}>
+                <Segmented
+                  size="small"
+                  value={identityView}
+                  onChange={(value) => toggleIdentity(value as IdentityKey)}
+                  options={IDENTITIES.map((item) => ({ label: item.labelZh, value: item.key }))}
+                />
+              </Tooltip>
+            ) : (
+              <Tooltip title={profile.duty}>
+                <Tag color={profile.writeAccess ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
+                  {profile.labelZh}
+                </Tag>
+              </Tooltip>
+            )}
             <Button
               type="text"
               icon={collapsed ? <MenuUnfoldOutlined /> : <MenuFoldOutlined />}
@@ -222,9 +356,9 @@ export default function AdminLayout() {
                 {checking ? '检测后端…' : backend.connected ? '后端已连接' : '后端未连接'}
               </Tag>
             </Tooltip>
-            <Tooltip title={isAdmin ? '当前身份可执行管理操作' : '观察者只能查看，所有写操作会被后端拒绝（403）'}>
+            <Tooltip title={isAdmin ? '当前身份可执行管理操作' : '观察方只能查看，所有写操作会被后端拒绝（403）'}>
               <Tag color={isAdmin ? 'blue' : 'gold'} style={{ marginInlineEnd: 0 }}>
-                {isAdmin ? '管理员' : '观察者只读'}
+                {isAdmin ? '管理员' : '观察方只读'}
               </Tag>
             </Tooltip>
             <Tooltip title="切换菜单语言（中文 / English）">
@@ -253,7 +387,16 @@ export default function AdminLayout() {
             <div className="demo-banner info" style={{ marginBottom: 12 }}>
               <SafetyCertificateOutlined />
               <div>
-                当前为<b>观察者（只读）</b>身份：可查看项目、环境、任务、执行过程、证据与报告，但不能修改配置、管理凭据、上传工具、连接服务器或启动任务。写操作由后端统一拒绝（403），前端隐藏入口只是体验优化。
+                当前为<b>观察方（只读）</b>身份：可查看项目、环境、任务、执行过程、证据与报告，但不能修改配置、管理凭据、上传工具、连接服务器或启动任务。写操作由后端统一拒绝（403），前端隐藏入口只是体验优化。
+              </div>
+            </div>
+          )}
+          {session && isAdmin && identityView !== 'superadmin' && (
+            <div className="demo-banner info" style={{ marginBottom: 12 }}>
+              <EyeOutlined />
+              <div>
+                正在以<b>{profile.labelZh}</b>身份视图浏览：侧边栏只显示该身份负责的工作区（{profile.duty}）。
+                这是界面过滤，不是权限变更——当前账号的后端权限没有变化。
               </div>
             </div>
           )}

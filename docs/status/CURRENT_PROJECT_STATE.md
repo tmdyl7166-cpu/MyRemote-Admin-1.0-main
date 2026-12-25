@@ -21,9 +21,9 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 |---|---|---|
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **142**（含平台结构 2 条、红方活动台账 1 条、自动批准策略 2 条、远程靶场 3 条 path、信息获取能力 3 条） |
 | 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0023_info_capability`；`verify` → at head，exit 0；库中 **44 张表**（`0022` 建 `range_targets`/`range_checks`，`0023` 建 `info_capability_records`，升级前自动备份 `test_database.db.bak-20261225132226`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 14 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`lab_devices` 1 行、`test_campaigns` 1 行、`range_targets` 2 行、`range_checks` 2 行、`task_approvals` 4 行、`evidence_records` 4 行、**`info_capability_records` 0 行（只建结构，无采集器）**；`api_endpoints` 168 / `audit_log` 含 `range.*` 4 行 |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **332 passed, 0 failed**(274.63s，2026-12-25 信息获取能力批次实测；新增 `test_range_registry.py` 11 条、`test_info_capability.py` 10 条，迁移/端点总数/模块总数断言同步为 0023 / 168 / 59；`p3_pytest.log`) |
-| 前端测试 | 通过 | `npx vitest run` → **68 passed / 11 files**（441.66s，新增 `range.test.tsx` 8 条、`infoCapability.test.tsx` 5 条；`p3_vitest.log`）。**说明**：与后端 pytest 并行跑会 `Failed to start forks worker`，必须串行 |
-| 前端构建 | 通过 | `npm run build` 生成 dist（**24.98s**）；`npx tsc --noEmit` exit 0 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **332 passed, 0 failed**(292.99s，2026-12-25 FRONT-09/10 批次复跑；`p5_pytest.log`。上一批 274.63s / `p3_pytest.log` 同为 332 passed) |
+| 前端测试 | 通过 | `npx vitest run` → **12 files / 81 passed**（533.85s，2026-12-25 FRONT-09 批次实测，新增 `frontendIa.test.tsx` 13 条；`p5_vitest2.log`，首跑 `p5_vitest.log` 因机器同时跑 Python 脚本出现 4 个 `Failed to start forks worker`，机器空闲后复跑全绿）。**说明**：与后端 pytest 并行跑会 `Failed to start forks worker`，必须串行 |
+| 前端构建 | 通过 | `npm run build` 生成 dist（**27.61s**，2026-12-25 实测）；`npx tsc --noEmit` exit 0 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，**20 个 REST + 1 个 `/ws`**（无鉴权，仅本机可访问） |
 | 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed / 8.58s**（2026-12-25 复跑）；`/api/tests` 实测已记录 backend / frontend / monitor 三类 |

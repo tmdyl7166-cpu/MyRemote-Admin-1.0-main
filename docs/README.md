@@ -9,12 +9,35 @@
 ```text
 docs/
 ├── README.md               本文档（索引）
+├── frontend/               前端信息架构（唯一正式说明）
+├── api/                    API 架构 / 目录 / 页面映射 / 数据模型 / 时序 / 差距 / 验收（01–07）
 ├── status/                 当前状态、验收、审计、差距（"现在到哪了"）
 ├── planning/               路线、能力定义、部署核心（"接下来做什么"）
 ├── architecture/           架构、数据库、项目描述（"系统是什么"）
 ├── reports/phases/         历史阶段报告（只读存档）
 └── acceptance/             验收截图
 ```
+
+## frontend/ — 前端信息架构
+
+| 文档 | 用途 | 维护要求 |
+|---|---|---|
+| `FRONTEND_INFORMATION_ARCHITECTURE.md` | **前端页面层级 / 导航归属 / 页面状态 / 预览边界唯一权威文档**：五个工作区 + 观察方、四身份视图、12 类信息、测试载体中心、蓝方 8 区域、靶场分组、公共组件、目录与 FRONT-01–10 阶段 | 页面层级或归属变化时更新；禁止再新建第二份"最终前端规划" |
+
+> 归档说明（2026-12-25）：原仓库根目录的 `项目前端界面描述完整说明`、`红方实时内容呈现系统md`、`项目最终效果全说明.md` 已收敛到上述文档，原件移入 `_archive/frontend-legacy-20261225/`（只读）。仓库根目录现在只保留 `README.md`。
+
+## api/ — 接口文档体系
+
+| 文档 | 用途 | 维护方式 |
+|---|---|---|
+| `api/01_API_ARCHITECTURE.md` | 分层、模块前缀、认证与权限闸门、观测体系 | 手写 |
+| `api/02_API_INTERFACE_CATALOG.md` | 168 个已注册操作 / 142 路径完整目录 | **脚本生成，禁止手改** |
+| `api/03_PAGE_API_MAPPING.md` | 页面 ↔ 接口映射与一致性核对 | **脚本生成，禁止手改** |
+| `api/04_DATA_MODEL_AND_FIELD_DICTIONARY.md` | 44 张表、核心对象、状态枚举、12 类信息字段 | 迁移时更新 |
+| `api/05_BUSINESS_FLOWS_AND_SEQUENCES.md` | 项目/任务/设备/载体/红蓝关联的时序 | 流程变更时更新 |
+| `api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md` | 状态分级、预留接口登记、已知缺陷 GAP-01～06 | 每批次更新 |
+| `api/07_API_ACCEPTANCE_AND_INTEGRATION.md` | 可复跑验收命令、权限矩阵、联调顺序 | 验收口径变更时更新 |
+| `api/api_inventory_snapshot.json` | 生成 02/03 的原始快照 | 脚本覆盖 |
 
 ## status/ — 状态与验收
 
@@ -77,6 +100,20 @@ docs/
 | `access-control-20261224.png` | 访问控制页 `/access-control`：5 组平台限制（只读维护 / 要求在线 / 排队上限 / 爬虫页数 / 密码长度）+ 账号表（含普通测试用户） |
 | `operator-account-20261224.png` | 普通用户 `yeling-user`（operator + `permissions=["redteam"]`）登录后可见设备登记与台账 |
 | `readonly-no-permission-20261224.png` | 只读账号打开 `/access-control`：显示「当前账号没有权限」，与 operator 形成能力对比 |
+| `control-overview-20261225.png` | 01 开发与运维控制中心总览（登录后默认落地页 `/control/overview`） |
+| `redteam-overview-20261225.png` | 02 红方工作台总览 |
+| `redteam-info-directory-20261225.png` | 信息获取能力总览：12 类 / **77 字段位** / 九态表 |
+| `info-capability-application-20261225.png` | I09 应用信息详情：10 字段位 + 三平台档案（Android/iOS/Windows 均「未构建」） |
+| `redteam-software-library-20261225.png` | 跨平台软件档案页（APK/AAB、IPA、EXE/DLL/MSI/MSIX 共用一套档案） |
+| `carrier-center-wizard-20261225.png` | 测试载体生成中心五步向导（第 1 步，项目/靶场为真实数据，靶场目标 UNREACHABLE） |
+| `carrier-html-preview-20261225.png` | HTML 载体预览：12 类授权项 + 六态授权口径 + 逐项授权结果 |
+| `carrier-records-20261225.png` | 载体记录：14 字段 / 四组状态（不合并成单一状态） |
+| `carrier-sessions-20261225.png` | 测试会话监控五环节（无数据一律「未回传」） |
+| `blueteam-alerts-20261225.png` | 03 蓝方告警中心窗口（统计位「—」，业务表未建） |
+| `blueteam-verification-20261225.png` | 蓝方防御验证报告（接入真实台账总数，结论「不可判定」） |
+| `observer-five-tabs-20261225.png` | 观察方工作台五页签总览（跨工作区只读） |
+| `observer-blue-tab-20261225.png` | 观察方「蓝方」页签：无任何可观察数据 + 不可判定 |
+| `observer-correlation-tab-20261225.png` | 观察方「红蓝关联」页签：缺蓝方数据时结论一律不可判定 |
 
 ## 阅读顺序建议
 

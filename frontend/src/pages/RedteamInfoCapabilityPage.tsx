@@ -158,9 +158,14 @@ export default function RedteamInfoCapabilityPage() {
         title="信息获取能力"
         subtitle="红方在授权测试环境中理论上具备哪些信息识别、采集、提取和整理能力。本模块只展示能力规划与结果结构：不部署、不运行、不真实收集任何内容。"
         extra={
-          <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>
-            刷新
-          </Button>
+          <Space>
+            <Button icon={<AppstoreOutlined />} onClick={() => navigate('/redteam/software-library')}>
+              跨平台软件档案
+            </Button>
+            <Button icon={<ReloadOutlined />} onClick={() => void load()} loading={loading}>
+              刷新
+            </Button>
+          </Space>
         }
       />
 

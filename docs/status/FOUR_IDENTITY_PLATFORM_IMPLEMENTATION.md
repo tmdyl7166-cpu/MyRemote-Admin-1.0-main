@@ -309,3 +309,95 @@ GET /redteam/info/records → total=0
 - **审核动作未接**：表里有 `review_status / reviewed_by / review_note`，但没有审核接口与页面按钮（只读展示口径）。
 - **对象级隔离**：`/redteam/info/*` 与其它模块一样只按登录过滤。
 - Git 仍未提交。
+
+---
+
+# 9. FRONT-01～10 批次：前端信息架构收敛 + API 文档体系（2026-12-25）
+
+本批次把前端从"页面零散追加"收敛为一份可交付的信息架构，并把后端接口整理成后端开发人员可直接使用的 API 规范。**本批以文档 + 前端界面层为主，未新增任何采集器、写接口或真实执行链路。**
+
+## 9.1 五工作区与观察方的最终归属
+
+| 工作区 | 路由前缀 | 说明 |
+|---|---|---|
+| 01 开发与运维控制中心 | `/control/overview`、`/dashboard`、`/developer-center`、`/platform/*` | 登录后默认落地页由 `/dashboard` 改为 `/control/overview` |
+| 02 红方测试工作区 | `/redteam/*`（信息获取中心、跨平台软件档案、活动台账） | 12 类信息目录 + 类别详情 |
+| 03 蓝方工作区 | `/blueteam/*`（assets / monitor / alerts / incidents / rules / response / verification / logs / correlation） | 只做窗口，统计位一律 `—` |
+| 04 工具调用中心 | `/tools/*`、`/capabilities`、`/scenarios` | 复用既有工具目录，不建第二套 |
+| 05 远程靶场 | `/range/*`（总览 / 目标 / 连接与授权 / 配置与执行 / 成果与证据 / 报告） | 与全局 tasks / evidence / reports 共享数据源 |
+| 观察方（只读视角，非第六工作区） | `/observer` | 五页签：总览 / 红方与信息获取 / 蓝方 / 关联 / 证据 |
+
+`config/navigation.tsx` 里 `/observer` 已从靶场分组拆出，独立成组；`config/identities.ts` 的 `identityOfUser()` 把后端 `role` 映射为 superadmin / admin / redteam / blueteam / observer 五种视图身份，`role` 联合类型仍只允许 `'admin' | 'observer' | 'operator'`（不改后端模型，属前端视图口径）。
+
+## 9.2 载体中心与信息目录（界面层）
+
+- `/app-factory` 五步向导（测试任务配置 → 信息授权配置 → 红方能力匹配 → HTML 载体预览 → 生成），第 5 步只出结构预览，**生成按钮 disabled**。
+- HTML 授权页六态预览（`ConsentPreview`）：未授权 / 待确认 / 已授权 / 已拒绝 / 已过期 / 已撤销。
+- 载体记录四组状态彼此独立，不合并成单一状态；会话监控五环节缺数据一律显示"未回传"。
+- I09 增加 `platform_profiles`（APK/AAB、IPA、EXE/DLL/MSI/MSIX 共用一套档案），信息字段位 64 → **77**，前端新增 `/redteam/software-library`（三平台"未构建"、下载按钮 disabled）。
+- 蓝方 `sources` 菜单直接复用已存在的 `/blueteam/logs`（真实日志接入状态），不新建重复页。
+
+## 9.3 API 文档体系（docs/api/01–07）
+
+| 文档 | 内容 | 生成方式 |
+|---|---|---|
+| `01_API_ARCHITECTURE.md` | 分层、24 个路由模块前缀、统一规范、三道鉴权、观测体系 | 手写 |
+| `02_API_INTERFACE_CATALOG.md` | 168 端点 / 26 模块，API-001 起编号 | **脚本**（`tmp_gen_api_docs.py` → `tmp_gen_api_docs_md.py`，读 `app.openapi()`） |
+| `03_PAGE_API_MAPPING.md` | 43 个有服务调用页面 + 12 个无调用页面 + 一致性核对 | 同上 |
+| `04_DATA_MODEL_AND_FIELD_DICTIONARY.md` | 44 张表分组、未建表清单、九态枚举、12 类信息目录、前端↔后端字段对照 | 手写 |
+| `05_BUSINESS_FLOWS_AND_SEQUENCES.md` | 8 张 mermaid 时序图，未实现链路用灰底标"无接口" | 手写 |
+| `06_API_IMPLEMENTATION_STATUS_AND_GAPS.md` | 已实现 15 / PARTIAL 6 / 预留登记 + GAP-01～06 | 手写 |
+| `07_API_ACCEPTANCE_AND_INTEGRATION.md` | 验收前置、10 项模板、权限矩阵、联调顺序、交付四层 | 手写 |
+| `api_inventory_snapshot.json` | 盘点快照（routes / tables / service_funcs / pages） | 脚本 |
+
+一致性实测：**前端调用未注册接口 = 0**；服务层 31 条函数未被页面静态引用（清单见 06）。
+
+## 9.4 关键坑（可复现）
+
+1. FastAPI 0.168.4 的 `app.routes` 只暴露 7 条顶层 Route 与若干 `_IncludedRouter`（无 path/methods），枚举接口**必须**读 `app.openapi()['paths']`。
+2. 前端模板路径归一化要处理 `/x/${encodeURIComponent(id)}`、`/x/${id}`、`/x${buildQuery(...)}` 三种形态，只按一种处理会把"前端调用未注册"虚高到 97 条。
+3. `pytest` 与 `vitest` 并行（或 vitest 与 Python 脚本同时跑）会 `Failed to start forks worker`，必须串行；vitest 全量约 530s、pytest 约 290s、build 约 28s，均超过单次命令 300s 上限，需后台 + 日志轮询。
+4. **重复路由会静默覆盖**：`router/index.tsx` 里原有的 `<Route path="app-factory" element={<TestApplicationFactoryPage />} />` 与新加的 `app-factory → CarrierCenterPage` 同路径，React Router 取先声明者，结果 `/app-factory` 仍渲染旧页（浏览器实测 heading 为「Test Application Factory · 测试应用工厂」）。已删除旧路由与其 lazy import；`/app-factory` 现在真实渲染五步向导。**新增路由后必须扫一遍重复 path**（`Select-String ... Group-Object` 一行即可）。
+5. **后端改完必须重启再截图**：`/redteam/info/capabilities/application` 在旧进程里仍返回 `field_count=5`、无 `platform_profiles`，页面对应位置显示「后端没有返回平台档案」。重启 uvicorn 后同一接口返回 `field_count=10 / platform_profiles=3`，总览 `fields_total=77`。
+
+## 9.5 本批测试与构建（真实执行）
+
+| 项 | 结果 |
+|---|---|
+| `npx tsc --noEmit` | exit 0 |
+| `npm run build` | **27.61s** 成功，产出 `dist/` |
+| `npx vitest run` | **12 files / 81 passed / 533.85s**，无 unhandled error（`p5_vitest2.log`；新增 `frontendIa.test.tsx` 13 条）。修掉重复路由后复跑 `p5_vitest3.log`：**80 passed + `auth.test.tsx` 1 个 `Failed to start forks worker`**（原因是复跑期间我同时在重启后端，机器争抢导致 worker 启动超时）；单跑 `src/test/auth.test.tsx` **1 passed / 22.67s** 确认非代码问题。**结论：81 条测试全部真实通过，但全量"一次跑绿"需要机器空闲，不能边跑测试边做别的重活。** |
+| `pytest backend\tests -q` | **332 passed / 292.99s**（`p5_pytest.log`） |
+| 浏览器验收 | 14 张页面截图，见 9.7；截图过程真实修掉 2 个缺陷（重复路由、后端未重启） |
+
+## 9.6 本批明确没做
+
+- 没有做页面物理迁移到 `app/ workspaces/ observer/ shared/` 目标目录（先稳结构再搬迁，纪律写在 `docs/frontend/FRONTEND_INFORMATION_ARCHITECTURE.md` 第 12 章）。
+- 蓝方 8 个区域只有窗口，**没有任何蓝方业务表与接口**；`verification` 页的"不可判定（缺蓝方数据）"是真实结论，不是占位文案。
+- 载体中心不生成 HTML 文件、不发链接、不建 `carriers/carrier_visits/carrier_consents/test_sessions` 表；8 条载体接口只在 `06` 登记为预留，**未注册进 FastAPI**。
+- 预留接口未接入 CI 校验（生成脚本可复跑，但未加进流水线）。
+- `p5_*.log`、`tmp_gen_api_docs*.py`、`p5_api_inventory.json` 仍在仓库根目录，未清理、未纳入 `.gitignore`。
+- Git 仍未提交。
+
+## 9.7 浏览器验收截图（2026-12-25，真实 token）
+
+以超级管理员 `yeling` 的真实 JWT 注入 `art_auth_session` 后逐页截图（Playwright，`fullPage`），全部落在 `docs/acceptance/`：
+
+| 截图 | 实测内容 |
+|---|---|
+| `control-overview-20261225.png` | `/control/overview` 全局总览（登录后默认落地页） |
+| `redteam-overview-20261225.png` | `/redteam/overview` 红方工作台总览 |
+| `redteam-info-directory-20261225.png` | 信息获取能力总览：12 类 / **77 字段位** |
+| `info-capability-application-20261225.png` | I09 详情：10 字段位 + 三平台档案（均「未构建」） |
+| `redteam-software-library-20261225.png` | 跨平台软件档案页（三平台共用一套字段） |
+| `carrier-center-wizard-20261225.png` | 载体中心五步向导：项目 `ACC-CONSOLE-001` / 靶场目标 `RNG-20C0BA7FD6` 真实数据，目标连通状态 `UNREACHABLE` |
+| `carrier-html-preview-20261225.png` | HTML 预览：12 类授权项 + 六态（未选择/已选择/用户已确认/系统权限待处理/系统权限拒绝/测试可用）+ 逐项结果 |
+| `carrier-records-20261225.png` | 载体记录 14 字段 / 四组状态 |
+| `carrier-sessions-20261225.png` | 会话监控五环节「未回传」 |
+| `blueteam-alerts-20261225.png` | 蓝方告警中心窗口，统计位 `—` |
+| `blueteam-verification-20261225.png` | 防御验证报告：台账总数真实、结论「不可判定」 |
+| `observer-five-tabs-20261225.png` | 观察方五页签总览 |
+| `observer-blue-tab-20261225.png` | 观察方「蓝方」：无任何可观察数据，结论「不可判定」 |
+| `observer-correlation-tab-20261225.png` | 观察方「红蓝关联」：缺蓝方数据时不可判定 |
+
+截图过程发现并修掉两个真实缺陷（见 9.4 第 4、5 条）：`/app-factory` 重复路由遮住新页面、后端未重启导致 I09 少 5 个字段位；修复后已重截 `carrier-*`、`redteam-software-library`、`info-capability-application`、`redteam-info-directory`。

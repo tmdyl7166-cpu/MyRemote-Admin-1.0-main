@@ -41,7 +41,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
 
   const from = (location.state as { from?: string } | null)?.from
-  const redirectTo = from && from !== '/login' ? from : '/dashboard'
+  const redirectTo = from && from !== '/login' ? from : '/control/overview'
 
   useEffect(() => {
     if (!initializing && session) navigate(redirectTo, { replace: true })

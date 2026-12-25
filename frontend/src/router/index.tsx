@@ -13,7 +13,6 @@ const EnvironmentsPage = lazy(() => import('../pages/EnvironmentsPage'))
 const AttackSimulationPage = lazy(() => import('../pages/AttackSimulationPage'))
 const DefenseIntelligencePage = lazy(() => import('../pages/DefenseIntelligencePage'))
 const LinkSimulationPage = lazy(() => import('../pages/LinkSimulationPage'))
-const TestApplicationFactoryPage = lazy(() => import('../pages/TestApplicationFactoryPage'))
 const VulnerabilityAnalysisPage = lazy(() => import('../pages/VulnerabilityAnalysisPage'))
 const ToolRegistryPage = lazy(() => import('../pages/ToolRegistryPage'))
 const CapabilityCenterPage = lazy(() => import('../pages/CapabilityCenterPage'))
@@ -51,7 +50,15 @@ const RangeNodesPage = lazy(() => import('../pages/RangeNodesPage'))
 const BlueTeamPage = lazy(() => import('../pages/BlueTeamPage'))
 const BlueTeamLogsPage = lazy(() => import('../pages/BlueTeamLogsPage'))
 const BlueTeamCorrelationPage = lazy(() => import('../pages/BlueTeamCorrelationPage'))
+const BlueTeamAreaPage = lazy(() => import('../pages/BlueTeamAreaPage'))
 const ObserverPage = lazy(() => import('../pages/ObserverPage'))
+const ControlOverviewPage = lazy(() => import('../pages/ControlOverviewPage'))
+const RedteamOverviewPage = lazy(() => import('../pages/RedteamOverviewPage'))
+const RedteamSoftwareLibraryPage = lazy(() => import('../pages/RedteamSoftwareLibraryPage'))
+const CarrierCenterPage = lazy(() => import('../pages/CarrierCenterPage'))
+const CarrierHtmlPreviewPage = lazy(() => import('../pages/CarrierHtmlPreviewPage'))
+const CarrierRecordsPage = lazy(() => import('../pages/CarrierRecordsPage'))
+const CarrierSessionsPage = lazy(() => import('../pages/CarrierSessionsPage'))
 
 function PageFallback() {
   return (
@@ -92,7 +99,8 @@ export default function AppRoutes() {
             </RequireAuth>
           }
         >
-          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route index element={<Navigate to="/control/overview" replace />} />
+          <Route path="control/overview" element={<ControlOverviewPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="tasks" element={<TasksPage />} />
@@ -100,7 +108,6 @@ export default function AppRoutes() {
           <Route path="attack-simulation" element={<AttackSimulationPage />} />
           <Route path="defense-intelligence" element={<DefenseIntelligencePage />} />
           <Route path="link-simulation" element={<LinkSimulationPage />} />
-          <Route path="app-factory" element={<TestApplicationFactoryPage />} />
           <Route path="vulnerability" element={<VulnerabilityAnalysisPage />} />
           <Route path="capabilities" element={<CapabilityCenterPage />} />
           <Route path="target-analysis" element={<TargetAnalysisPage />} />
@@ -121,8 +128,15 @@ export default function AppRoutes() {
           <Route path="platform" element={<PlatformHubPage />} />
           <Route path="platform/api-matrix" element={<PlatformApiMatrixPage />} />
           <Route path="redteam/activity-ledger" element={<RedteamActivityLedgerPage />} />
+          <Route path="redteam/overview" element={<RedteamOverviewPage />} />
           <Route path="redteam/info-capabilities" element={<RedteamInfoCapabilityPage />} />
           <Route path="redteam/info-capabilities/:key" element={<RedteamInfoCategoryPage />} />
+          <Route path="redteam/software-library" element={<RedteamSoftwareLibraryPage />} />
+          {/* 02 红方 测试载体中心（仅界面预览） */}
+          <Route path="app-factory" element={<CarrierCenterPage />} />
+          <Route path="app-factory/preview/html" element={<CarrierHtmlPreviewPage />} />
+          <Route path="app-factory/records" element={<CarrierRecordsPage />} />
+          <Route path="app-factory/sessions" element={<CarrierSessionsPage />} />
           {/* 05 远程靶场 */}
           <Route path="range" element={<RangeOverviewPage />} />
           <Route path="range/targets" element={<RangeTargetsPage />} />
@@ -140,11 +154,18 @@ export default function AppRoutes() {
           <Route path="blueteam" element={<BlueTeamPage />} />
           <Route path="blueteam/logs" element={<BlueTeamLogsPage />} />
           <Route path="blueteam/correlation" element={<BlueTeamCorrelationPage />} />
-          {/* 观察方 */}
+          <Route path="blueteam/assets" element={<BlueTeamAreaPage area="assets" />} />
+          <Route path="blueteam/monitor" element={<BlueTeamAreaPage area="monitor" />} />
+          <Route path="blueteam/alerts" element={<BlueTeamAreaPage area="alerts" />} />
+          <Route path="blueteam/incidents" element={<BlueTeamAreaPage area="incidents" />} />
+          <Route path="blueteam/rules" element={<BlueTeamAreaPage area="rules" />} />
+          <Route path="blueteam/response" element={<BlueTeamAreaPage area="response" />} />
+          <Route path="blueteam/verification" element={<BlueTeamAreaPage area="verification" />} />
+          {/* 观察方：跨工作区只读视角 */}
           <Route path="observer" element={<ObserverPage />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to="/control/overview" replace />} />
         </Route>
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to="/control/overview" replace />} />
       </Routes>
     </Suspense>
   )

@@ -1,0 +1,133 @@
+# 06 · API 实现状态与差距清单
+
+> 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
+> 时点：2026-12-25，`0023_info_capability`，44 表 / 168 操作 / 142 路径。
+
+## 1. 当前一致性核对（代码生成，可直接复现）
+
+| 检查项 | 结果 | 说明 |
+| --- | --- | --- |
+| 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
+| 页面有服务调用 | 43 / 55 个页面 | 其余 12 个是纯结构预览或静态说明页 |
+| 后端注册但服务层未静态引用 | 31 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
+| OpenAPI 路径 / 操作 | 142 / 168 | 启动快照 `api_endpoints` 168 行 |
+| 真实调用记录 | `api_calls` 1459 行 | 证明"被调用过"，不证明业务完成 |
+
+## 2. 31 条服务层未引用接口的分类
+
+| 类别 | 接口 | 用途 | 结论 |
+| --- | --- | --- | --- |
+| 设备代理（非浏览器） | `POST /redteam/devices/{ref}/heartbeat`、`GET .../tasks`、`POST .../tasks/pull`、`POST .../tasks/{task_ref}/complete`、`GET /redteam/portal/detect`、`GET /redteam/portal/download/{os_family}` | Windows 代理上报心跳、拉任务、回报结果、探测下载中心 | 设计如此：代理不走 Web UI |
+| 凭据引用 | `GET/POST /credentials`、`GET /credentials/{ref}`、`/availability`、`/enable`、`/disable`、`/rotate` | 只存引用与掩码 | 前端暂无凭据管理页（有意留空，避免误操作） |
+| 环境连接 | `POST /environments/{id}/connect-test`、`POST/DELETE /environments/{id}/credential` | 环境连通与凭据挂载 | 当前由 CLI/测试脚本使用 |
+| 授权写入 | `GET/POST /projects/{id}/authorization`、`POST .../revoke` | 项目授权范围维护 | 页面只读展示；写路径未在前端开放 |
+| 下载 | `GET /evidence/{ref}/download`、`GET /reports/{ref}/download` | 证据与报告下载 | 页面用 service 里的 `downloadEvidence` 走 `fetch`，未计入静态匹配 |
+| 账号 | `POST /auth/register`、`POST /auth/change-password` | 注册与改密 | 注册默认关闭，改密在登录页使用 |
+| 工具/能力细节 | `GET /capabilities/{key}`、`GET /tools/imports/{ref}`、`GET /tasks/{ref}/steps`、`POST /tasks/{ref}/execute-async` | 详情与异步执行 | 由详情页按需调用，静态匹配未覆盖 |
+| 健康 | `/health`、`/api/v1/health`、`/api/v1/status` | 存活与版本 | 由启动脚本与监控使用 |
+
+## 3. 已实现（有真实业务链路 + 真实数据）
+
+| 能力 | 关键接口 | 证据 |
+| --- | --- | --- |
+| 登录与身份 | `/auth/login`、`/auth/me` | `users` 5 行；JWT 实测可登录 |
+| 只读闸门 | 中间件 | 观察用户写操作 403（有截图 `docs/acceptance/readonly-no-permission-20261224.png`） |
+| 项目管理 | `/projects` CRUD | `test_campaigns` 1 行（`ACC-CONSOLE-001`） |
+| 任务与审批 | `/tasks*`、审批 | `test_tasks` 3 / `task_approvals` 4 / `task_steps` 8 |
+| 工具台账与探测 | `/attack-tools`、`/attack-tools/detect` | `attack_tools` 32，真实探测状态 |
+| 能力目录与调用 | `/capabilities`、`/{key}/invoke` | `capability_catalog` 17 |
+| 目标分析与采集 | `/analysis`、`/crawler`、`/content` | `analysis_runs` 14 / `crawl_runs` 5 / `content_matches` 10 |
+| 出口配置 | `/egress/*` | `egress_profiles` 2 |
+| 证据与报告 | `/evidence`、`/reports` | `evidence_records` 4 / `reports` 1，SHA-256 校验可复算 |
+| 设备测试（同意优先，合成样本） | `/redteam/devices*`、`/consent*`、`/tasks*` | `lab_devices` 1 / `lab_consents` 2 / `lab_tasks` 2 / `lab_events` 11 |
+| 红方活动台账 | `/redteam/activity-ledger` | 六态口径，真实活动可查 |
+| 信息获取目录 | `/redteam/info/capabilities`、`/{key}`、`/records` | 12 类 / 77 字段位 / 记录 0 行 |
+| 远程靶场 | `/range/*` | `range_targets` 2 / `range_checks` 2，四阶段检查实测（43ms / 2049ms / WinError 10061） |
+| 平台结构与 API 矩阵 | `/platform/*`、`/developer-center/*` | 59 模块 / 168 端点 / 1459 调用 |
+| 攻防模式 | `/operation-modes/*` | 策略版本 2 / 判定 14 |
+
+## 4. 部分实现（PARTIAL）——必须写清"缺哪一段"
+
+| 能力 | 已有 | 缺什么 |
+| --- | --- | --- |
+| 红方信息获取 | 12 类目录、字段位、九态、结果位表 | **没有任何采集器**：`info_capability_records` 0 行；I04/I09/I11/I12 仍 `NOT_DEVELOPED` |
+| 远程靶场 | 目标登记、连通检查、授权判定（只读） | 独立执行节点、任务调度、目标侧日志采集、自动批准写路径 |
+| 设备测试 | 设备登记、心跳、同意范围、合成样本任务 | 只有 Windows 代理源码；无 Android/iOS 代理；无安装包 |
+| 蓝方工作区 | 8 个页面窗口 + 红蓝对照页 | **没有任何蓝方业务表**：资产/日志/告警/事件/规则/响应/验证全部无数据 |
+| 观察方 | 全局只读视图（项目/红方/信息/蓝方/关联/证据） | 蓝方数据为空 → 一切防御结论"不可判定" |
+| 报告 | 任务报告 + 靶场检查报告导出 | 统一报告模板、跨工作区汇总报告未做 |
+
+## 5. 仅接口位置 / 仅代码（INTERFACE_ONLY / CODE_ONLY）
+
+| 对象 | 现状 | 不允许写成 |
+| --- | --- | --- |
+| `credentials` 表 | 表在、接口在、行数 0 | "凭据中心已完成" |
+| `network_evidence` 表 | 表在、无写入方 | "网络证据已采集" |
+| `roles` / `user_roles` / `permissions` | 表在、未启用 | "RBAC 已实现"（实际靠 `users.role` + 中间件） |
+| `info_capability_records` | 表在、无写入方 | "信息已获取" |
+| `laboratories` / `lab_*` | 真实可写，但样本是合成的 | "已采集真实照片/联系人/文件" |
+| 四种身份 | 仅前端身份视图 + `platform/catalog.py` 声明 | "后端已按四身份做权限隔离" |
+
+## 6. 未实现（NOT_IMPLEMENTED）——预留接口登记
+
+以下接口**尚未注册**，前端页面已按结构预留。它们不能出现在 `02`，只能在这里登记，等真正实现时再改文档。
+
+### 6.1 测试载体（HTML / APK / IPA / Windows）
+
+| 设计接口 | 方法 | 用途 | 依赖表 |
+| --- | --- | --- | --- |
+| `/api/v1/carriers` | GET / POST | 载体列表、创建载体 | `carriers`（未建） |
+| `/api/v1/carriers/{carrier_ref}` | GET / PATCH | 载体详情、更新有效期 | `carriers` |
+| `/api/v1/carriers/{carrier_ref}/publish` | POST | 发布公共链接（短链 + 二维码） | `carriers`、发布服务 |
+| `/api/v1/carriers/{carrier_ref}/revoke` | POST | 撤销链接并写台账 | `carriers`、`audit_log` |
+| `/api/v1/carriers/{carrier_ref}/visits` | GET | 访问记录 | `carrier_visits`（未建） |
+| `/api/v1/carriers/{carrier_ref}/consents` | GET / POST | 逐项授权确认 | `carrier_consents`（未建） |
+| `/api/v1/test-sessions` | GET | 测试会话列表 | `test_sessions`（未建） |
+| `/api/v1/test-sessions/{test_ref}` | GET | 会话时间线与回传结果 | `test_sessions` |
+
+### 6.2 蓝方八类业务
+
+| 设计接口 | 用途 | 依赖表 |
+| --- | --- | --- |
+| `/api/v1/blue/assets` | 防御资产台账 | `defense_assets` |
+| `/api/v1/blue/sources` | 数据源与接入状态 | `defense_sources` |
+| `/api/v1/blue/monitor` | 设备在线、事件流 | 心跳 + `defense_events` |
+| `/api/v1/blue/alerts` | 告警列表与详情 | `defense_alerts` |
+| `/api/v1/blue/incidents` | 事件调查 | `defense_incidents` |
+| `/api/v1/blue/rules` | 检测规则与命中 | `defense_rules` |
+| `/api/v1/blue/responses` | 响应处置与回执 | `defense_responses` |
+| `/api/v1/blue/verification` | 红蓝对照与验证报告 | 需要红蓝两侧数据 |
+
+### 6.3 靶场与执行
+
+| 设计接口 | 用途 | 依赖 |
+| --- | --- | --- |
+| `/api/v1/range/nodes` | 执行节点登记、心跳、能力 | `execution_nodes`（未建） |
+| `/api/v1/range/collections` | 目标侧采集任务与结果 | 采集器（未实现） |
+| `/api/v1/range/reports` | 靶场独立报告（现有仅前端导出 JSON） | 报告服务 |
+
+### 6.4 信息获取结果写入
+
+| 设计接口 | 用途 | 依赖 |
+| --- | --- | --- |
+| `POST /api/v1/redteam/info/records` | 写入一条结果（必须带 source_type / 授权 / 证据） | 采集器 + 审核流 |
+
+## 7. 已知缺陷与风险（必须修）
+
+| 编号 | 问题 | 影响 | 处理建议 |
+| --- | --- | --- | --- |
+| GAP-01 | `/platform/*`、`/redteam/activity-ledger`、`/range/*`、`/redteam/info/*` 只按登录过滤，**无对象级隔离** | 任一登录用户可读全部项目/目标 | 在查询层加 `project_id` 归属过滤 + 测试用例 |
+| GAP-02 | `POST /range/authorize` 只读、不写审批 | 授权判定结果无法作为审批凭据 | 明确"判定 ≠ 审批"，需要审批时走 `task_approvals` |
+| GAP-03 | `roles/user_roles/permissions` 三表未启用 | 权限模型与表结构不一致，容易误判 | 要么启用 RBAC，要么在文档与页面标注"未启用" |
+| GAP-04 | 观察方页面在蓝方无数据时仍需明确"不可判定" | 易被读成"未检测" | 页面强制文案 + 关联页禁止出现"已检测"（已有测试） |
+| GAP-05 | `/blueteam/sources` 导航指向 `/blueteam/logs`（复用真实日志状态页） | 路由与区域键不一致，易误解 | 保持复用，但页面标题明确"数据源与日志（真实接入状态）" |
+| GAP-06 | 38 个接口的参数化调用静态匹配脆弱 | 文档覆盖率统计会波动 | 生成脚本已归一化；新增 service 请用 `encodeURIComponent` 模板写法 |
+| GAP-07 | 前端路由曾出现同路径重复声明（`/app-factory` 同时指向旧 `TestApplicationFactoryPage` 与新 `CarrierCenterPage`），React Router 取先声明者 | 页面看起来"改了但没生效"，验收会被假象误导 | **已于 2026-12-25 修掉**（删除旧路由与 lazy import）；新增路由后必须扫重复 path，浏览器逐页截图确认 heading 与内容一致 |
+| GAP-08 | 后端改代码后未重启就验收 | 接口仍返回旧结构（I09 少 5 个字段位、页面显示"后端没有返回平台档案"） | 截图/验收前必须重启 uvicorn 并先 `curl` 关键接口核对字段数 |
+
+## 8. 完成度纪律
+
+1. 完成度只能来自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`；本文只描述 API 维度状态。
+2. 单元测试通过 ≠ 接口可用；接口可用 ≠ 业务完成；业务完成 ≠ 生产验收。
+3. 任何"预留接口"在实现前不得出现在 `02`，也不得在前端写成"可执行"。
+4. 新增业务表必须同时更新：Alembic 迁移、`04`、`DATABASE_SCHEMA.md`、`FEATURE_ACCEPTANCE_MATRIX.md`。

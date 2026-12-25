@@ -128,7 +128,19 @@ export interface InfoRecord {
   created_at: string | null
 }
 
+export interface InfoPlatformProfile {
+  platform: string
+  label: string
+  package_types: string[]
+  status: string
+  status_label: string
+  fields: { key: string; label: string }[]
+  note?: string
+}
+
 export interface InfoCategoryDetail extends InfoCategorySummary {
+  /** 跨平台软件档案（只有 I09 应用信息声明） */
+  platform_profiles?: InfoPlatformProfile[]
   sample_structure: {
     note: string
     record_ref: string | null
