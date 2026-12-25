@@ -986,3 +986,57 @@ class AuditLog(Base):
     source_ip = Column(String(64), nullable=True)
     correlation_id = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# --- 远程靶场登记（迁移 0022） ---
+
+class RangeTargets(Base):
+    """远程靶场目标档案（迁移 0022）。
+
+    - `target_type`：virtual_machine / website / domain / ip / api / multi_device / multi_node。
+    - `authorization_scope`：该目标自己的授权范围 JSON（范围、允许的测试类型、时间窗、到期、凭证）。
+      与项目级 `test_campaigns.scope.authorization` 是两层：项目授权说明"谁允许测什么"，
+      目标范围说明"这个具体地址允许测到哪一步"，两者都要满足。
+    - `connection_status`：UNCHECKED / REACHABLE / UNREACHABLE / DEGRADED（只由真实检查写入）。
+    - `defense_log_status`：NOT_CONNECTED / CONNECTED（蓝方日志是否真的接入，未接入就是未接入）。
+    - `is_active`：当前切换中的目标（全局最多一个，切换时把其余置 false）。
+    """
+    __tablename__ = "range_targets"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    target_ref = Column(String(32), unique=True, nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    project_id = Column(String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
+    target_type = Column(String(32), nullable=False, index=True)
+    address = Column(String(500), nullable=False)
+    port = Column(Integer, nullable=True)
+    environment_note = Column(Text, nullable=True)
+    owner = Column(String(100), nullable=True)
+    expires_at = Column(DateTime, nullable=True)
+    authorization_scope = Column(JSON, nullable=True)
+    connection_mode = Column(String(40), nullable=True)
+    connection_status = Column(String(20), nullable=False, default="UNCHECKED", index=True)
+    defense_log_status = Column(String(20), nullable=False, default="NOT_CONNECTED")
+    is_active = Column(Boolean, nullable=False, default=False)
+    last_checked_at = Column(DateTime, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class RangeChecks(Base):
+    """远程靶场目标连通检查结果（迁移 0022）：DNS / TCP / TLS / HTTP 四段真实结果。"""
+    __tablename__ = "range_checks"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    check_ref = Column(String(32), unique=True, nullable=False, index=True)
+    target_id = Column(String, ForeignKey("range_targets.id", ondelete="CASCADE"), nullable=False, index=True)
+    status = Column(String(20), nullable=False, default="FAILED")
+    dns = Column(JSON, nullable=True)
+    tcp = Column(JSON, nullable=True)
+    tls = Column(JSON, nullable=True)
+    http = Column(JSON, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

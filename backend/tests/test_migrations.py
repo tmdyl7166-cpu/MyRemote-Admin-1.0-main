@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0021_developer_center_alignment"
+HEAD = "0022_range_registry"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -25,6 +25,7 @@ EXPECTED_TABLES = {
     "capability_catalog", "tool_imports", "reports",
     "laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history",
     "attack_tools", "analysis_runs",
+    "range_targets", "range_checks",
 }
 
 
