@@ -30,7 +30,9 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     total = db.query(ApiEndpoints).count()
     # 基线 143（P0 审计）+ 开发管理中心 7 条 + 平台结构目录 2 条（catalog / api-matrix）
     # + 红方活动台账 1 条 + 预先授权自动批准策略 2 条（policy / preview）
-    assert total == 155, f"expected 155 method-level endpoints, got {total}"
+    # + 信息获取能力 3 条
+    # + 远程靶场 10 条（overview / targets CRUD / activate / check / checks / authorize / observer-summary）
+    assert total == 168, f"expected 168 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"
@@ -508,3 +510,5 @@ def test_observability_write_failure_keeps_business_response(client, superuser, 
     assert res.status_code == 200, res.text
     assert call_log.flush(5.0), "写入失败的记录也应完成出队"
     assert call_log.write_failures() >= before_failures + 1
+
+

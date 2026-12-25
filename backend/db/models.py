@@ -1040,3 +1040,52 @@ class RangeChecks(Base):
     error = Column(Text, nullable=True)
     created_by = Column(String, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# --- 红方信息获取能力（迁移 0023） ---
+
+class InfoCapabilityRecords(Base):
+    """信息获取能力的统一结果记录（12 类信息共用一条结构）。
+
+    - `category`：image / contact / identity / credential / document / device /
+      network / website / application / security / runtime / business，共 12 类。
+    - `source_type`：REAL（真实请求响应）/ SAMPLE（合成样本）/ REDACTED（脱敏）。
+      个人资料与凭据只允许 SAMPLE / REDACTED，真实采集必须落在明确授权的测试环境。
+    - `status`：IDENTIFIED / ACQUIRED / NOT_FOUND / FAILED / NEEDS_REVIEW（结果级状态）。
+    - `payload`：该类信息自己的字段（如文件名、格式、联系人姓名、密钥类型）。
+    - 管理字段：目标/项目/任务/设备/工具可追溯；授权依据与审批单；
+      是否保存、保存位置、留存期限；证据编号；审核状态与审核人。
+    """
+    __tablename__ = "info_capability_records"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    record_ref = Column(String(32), unique=True, nullable=False, index=True)
+    category = Column(String(40), nullable=False, index=True)
+    sub_type = Column(String(60), nullable=True)
+    title = Column(String(300), nullable=False)
+    source_type = Column(String(16), nullable=False, default="SAMPLE")
+    source_label = Column(String(200), nullable=True)
+    summary = Column(Text, nullable=True)
+    payload = Column(JSON, nullable=True)
+    status = Column(String(20), nullable=False, default="IDENTIFIED", index=True)
+    sensitivity = Column(String(16), nullable=False, default="LOW")
+    risk_level = Column(String(16), nullable=True)
+    target_ref = Column(String(32), nullable=True, index=True)
+    project_id = Column(String, nullable=True, index=True)
+    task_id = Column(String, nullable=True)
+    device_ref = Column(String(64), nullable=True)
+    tool_key = Column(String(100), nullable=True)
+    authorization_ref = Column(String(200), nullable=True)
+    approval_ref = Column(String(200), nullable=True)
+    is_stored = Column(Boolean, nullable=False, default=False)
+    storage_location = Column(String(500), nullable=True)
+    retention_until = Column(DateTime, nullable=True)
+    evidence_id = Column(String(64), nullable=True)
+    review_status = Column(String(16), nullable=False, default="NOT_REQUIRED")
+    reviewed_by = Column(String, nullable=True)
+    reviewed_at = Column(DateTime, nullable=True)
+    review_note = Column(Text, nullable=True)
+    discovered_at = Column(DateTime, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, nullable=True)

@@ -19,11 +19,11 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **131**（含平台结构 2 条、红方活动台账 1 条、自动批准策略 2 条） |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0021_developer_center_alignment`；`verify` → at head，exit 0；库中 **41 张表**（`0021` 只给三表补列，不建表）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR）、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行（以上为 0019 时点实测，0020/0021 未改这些表）；新表 `api_endpoints` 150 / `api_calls` 125 / `audit_log` 5（`scripts/audit/_p1_db_facts.py` 只读复跑）；副本库实测 0020→0021 加列/回填/降级/升回 |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **312 passed, 0 failed**(261.52s，2026-12-25 平台结构/活动台账/自动批准本轮实测；新增 `test_platform_catalog.py` 6 条、`test_redteam_activity_ledger.py` 11 条；`p2d_pytest.log`) |
-| 前端测试 | 通过 | `npx vitest run` → **55 passed / 9 files**（315.53s，新增 `platform.test.tsx` 5 条、`redteamLedger.test.tsx` 4 条；`p2d_vitest.log`）。**说明**：与后端 pytest 并行跑会 `Failed to start forks worker`，必须串行 |
-| 前端构建 | 通过 | `npm run build` 生成 dist（**24.61s**）；`npx tsc --noEmit` exit 0 |
+| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **142**（含平台结构 2 条、红方活动台账 1 条、自动批准策略 2 条、远程靶场 3 条 path、信息获取能力 3 条） |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0023_info_capability`；`verify` → at head，exit 0；库中 **44 张表**（`0022` 建 `range_targets`/`range_checks`，`0023` 建 `info_capability_records`，升级前自动备份 `test_database.db.bak-20261225132226`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 14 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`lab_devices` 1 行、`test_campaigns` 1 行、`range_targets` 2 行、`range_checks` 2 行、`task_approvals` 4 行、`evidence_records` 4 行、**`info_capability_records` 0 行（只建结构，无采集器）**；`api_endpoints` 168 / `audit_log` 含 `range.*` 4 行 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **332 passed, 0 failed**(274.63s，2026-12-25 信息获取能力批次实测；新增 `test_range_registry.py` 11 条、`test_info_capability.py` 10 条，迁移/端点总数/模块总数断言同步为 0023 / 168 / 59；`p3_pytest.log`) |
+| 前端测试 | 通过 | `npx vitest run` → **68 passed / 11 files**（441.66s，新增 `range.test.tsx` 8 条、`infoCapability.test.tsx` 5 条；`p3_vitest.log`）。**说明**：与后端 pytest 并行跑会 `Failed to start forks worker`，必须串行 |
+| 前端构建 | 通过 | `npm run build` 生成 dist（**24.98s**）；`npx tsc --noEmit` exit 0 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，**20 个 REST + 1 个 `/ws`**（无鉴权，仅本机可访问） |
 | 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed / 8.58s**（2026-12-25 复跑）；`/api/tests` 实测已记录 backend / frontend / monitor 三类 |
@@ -173,3 +173,4 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 3. 用户批准后 `git init` + 首次基线提交，解除 Git 阻塞。
 4. 收尾项：`authz_runner` 输出脱敏、前端接入 `/steps` 与 `/execute-async`、工具导入的隔离试跑、能力中心/工具导入两个前端页面。
 5. **产品内部 AI 属 S20 之后的可选扩展**，不得成为平台运行的必要条件；开发期本地 AI 只是外部工具。
+

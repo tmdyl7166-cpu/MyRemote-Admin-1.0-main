@@ -48,6 +48,7 @@ from backend.api.v1.redteam import router as redteam_router
 from backend.api.v1.developer_center import router as developer_center_router
 from backend.api.v1.platform import router as platform_router
 from backend.api.v1.range import router as range_router
+from backend.api.v1.redteam_info import router as redteam_info_router
 from backend.developer_center.monitoring import call_log
 from backend.developer_center.registry.api_registry import (
     build_request_index,
@@ -351,6 +352,7 @@ app.include_router(admin_router, prefix="/api/v1")
 app.include_router(developer_center_router, prefix="/api/v1/developer-center", tags=["developer-center"])
 app.include_router(platform_router, prefix="/api/v1/platform", tags=["platform"])
 app.include_router(range_router, prefix="/api/v1/range", tags=["range"])
+app.include_router(redteam_info_router, prefix="/api/v1/redteam/info", tags=["redteam-info"])
 
 
 if __name__ == "__main__":

@@ -131,11 +131,11 @@ task_approvals 前后 4 → 4（预演确实不写库）
 ```powershell
 cd D:\D\MyRemote-Admin-1.0-main
 $env:PYTHONPATH="."
-.\backend\venv\Scripts\python.exe -m pytest backend\tests -q                    # 期望 312 passed
-.\backend\venv\Scripts\python.exe -c "from backend.main import app; print(len(app.openapi()['paths']))"   # 期望 131
+.\backend\venv\Scripts\python.exe -m pytest backend\tests -q                    # 期望 322 passed
+.\backend\venv\Scripts\python.exe -c "from backend.main import app; print(len(app.openapi()['paths']))"   # 期望 139
 
 cd frontend
-npx tsc --noEmit ; npx vitest run ; npm run build                              # 期望 55 passed / built
+npx tsc --noEmit ; npx vitest run ; npm run build                              # 期望 63 passed / built
 
 # 真机（后端 8011 在跑）
 cd D:\D\MyRemote-Admin-1.0-main
@@ -155,3 +155,157 @@ $env:PYTHONPATH="."
 4. **设备合成任务入证据库**（或新增 `lab_evidence`），留存与哈希才能与项目任务对齐。
 5. 决定是否给验收矩阵加第 10 个子系统（`platform_governance`），否则这三项能力永远进不了官方完成度。
 6. 账号收敛方案选 B（保留 `yeling`、新建 `redteam`/`blueteam`、`yeling-view`→`observer`、`dev-admin` 降为技术账号）。
+
+---
+
+## 7. 靶场批次记录：RANGE-01～03（2026-12-25 第二批）
+
+> 目标：把系统重定位为「开发与运维控制中心 · 远程安全靶场」，**不新建第二个后台、不新建第二套工具目录**，先把远程靶场页面在浏览器端完整部署出来，再逐步接真实执行逻辑。
+
+### 7.1 五个业务工作区（侧边栏分组，可折叠侧拉式）
+
+| 编号 | 分组 | 现有落位 |
+|---|---|---|
+| 01 | 开发与运维控制中心 | Dashboard / 开发管理中心 / 平台结构 / API 表 / 用户权限 / 审计… |
+| 02 | 红方测试工作台 | 红方活动台账 / 攻击模拟中心 / 目标分析与执行 / 网页采集（爬虫手段）/ 图片相似 / 链接安全 / 测试应用工厂 / 漏洞分析 |
+| 03 | 蓝方防御工作台 | 蓝方总览 / 防御日志接入 / 红蓝效果对照 / 防御情报中心 |
+| 04 | 工具调用中心 | 工具目录 / 能力目录与调用 / 出口与证书 |
+| 05 | 远程靶场 | 靶场总览 / 目标管理 / 新增目标 / 连接检查 / 授权范围 / 测试配置 / 任务与执行监控 / 红方成果 / 证据与缓存 / 独立报告 / 执行节点 / 观察方 |
+
+- `frontend/src/config/navigation.tsx` 重写为 `NAV_GROUPS`（01–05，带 `code` 与 `summary`）+ `navItemsOfGroup()`；`findNavByPath` 仍是"精确优先 + 最长前缀"。
+- `AdminLayout.tsx` 由并列 `type:'group'` 改为受控 `submenu`（`openKeys`/`onOpenChange`，当前组默认展开）。
+- 爬虫归入 02 并改名「网页采集（爬虫手段）」；工具类三项归 04，避免红蓝各自建重复工具目录。
+
+### 7.2 后端（三项真实落地）
+
+1. 迁移 `0022_range_registry`：建 `range_targets`（`target_ref/name/project_id/target_type/address/port/environment_note/owner/expires_at/authorization_scope(JSON)/connection_mode/connection_status/defense_log_status/is_active/last_checked_at/…`）与 `range_checks`（`check_ref/target_id/status/dns(JSON)/tcp(JSON)/tls(JSON)/http(JSON)/duration_ms/error`）。真库 `upgrade` 成功：**41 → 43 张表**，升级前自动备份 `test_database.db.bak-20261225122758`。
+2. `backend/range/registry.py`：`parse_address()` 只允许 http/https（裸域名补 `https:443`、拒绝其它 scheme）；`run_check()` 真实发起 DNS → TCP(6s) → TLS(仅 https) → HTTP GET，判 `REACHABLE/DEGRADED/UNREACHABLE` 并把状态码/`Server`/`Content-Type`/采样字节写库；`authorize()` 两层判定（项目 `approval_policy` + 目标 `authorization_scope.targets`），`target_level ∈ IN_SCOPE/OUT_OF_SCOPE/NO_SCOPE`，**`writes_performed=false`**；另有 `activate_target()`（全局唯一 active）、`build_overview()`、`observer_summary()`。
+3. `backend/api/v1/range.py` 10 条接口挂在 `/api/v1/range`：`overview`、`targets`(GET/POST)、`targets/{ref}`(GET/PATCH)、`activate`、`check`、`checks`、`authorize`、`observer-summary`；写操作落 `audit_log`（`range.target.create|update|activate|check`）。
+4. `platform/catalog.py` 新增模块 `yl_range`（PARTIAL，声明 10 接口 / 6 页面 + blockers）→ 模块总数 **57 → 58**。
+
+### 7.3 真机实测（本机 uvicorn 8011 + 真实 SQLite）
+
+```
+RNG-327977F726  http://127.0.0.1:5173   → REACHABLE / 43ms
+  dns ok(is_ip_literal) / tcp 16.3ms / tls skipped / http 200 text/html 采样 615 字节
+RNG-20C0BA7FD6  http://127.0.0.1:1      → UNREACHABLE / 2049ms
+  error: TCP 连接失败：[WinError 10061] 由于目标计算机积极拒绝，无法连接。
+/authorize(RNG-20C0BA7FD6) → target_level=NO_SCOPE, policy=MANUAL_REVIEW, 需人工审核, writes_performed=false
+/observer-summary → 6 句全部由真实计数拼出（targets 2 / reachable 1 / checks 2 / projects 1 / defense_log_connected 0）
+真库计数：range_targets=2、range_checks=2、audit_log(range.*)=4
+浏览器内点击「现场判定」→ 页面显示 NO_SCOPE + MANUAL_REVIEW/需人工审核（不是页面写死）
+浏览器内点击「导出 JSON」→ 真实下载 range-report-RNG-20C0BA7FD6-*.json（含四阶段原始结果与未覆盖项）
+```
+
+### 7.4 测试与构建
+
+| 项 | 结果 |
+|---|---|
+| 后端全量 | **322 passed / 0 failed**（`test_range_registry.py` 11 条 + 迁移/端点/目录断言同步） |
+| openapi paths | 131 → **139**；启动快照方法级端点 155 → **165** |
+| 前端 | `tsc` 0 错；vitest **10 files / 63 passed**；`npm run build` **26.52s** |
+
+### 7.5 截图（`docs/acceptance/`，Playwright 真机，已注入真实 token）
+
+`range-overview-20261225.png`、`range-targets-20261225.png`、`range-target-new-20261225.png`、`range-target-detail-20261225.png`、`range-checks-20261225.png`、`range-authorization-20261225.png`、`range-authorization-verdict-20261225.png`、`range-test-config-20261225.png`、`range-tasks-20261225.png`、`range-results-20261225.png`、`range-evidence-20261225.png`、`range-reports-20261225.png`、`range-nodes-20261225.png`、`blueteam-overview-20261225.png`、`blueteam-logs-20261225.png`、`blueteam-correlation-20261225.png`、`observer-summary-20261225.png`、`range-sidebar-scrolled-20261225.png`
+
+### 7.6 这一批明确没做（状态分级）
+
+- `RANGE-04` 执行节点：**NOT_IMPLEMENTED**（无 `range_nodes` 表、无注册/心跳/派发/回传接口），页面如实显示 0 节点。
+- `RANGE-05` 授权网页与资产采集：**NOT_IMPLEMENTED**，红方成果页只展示连通与响应元数据，采集类计数标注"可引用，但不算靶场任务产出"。
+- `RANGE-06` 安全配置检查：**NOT_IMPLEMENTED**。
+- `RANGE-07` 蓝方日志接入：**NOT_IMPLEMENTED**（`defense_*` 0 张表），蓝方页只显示"模块声明 + 真实落地情况"，红蓝对照结论恒为"不可判定"。
+- `RANGE-08` 独立报告：**PARTIAL**（JSON 真实导出；HTML/PDF 未做）。
+- `RANGE-09` 全链路验收：**NOT_RUN**。
+- 自动批准写路径：**NOT_IMPLEMENTED**（`/range/authorize` 只读，页面写明"判定只读，不写 task_approvals / audit_log"）。
+- 对象级隔离：`/range/*` 仍只按登录过滤。
+- 侧边栏 05 组 12 项在 1169px 视口下需滚动（已确认可滚动到底，12 项均可达）；未做组内二级折叠。
+- Git 仍未提交。
+
+### 7.7 复跑命令（靶场批次）
+
+```powershell
+cd D:\D\MyRemote-Admin-1.0-main
+$env:PYTHONPATH="."
+.\backend\venv\Scripts\python.exe -m backend.db.migrate head      # 0023_info_capability
+.\backend\venv\Scripts\python.exe -m backend.db.migrate verify
+.\backend\venv\Scripts\python.exe -m pytest backend\tests -q      # 期望 332 passed
+.\backend\venv\Scripts\python.exe tmp_range_live.py               # 真机建目标/检查/授权/摘要
+.\backend\venv\Scripts\python.exe tmp_info_live.py                # 真机信息获取能力目录（12 类 / 0 记录）
+```
+
+---
+
+## 8. 红方「信息获取能力」模块（2026-12-25 第三批）
+
+> 目标：在红方工作区建一个**完整的信息获取能力展示模块**——现在不部署、不运行、不真实收集，
+> 只把「理论上具备哪些信息识别/采集/提取/整理能力」和「每类现在真实处在什么状态」讲清楚；
+> 未来采集能力开发完成后，页面直接显示真实结果，**不需要重新设计页面**。
+
+### 8.1 数据底座：迁移 0023（只建结构）
+
+- 新表 `info_capability_records`（31 列）：12 类信息**共用一条统一结果结构**，按 `category` 区分，按 `payload`（JSON）保存各类别自己的字段。
+- 统一管理字段：类别/子类型/标题/来源类型（REAL 真实 / SAMPLE 合成样本 / REDACTED 脱敏）/目标/项目/任务/设备/工具/获取状态/敏感度/风险等级/授权依据/审批单号/是否保存/保存位置/留存期限/证据编号/审核状态与审核人/发现时间。
+- 真库 `upgrade` 成功：**43 → 44 张表**，升级前自动备份 `test_database.db.bak-20261225132226`；新表 **0 行**（本批不写任何数据）。
+
+### 8.2 能力目录与状态推导（`backend/redteam/info_capability.py`）
+
+- 12 类：I01 图片与媒体、I02 联系人信息、I03 账号与身份信息、I04 密钥与凭据、I05 文件与文档、I06 设备信息、I07 网络信息、I08 网站信息、I09 应用信息、I10 安全信息、I11 系统与运行信息、I12 业务资料；共 **64 个字段位**。
+- 九态口径：能力级 4 态（未开发 / 已预留 / 已接入 / 可测试）+ 结果级 5 态（已识别 / 已获取 / 未发现 / 执行失败 / 待审核）。
+- 状态**现场推导**，不写死：
+  - 声明的数据来源表都不存在 → 未开发；
+  - 来源表存在但该类 0 条记录 → 已预留；
+  - 有记录 → 已接入 + 按最新结果状态显示（已获取 > 待审核 > 已识别 > 未发现 > 执行失败）。
+- 数据来源也是现场核对（`sqlite_master` + `COUNT(*)`），页面显示的 `exists / rows` 是真实查询结果。
+- 高敏类别（联系人 / 账号与身份 / 密钥与凭据）强制：只允许合成样本或脱敏；凭据只记字段名与掩码；留存需管理员审核。平台自身 `users` 表**不列为**账号信息的来源（不拿平台账号冒充目标账号）。
+
+### 8.3 接口（只读，3 条）
+
+| 接口 | 用途 |
+|---|---|
+| `GET /api/v1/redteam/info/capabilities` | 12 类总览：能力状态、字段数、来源探测、真实记录数、九态口径 |
+| `GET /api/v1/redteam/info/capabilities/{category_key}` | 单类详情：统一字段结构、来源探测、结果位、结构示例（未知类别 404） |
+| `GET /api/v1/redteam/info/records?category=` | 统一结果记录清单（当前恒 0 条） |
+
+无写接口：本批不接收、不保存、不采集任何数据。openapi 路径 `139 → 142`，启动快照方法级端点 `165 → 168`。
+
+### 8.4 页面（02 红方测试工作台 → 信息获取能力）
+
+- `/redteam/info-capabilities`：5 张统计卡（12 类 / 64 字段位 / 已预留 7 / 未开发 5 / 真实结果 0）、九态口径表、12 类明细表（字段标签、能力状态+原因、结果状态、真实记录、来源表 exists/rows、敏感度）、高敏规则、数据来源口径（REAL/SAMPLE/REDACTED）。
+- `/redteam/info-capabilities/:key`：类别档案（能力状态 / 结果状态 / 授权依据 / 留存口径 / 真实记录数）、统一字段结构表、声明的数据来源现场核对表、**结果位**（列头即未来真实记录结构）、结构示例（只有字段位，标注「不是数据」）、每条记录必备管理字段、缺口与下一步。
+- 页面明确写：「本页没有任何采集动作：不发起请求、不读取目标、不生成样例数据」。
+
+### 8.5 真机实测（uvicorn 8011 + 真实库）
+
+```
+GET /redteam/info/capabilities → categories_total=12, fields_total=64,
+  by_capability={RESERVED:7, NOT_DEVELOPED:5}, records_total=0, high_sensitivity=3
+  I01 已预留 (crawl_runs 5 / content_matches 10)      I02 未开发
+  I03 未开发                                          I04 未开发
+  I05 未开发                                          I06 已预留 (lab_devices 1 / lab_events 11)
+  I07 已预留 (range_checks 2 / range_targets 2)        I08 已预留 (range_checks 2 / crawl_runs 5)
+  I09 未开发                                          I10 已预留 (range_checks 2 / analysis_runs 14)
+  I11 已预留 (range_checks 2 / audit_log 10)           I12 已预留 (test_campaigns 1 / evidence_records 4)
+GET /redteam/info/capabilities/website → fields=6, result_status=None, records=0
+GET /redteam/info/records → total=0
+启动快照：discovered=168 identities=168 paths=142 inserted=3 active=168
+```
+
+浏览器（Playwright，真实 token）已跑通三张页面截图：`info-capability-overview-20261225.png`、`info-capability-website-20261225.png`、`info-capability-credential-20261225.png`。
+
+### 8.6 测试与构建
+
+| 项 | 结果 |
+|---|---|
+| 后端全量 | **332 passed / 0 failed**（274.63s；新增 `test_info_capability.py` 10 条） |
+| 前端 | `tsc` 0 错；vitest **68 passed / 11 files**（441.66s；新增 `infoCapability.test.tsx` 5 条）；`npm run build` **24.98s** |
+
+其中关键两条测试证明了「不用重做页面」：写入一条 `ACQUIRED` 记录后，总览与详情接口立即把该类从「已预留」变成「已接入 / 已获取」，记录字段（证据编号、留存、审核状态）直接展示。
+
+### 8.7 本批明确没做
+
+- **没有任何采集器**：不发起请求、不解析页面、不读设备、不读目标日志；12 类结果位全部 0 条。
+- **没有写接口**：不接收外部写入；真实采集链路（采集器 → 记录表）留到 RANGE-05/06 之后。
+- **审核动作未接**：表里有 `review_status / reviewed_by / review_note`，但没有审核接口与页面按钮（只读展示口径）。
+- **对象级隔离**：`/redteam/info/*` 与其它模块一样只按登录过滤。
+- Git 仍未提交。

@@ -34,6 +34,8 @@ const DeveloperCenterPage = lazy(() => import('../pages/DeveloperCenterPage'))
 const PlatformHubPage = lazy(() => import('../pages/PlatformHubPage'))
 const PlatformApiMatrixPage = lazy(() => import('../pages/PlatformApiMatrixPage'))
 const RedteamActivityLedgerPage = lazy(() => import('../pages/RedteamActivityLedgerPage'))
+const RedteamInfoCapabilityPage = lazy(() => import('../pages/RedteamInfoCapabilityPage'))
+const RedteamInfoCategoryPage = lazy(() => import('../pages/RedteamInfoCategoryPage'))
 const RangeOverviewPage = lazy(() => import('../pages/RangeOverviewPage'))
 const RangeTargetsPage = lazy(() => import('../pages/RangeTargetsPage'))
 const RangeTargetNewPage = lazy(() => import('../pages/RangeTargetNewPage'))
@@ -119,6 +121,8 @@ export default function AppRoutes() {
           <Route path="platform" element={<PlatformHubPage />} />
           <Route path="platform/api-matrix" element={<PlatformApiMatrixPage />} />
           <Route path="redteam/activity-ledger" element={<RedteamActivityLedgerPage />} />
+          <Route path="redteam/info-capabilities" element={<RedteamInfoCapabilityPage />} />
+          <Route path="redteam/info-capabilities/:key" element={<RedteamInfoCategoryPage />} />
           {/* 05 远程靶场 */}
           <Route path="range" element={<RangeOverviewPage />} />
           <Route path="range/targets" element={<RangeTargetsPage />} />

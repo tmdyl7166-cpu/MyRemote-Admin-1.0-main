@@ -8,6 +8,7 @@ import {
   BugOutlined,
   CloudServerOutlined,
   DashboardOutlined,
+  DatabaseOutlined,
   DeploymentUnitOutlined,
   DisconnectOutlined,
   ExperimentOutlined,
@@ -213,6 +214,15 @@ export const NAV_ITEMS: NavItem[] = [
   },
 
   // ── 02 红方测试工作台 ───────────────────────────────────
+  {
+    key: 'redteam-info-capability',
+    path: '/redteam/info-capabilities',
+    labelEn: 'Info Acquisition',
+    labelZh: '信息获取能力',
+    icon: <DatabaseOutlined />,
+    group: 'redteam',
+    description: '12 类信息的识别/采集/提取/整理能力目录：统一结果结构、九态状态、逐类授权依据与留存口径（只展示能力与结构，不部署、不运行、不真实收集）',
+  },
   {
     key: 'redteam-ledger',
     path: '/redteam/activity-ledger',

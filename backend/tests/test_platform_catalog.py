@@ -39,7 +39,7 @@ def test_catalog_returns_four_workspaces_for_superuser(client, superuser):
 
     assert [w["key"] for w in payload["workspaces"]] == ["yeling", "redteam", "blueteam", "observer"]
     assert all(w["visible"] for w in payload["workspaces"])
-    assert payload["summary"]["module_total"] == len(payload["modules"]) == 57
+    assert payload["summary"]["module_total"] == len(payload["modules"]) == 59
     # 蓝方在库里确实是 0 表 0 接口，必须如实登记为未实现
     blue = [m for m in payload["modules"] if m["workspace"] == "blueteam"]
     assert len(blue) == 15
@@ -125,5 +125,6 @@ def test_platform_endpoints_require_authentication(client):
     assert client.get("/api/v1/platform/approval-policy").status_code == 401
     assert client.post("/api/v1/platform/approval-policy/preview", json={}).status_code == 401
     assert client.get("/api/v1/redteam/activity-ledger").status_code == 401
+
 
 

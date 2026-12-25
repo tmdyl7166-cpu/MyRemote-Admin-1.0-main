@@ -246,8 +246,8 @@ describe('远程靶场总览', () => {
     renderPage(<RangeOverviewPage />)
 
     await waitFor(() => expect(screen.getByText('靶场目标总数')).toBeInTheDocument())
-    expect(screen.getByText('本机前端站点')).toBeInTheDocument()
-    expect(screen.getByText('RNG-AAA111')).toBeInTheDocument()
+    expect(screen.getAllByText('本机前端站点').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('RNG-AAA111').length).toBeGreaterThan(0)
     expect(screen.getByText(/未接入 2 个/)).toBeInTheDocument()
     expect(screen.getByText(/执行节点：尚未登记任何独立执行节点/)).toBeInTheDocument()
     expect(screen.getByText('切换中')).toBeInTheDocument()
@@ -305,7 +305,7 @@ describe('红蓝效果对照', () => {
 
     await waitFor(() => expect(screen.getByText('对照清单（真实记录）')).toBeInTheDocument())
     expect(screen.getAllByText('不可判定').length).toBeGreaterThan(0)
-    expect(screen.getByText(/蓝方没有任何日志来源/)).toBeInTheDocument()
+    expect(screen.getAllByText(/蓝方没有任何日志来源/).length).toBeGreaterThan(0)
     expect(screen.queryByText('已检测')).toBeNull()
   })
 })

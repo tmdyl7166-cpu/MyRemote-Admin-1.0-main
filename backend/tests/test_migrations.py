@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0022_range_registry"
+HEAD = "0023_info_capability"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -25,7 +25,7 @@ EXPECTED_TABLES = {
     "capability_catalog", "tool_imports", "reports",
     "laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history",
     "attack_tools", "analysis_runs",
-    "range_targets", "range_checks",
+    "range_targets", "range_checks", "info_capability_records",
 }
 
 
@@ -375,4 +375,5 @@ def test_0021_adds_columns_and_downgrades_cleanly(tmp_path):
         assert API_ENDPOINT_NEW_COLS <= _cols(conn, "api_endpoints")
     finally:
         conn.close()
+
 

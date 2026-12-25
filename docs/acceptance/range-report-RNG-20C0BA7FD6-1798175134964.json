@@ -1,0 +1,61 @@
+{
+  "报告类型": "靶场检查记录报告（不覆盖历史，每次独立生成）",
+  "生成时间": "2026-12-25T05:05:34.962Z",
+  "测试编号": "RNG-20C0BA7FD6",
+  "项目": "未挂项目",
+  "靶场": "关闭端口对照",
+  "目标地址": "http://127.0.0.1:1",
+  "目标类型": "IP 地址目标",
+  "授权范围": {
+    "status": null,
+    "reference": null,
+    "authorized_by": null,
+    "expires_at": null,
+    "targets": [],
+    "allowed_tests": [],
+    "allowed_windows": [],
+    "notes": null
+  },
+  "目标有效期": null,
+  "最近连通状态": "UNREACHABLE",
+  "防御日志接入": "NOT_CONNECTED",
+  "连通检查记录": [
+    {
+      "检查编号": "CHK-9386DB6922",
+      "结果": "UNREACHABLE",
+      "耗时ms": 2049,
+      "DNS": {
+        "ok": true,
+        "host": "127.0.0.1",
+        "addresses": [
+          "127.0.0.1"
+        ],
+        "is_ip_literal": true,
+        "duration_ms": 0.1
+      },
+      "TCP": {
+        "ok": false,
+        "host": "127.0.0.1",
+        "port": 1,
+        "error": "TCP 连接失败：[WinError 10061] 由于目标计算机积极拒绝，无法连接。",
+        "duration_ms": 2049.4
+      },
+      "TLS": {
+        "ok": null,
+        "skipped": "非 https 或 TCP 不通"
+      },
+      "HTTP": {
+        "ok": false,
+        "skipped": "TCP 不通，未发起 HTTP 请求"
+      },
+      "失败原因": "TCP 连接失败：[WinError 10061] 由于目标计算机积极拒绝，无法连接。",
+      "时间": "2026-12-25T04:30:44.403478"
+    }
+  ],
+  "未覆盖项": [
+    "页面与公开资源采集结果（RANGE-05 未实现）",
+    "安全配置检查与无害验证（RANGE-06 未实现）",
+    "蓝方检测结果与红蓝对照（日志未接入）",
+    "PDF 导出（当前只提供 JSON 下载）"
+  ]
+}
