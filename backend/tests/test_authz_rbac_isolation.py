@@ -258,7 +258,7 @@ def test_same_user_different_role_per_project(client, world):
     headers = _h(world["multi"])
     projects = client.get("/api/v1/projects", headers=headers)
     codes = {p["campaign_id"] for p in projects.json()}
-    assert {PROJECT_A, PROJECT_B} <= codes
+    assert {world["code_a"], world["code_b"]} <= codes
 
     assert client.get(f"/api/v1/tasks/{world['task_a'].task_id}", headers=headers).status_code == 200
     assert client.get(f"/api/v1/tasks/{world['task_b'].task_id}", headers=headers).status_code == 200
@@ -437,7 +437,7 @@ def test_assign_and_remove_member_real_flow(client, world, db):
     resp = client.post(
         "/api/v1/admin/members",
         json={
-            "campaign_id": PROJECT_A,
+            "campaign_id": world["code_a"],
             "username": world["lonely"].username,
             "role_code": "observer",
         },
@@ -458,7 +458,7 @@ def test_assign_and_remove_member_real_flow(client, world, db):
     again = client.post(
         "/api/v1/admin/members",
         json={
-            "campaign_id": PROJECT_A,
+            "campaign_id": world["code_a"],
             "username": world["lonely"].username,
             "role_code": "observer",
         },
