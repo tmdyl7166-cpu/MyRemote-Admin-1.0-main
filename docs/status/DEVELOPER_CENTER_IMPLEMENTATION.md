@@ -795,3 +795,35 @@ $env:PYTHONPATH="."
 | P1-17 | 修测试污染：工具启停审计改用专用临时工具并还原 | 全量后端由"31 failed"回到 **295 passed**（原因留档：旧写法直接翻转真实工具 `enabled`，让后续策略检查 `tool_registered` 全部 deny） |
 | P1-18 | 全量验收 + 文档联动 | 后端 295 passed / 前端 46 passed / tsc 0 / build 27.64s / 真机 30 checks PASS / 3 次重启幂等 / 动态路由增删；本文档 §14/§15/变更记录更新 |
 
+
+
+---
+
+## 附录 A（2026-12-25 追加）：控制中心「内部功能架构」不再新建后台，新增两个业务模块
+
+用户要求把控制中心当作**唯一入口**，其内部再分模块，而不是再造一个后台。本轮按这一口径落地：
+
+### A.1 新增的内部模块（目录声明，不新增表）
+
+| 模块 key | 分组 | 名称 | 声明状态 | 现场核对结果（真机 2026-12-25） |
+|---|---|---|---|---|
+| `yl_devops_intel` | 全局权限 | 通用项目情报与安全测试能力 | PARTIAL | 接口 5/5、表 5/5 → `PARTIAL_VERIFIED` |
+| `yl_approval_policy` | 全局权限 | 预先授权自动批准策略 | PARTIAL | 接口 2/2、表 3/3 → `PARTIAL_VERIFIED` |
+
+`yl_devops_intel` 复用已有能力，不复制实现：`capability_catalog`（能力目录）、`attack_tools`（工具台账）、`analysis_runs`（方案分析）、`content_jobs` + `content_matches`（图片/名称匹配）、`crawl_runs`（爬虫采集，迁移 `0016`），对应页面 `/capabilities`、`/tools`、`/target-analysis`、`/content-match`、`/crawler`。
+
+> 纠错记录：初版把爬虫表写成 `crawler_runs`，真实表名是 `crawl_runs`，导致该模块一度显示 `CLAIM_UNVERIFIED`（表 1/5 不存在）；改正后 5/5，目录不再有 `CLAIM_UNVERIFIED`。
+
+### A.2 控制中心页面新增「控制中心架构」Tab
+
+`/developer-center` 原有 5 个 Tab（总览 / 接口清单 / 模块统计 / 调用记录 / 审计记录）之外，新增第 6 个 Tab：读 `GET /api/v1/platform/catalog` 中 `workspace=yeling` 的模块，逐行给出分组、模块、职责、接口 n/m、表 n/m、核对状态，展开可看"能做/做不到/如何产生/如何使用"。
+
+这样管理员点进控制中心就能回答两件事：**这套后台里到底有哪些模块**、**哪个模块数字是真实的、哪个是预留的**。页面不自带任何数字，全部来自后端现场核对。
+
+### A.3 与「红方活动台账 / 自动批准策略」的关系
+
+- 台账接口在红方域：`GET /api/v1/redteam/activity-ledger`（页面 `/redteam/activity-ledger`）。
+- 策略接口在平台域：`GET /api/v1/platform/approval-policy`、`POST /api/v1/platform/approval-policy/preview`（同一页面的第二个 Tab）。
+- 两者都复用控制中心已有的鉴权、审计与请求观测基础设施，未新建服务、未新建表、未新增迁移。
+
+详细证据与未做项见 `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md`。

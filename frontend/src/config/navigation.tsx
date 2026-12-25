@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import {
   AimOutlined,
+  AuditOutlined,
   DashboardOutlined,
   ProjectOutlined,
   UnorderedListOutlined,
@@ -9,6 +10,7 @@ import {
   RadarChartOutlined,
   LinkOutlined,
   AppstoreAddOutlined,
+  AppstoreOutlined,
   BugOutlined,
   ToolOutlined,
   DeploymentUnitOutlined,
@@ -26,7 +28,7 @@ import {
   LockOutlined,
 } from '@ant-design/icons'
 
-export type NavGroupKey = 'overview' | 'testing' | 'core' | 'governance'
+export type NavGroupKey = 'overview' | 'platform' | 'testing' | 'core' | 'governance'
 
 export interface NavItem {
   key: string
@@ -40,6 +42,7 @@ export interface NavItem {
 
 export const NAV_GROUPS: { key: NavGroupKey; labelEn: string; labelZh: string }[] = [
   { key: 'overview', labelEn: 'OVERVIEW', labelZh: '总览' },
+  { key: 'platform', labelEn: 'PLATFORM STRUCTURE', labelZh: '平台结构（四身份）' },
   { key: 'testing', labelEn: 'TEST MANAGEMENT', labelZh: '测试管理' },
   { key: 'core', labelEn: 'CORE SUBSYSTEMS', labelZh: '九大核心子系统' },
   { key: 'governance', labelEn: 'GOVERNANCE & SYSTEM', labelZh: '治理与系统' },
@@ -54,6 +57,33 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <DashboardOutlined />,
     group: 'overview',
     description: '当前测试项目、任务、防御情况与系统运行状态总览',
+  },
+  {
+    key: 'platform',
+    path: '/platform',
+    labelEn: 'Platform Structure',
+    labelZh: '平台结构总览',
+    icon: <AppstoreOutlined />,
+    group: 'platform',
+    description: '四身份 / 三业务工作台 / 一个全局管理中心的模块清单：每个模块现在能不能用、缺什么、数据怎么产生、页面怎么用',
+  },
+  {
+    key: 'platform-api-matrix',
+    path: '/platform/api-matrix',
+    labelEn: 'Unified API Matrix',
+    labelZh: '统一 API 表',
+    icon: <ApiOutlined />,
+    group: 'platform',
+    description: '目录声明过的每条接口：方法 + 路径 + 是否真的注册在运行中的后端（注册 / 未注册一眼可见）',
+  },
+  {
+    key: 'redteam-ledger',
+    path: '/redteam/activity-ledger',
+    labelEn: 'Red Team Activity Ledger',
+    labelZh: '红方活动台账',
+    icon: <AuditOutlined />,
+    group: 'platform',
+    description: '每条测试活动的全链路：手段类别、设备、设备影响、六态状态、产出数据、留存缓存、授权依据，以及范围内自动批准预演',
   },
   {
     key: 'projects',
@@ -274,5 +304,10 @@ export const NAV_ITEMS: NavItem[] = [
 ]
 
 export function findNavByPath(pathname: string): NavItem | undefined {
-  return NAV_ITEMS.find((item) => pathname === item.path || pathname.startsWith(`${item.path}/`))
+  const exact = NAV_ITEMS.find((item) => pathname === item.path)
+  if (exact) return exact
+  // 前缀匹配时优先最长的路径，避免 /platform/api-matrix 被 /platform 抢先匹配
+  return [...NAV_ITEMS]
+    .sort((a, b) => b.path.length - a.path.length)
+    .find((item) => pathname.startsWith(`${item.path}/`))
 }

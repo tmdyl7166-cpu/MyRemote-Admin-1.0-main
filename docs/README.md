@@ -25,6 +25,7 @@ docs/
 | `FEATURE_ACCEPTANCE_MATRIX.md` | 功能验收矩阵，完成度唯一数据源（监控与差距分析都依赖它） | 每批次更新；`development-monitor` 直接解析此文件 |
 | `DEVELOPMENT_GAP_ANALYSIS.md` | 目标 vs 实际差距分析，含十条完成标准复核 | 每批次追加 |
 | `DEVELOPER_CENTER_IMPLEMENTATION.md` | **开发与运维功能控制中心唯一实施进度文档**：P0 全仓审计（143 端点/119 路径/38 表/27 页面/68 调用）、12 中心架构基线、新增表提案、调用网关契约、P0–P12 阶段状态与验收口径 | 每个阶段都在此追加/更新，禁止另起进度文档 |
+| `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` | **四身份平台结构 / 控制中心内部架构 / 红方活动台账 / 预先授权自动批准**唯一进度文档：57 模块目录、七维台账口径、六态、R1–R7 策略、真机数字与未做项 | 本轮相关能力只在此追加 |
 | `DEV_INFRA_AUDIT.md` | 开发基础设施审计、工具与监控能力清单、测试基线 | 基线变化时更新 |
 | `FULL_REPOSITORY_AUDIT.md` | 全仓库审计快照：目录、代码规模、路由、数据层、缺陷清单 | 大版本或结构大变时更新 |
 | `MILESTONE_PROGRESS.md` | 里程碑跟踪 | 里程碑变化时更新 |

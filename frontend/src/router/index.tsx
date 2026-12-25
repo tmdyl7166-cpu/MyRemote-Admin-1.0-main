@@ -31,6 +31,9 @@ const ReportsPage = lazy(() => import('../pages/ReportsPage'))
 const OperationModesPage = lazy(() => import('../pages/OperationModesPage'))
 const SettingsPage = lazy(() => import('../pages/SettingsPage'))
 const DeveloperCenterPage = lazy(() => import('../pages/DeveloperCenterPage'))
+const PlatformHubPage = lazy(() => import('../pages/PlatformHubPage'))
+const PlatformApiMatrixPage = lazy(() => import('../pages/PlatformApiMatrixPage'))
+const RedteamActivityLedgerPage = lazy(() => import('../pages/RedteamActivityLedgerPage'))
 
 function PageFallback() {
   return (
@@ -97,6 +100,9 @@ export default function AppRoutes() {
           <Route path="operation-modes" element={<OperationModesPage />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="developer-center" element={<DeveloperCenterPage />} />
+          <Route path="platform" element={<PlatformHubPage />} />
+          <Route path="platform/api-matrix" element={<PlatformApiMatrixPage />} />
+          <Route path="redteam/activity-ledger" element={<RedteamActivityLedgerPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

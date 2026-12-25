@@ -29,6 +29,7 @@ from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import LabDevices, LabTasks, Users
 from backend.redteam import SCOPES
+from backend.redteam import activity_ledger as activity_ledger_service
 from backend.redteam.authorization import consent_records, revoke
 from backend.redteam.device_manager import device_status, heartbeat, registration
 from backend.redteam.execution import queue as task_queue
@@ -300,3 +301,18 @@ def recent_events(
     device_ref: Optional[str] = Query(None, max_length=20),
 ):
     return {"items": telemetry.recent(db, limit=limit, device_ref=device_ref)}
+
+
+@router.get("/activity-ledger")
+def activity_ledger(
+    db: Session = Depends(get_db),
+    user: Users = Depends(get_current_user),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    source: Optional[str] = Query(None, pattern="^(device_task|project_task)$"),
+):
+    """红方测试活动全链路台账：手段 / 设备 / 设备影响 / 状态 / 产出数据 / 留存 / 授权依据。
+
+    只读聚合现有表，字段在库里不存在时返回 None 并登记 missing_dimensions，不填充示例值。
+    """
+    return activity_ledger_service.build_ledger(db, limit=limit, offset=offset, source=source)

@@ -47,6 +47,7 @@ import {
   type EndpointRow,
   type ModuleRow,
 } from '../services/developerCenter'
+import { getPlatformCatalog, type PlatformModule } from '../services/platform'
 
 const AUTH_TEXT: Record<string, string> = {
   superuser: '超级管理员',
@@ -151,6 +152,10 @@ export default function DeveloperCenterPage() {
   const [audits, setAudits] = useState<AuditRow[]>([])
   const [auditTotal, setAuditTotal] = useState(0)
   const [auditLoading, setAuditLoading] = useState(false)
+
+  const [architecture, setArchitecture] = useState<PlatformModule[]>([])
+  const [architectureLoading, setArchitectureLoading] = useState(false)
+  const [architectureError, setArchitectureError] = useState<string | null>(null)
 
   const [scanning, setScanning] = useState(false)
   const [lastScan, setLastScan] = useState<string | null>(null)
@@ -257,6 +262,24 @@ export default function DeveloperCenterPage() {
   useEffect(() => {
     void loadAudits()
   }, [loadAudits])
+
+  const loadArchitecture = useCallback(async () => {
+    if (!admin) return
+    setArchitectureLoading(true)
+    try {
+      const data = await getPlatformCatalog()
+      setArchitecture(data.modules.filter((item) => item.workspace === 'yeling'))
+      setArchitectureError(null)
+    } catch (err) {
+      setArchitectureError(errorMessage(err))
+    } finally {
+      setArchitectureLoading(false)
+    }
+  }, [admin])
+
+  useEffect(() => {
+    void loadArchitecture()
+  }, [loadArchitecture])
 
   const openDetail = async (row: EndpointRow) => {
     try {
@@ -758,6 +781,87 @@ export default function DeveloperCenterPage() {
                   ]}
                 />
               </PanelCard>
+            ),
+          },
+          {
+            key: 'architecture',
+            label: '控制中心架构',
+            children: (
+              <div>
+                <Alert
+                  type="info"
+                  showIcon
+                  style={{ marginBottom: 12 }}
+                  message="这里是同一个后台的内部功能架构，不是新后台"
+                  description="API 管理、工具管理、工作流、监控、部署管理、通用项目情报与安全测试能力、预先授权自动批准策略都挂在本控制中心下，共用同一套权限、审计与请求观测。状态与接口/表核对数字由后端现场核对得出，页面不补数字。"
+                  action={
+                    <Button size="small" loading={architectureLoading} onClick={() => void loadArchitecture()}>
+                      刷新
+                    </Button>
+                  }
+                />
+                {architectureError && (
+                  <Alert type="error" showIcon message="控制中心架构读取失败" description={architectureError} style={{ marginBottom: 12 }} />
+                )}
+                <Table<PlatformModule>
+                  size="small"
+                  rowKey="key"
+                  loading={architectureLoading}
+                  dataSource={architecture}
+                  pagination={false}
+                  locale={{ emptyText: '没有读取到控制中心下的模块声明' }}
+                  expandable={{
+                    expandedRowRender: (row) => (
+                      <div style={{ lineHeight: 1.85 }}>
+                        <div>
+                          <Typography.Text strong>能做</Typography.Text>：{row.can_do.join('；') || '—'}
+                        </div>
+                        <div>
+                          <Typography.Text strong>做不到</Typography.Text>：{row.cannot_do.join('；') || '—'}
+                        </div>
+                        <div>
+                          <Typography.Text strong>如何产生</Typography.Text>：{row.how_to_produce.join('；') || '—'}
+                        </div>
+                        <div>
+                          <Typography.Text strong>如何使用</Typography.Text>：{row.how_to_use.join('；') || '—'}
+                        </div>
+                        <div>
+                          <Typography.Text strong>页面</Typography.Text>：{row.pages.join('、') || '—'}
+                        </div>
+                      </div>
+                    ),
+                  }}
+                  columns={[
+                    { title: '分组', dataIndex: 'group', width: 110 },
+                    { title: '模块', dataIndex: 'title', width: 220 },
+                    { title: '职责', dataIndex: 'purpose', ellipsis: true },
+                    {
+                      title: '接口',
+                      key: 'endpoints',
+                      width: 90,
+                      render: (_: unknown, row: PlatformModule) =>
+                        `${row.counts.endpoints_registered}/${row.counts.endpoints_declared}`,
+                    },
+                    {
+                      title: '表',
+                      key: 'tables',
+                      width: 90,
+                      render: (_: unknown, row: PlatformModule) =>
+                        `${row.counts.tables_present}/${row.counts.tables_declared}`,
+                    },
+                    {
+                      title: '核对状态',
+                      dataIndex: 'status_label',
+                      width: 150,
+                      render: (label: string, row: PlatformModule) => (
+                        <Tag color={row.status === 'VERIFIED' ? 'green' : row.status === 'PARTIAL_VERIFIED' ? 'blue' : row.status === 'CLAIM_UNVERIFIED' ? 'red' : 'default'}>
+                          {label}
+                        </Tag>
+                      ),
+                    },
+                  ]}
+                />
+              </div>
             ),
           },
         ]}

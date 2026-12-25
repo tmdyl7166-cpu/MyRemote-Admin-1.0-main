@@ -28,8 +28,9 @@ def _active(db) -> int:
 
 def test_startup_snapshot_registers_method_level_endpoints(client, db):
     total = db.query(ApiEndpoints).count()
-    # 基线 143（P0 审计）+ 本中心 7 条（overview/endpoints/endpoints{}/modules/scan/calls/audit）
-    assert total == 150, f"expected 150 method-level endpoints, got {total}"
+    # 基线 143（P0 审计）+ 开发管理中心 7 条 + 平台结构目录 2 条（catalog / api-matrix）
+    # + 红方活动台账 1 条 + 预先授权自动批准策略 2 条（policy / preview）
+    assert total == 155, f"expected 155 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"
