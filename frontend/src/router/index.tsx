@@ -30,6 +30,7 @@ const PolicyPage = lazy(() => import('../pages/PolicyPage'))
 const ReportsPage = lazy(() => import('../pages/ReportsPage'))
 const OperationModesPage = lazy(() => import('../pages/OperationModesPage'))
 const SettingsPage = lazy(() => import('../pages/SettingsPage'))
+const DeveloperCenterPage = lazy(() => import('../pages/DeveloperCenterPage'))
 
 function PageFallback() {
   return (
@@ -95,6 +96,7 @@ export default function AppRoutes() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="operation-modes" element={<OperationModesPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="developer-center" element={<DeveloperCenterPage />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

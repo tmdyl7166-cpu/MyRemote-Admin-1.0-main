@@ -132,6 +132,13 @@ class Settings(BaseSettings):
     # Logging
     LOG_LEVEL: str = "INFO"
 
+    # 开发管理中心（P1）：启动时把路由快照写入 api_endpoints
+    DEVELOPER_CENTER_REGISTRY_ENABLED: bool = True
+    # 开发管理中心（P1）：请求级观测（写 api_calls）
+    OBSERVABILITY_ENABLED: bool = True
+    # 慢请求阈值（毫秒），仅用于总览统计展示，不做拦截
+    OBSERVABILITY_SLOW_REQUEST_MS: int = 3000
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

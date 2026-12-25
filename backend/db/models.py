@@ -885,3 +885,79 @@ class PlatformLimits(Base):
     group_key = Column(String(40), nullable=False, default="general")
     updated_by = Column(String(100), nullable=True)
     updated_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+# --- 开发管理中心（迁移 0020，P1 数据底座） ---
+
+class ApiEndpoints(Base):
+    """后端端点快照（启动时注册，迁移 0020）。
+
+    身份规则：`endpoint_identity = METHOD + " " + NORMALIZED_PATH`。
+    同一个路径的不同方法（GET /users、POST /users）是**两条**记录，不能按路径去重。
+    `status`：active = 本次快照仍存在；removed = 上次有、本次没有（标记失效，不删除历史）。
+    """
+    __tablename__ = "api_endpoints"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    endpoint_identity = Column(String(400), unique=True, nullable=False, index=True)
+    method = Column(String(10), nullable=False, index=True)
+    path = Column(String(400), nullable=False, index=True)
+    normalized_path = Column(String(400), nullable=False, index=True)
+    module = Column(String(200), nullable=True, index=True)
+    file_path = Column(String(400), nullable=True)
+    func_name = Column(String(200), nullable=True)
+    summary = Column(Text, nullable=True)
+    tags = Column(JSON, nullable=True)
+    # superuser / admin / user / device_token / public / unknown
+    auth_kind = Column(String(30), nullable=False, default="unknown", index=True)
+    # depends / function_body / none / mixed
+    permission_source = Column(String(20), nullable=False, default="none")
+    has_frontend_page = Column(Boolean, nullable=True)
+    route_hash = Column(String(64), nullable=False)
+    status = Column(String(20), nullable=False, default="active", index=True)
+    first_seen_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    last_seen_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ApiCalls(Base):
+    """API 调用记录（迁移 0020）。只存元数据：**不存请求体、不存 Authorization/Cookie/密钥**。"""
+    __tablename__ = "api_calls"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    call_id = Column(String(32), unique=True, nullable=False, index=True)
+    correlation_id = Column(String(64), nullable=False, index=True)
+    method = Column(String(10), nullable=False, index=True)
+    path = Column(String(400), nullable=False, index=True)
+    status_code = Column(Integer, nullable=False, index=True)
+    ok = Column(Boolean, nullable=False, default=False, index=True)
+    duration_ms = Column(Float, nullable=False, default=0.0)
+    actor_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+    client_ip = Column(String(64), nullable=True)
+    req_bytes = Column(Integer, nullable=True)
+    resp_bytes = Column(Integer, nullable=True)
+    error_type = Column(String(120), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class AuditLog(Base):
+    """管理操作审计（迁移 0020）。before/after 存脱敏后的摘要，超限截断。
+
+    `result`：success / failure。`risk`：low / medium / high。
+    """
+    __tablename__ = "audit_log"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    audit_id = Column(String(32), unique=True, nullable=False, index=True)
+    actor_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+    actor_name = Column(String(100), nullable=True, index=True)
+    action = Column(String(80), nullable=False, index=True)
+    target_type = Column(String(60), nullable=False)
+    target_ref = Column(String(200), nullable=True, index=True)
+    before_json = Column(JSON, nullable=True)
+    after_json = Column(JSON, nullable=True)
+    result = Column(String(20), nullable=False, default="success", index=True)
+    risk = Column(String(10), nullable=False, default="low")
+    correlation_id = Column(String(64), nullable=True, index=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

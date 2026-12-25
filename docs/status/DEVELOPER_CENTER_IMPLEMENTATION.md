@@ -8,7 +8,8 @@
 
 ## 0. 本轮范围与硬边界
 
-- 本轮按你给的 P0→P12 顺序执行，**当前只做 P0（全仓审计与真实功能盘点）**，不写功能代码。
+- 本轮按你给的 P0→P12 顺序执行：**P0（全仓审计与真实功能盘点）与 P1（数据底座 + 只读管理入口）已完成并实测**；P2 及以后未开始。
+- P1 的边界由你拍板的三条口径锁定（见 §14）：Provider 第一阶段只做 OpenAI 兼容 + 本机 LLM.CC；部署只做迁移 verify/upgrade + 受控重启；UDA-Manager 本轮只登记为外部未接入。**本轮没有扩大 P1 范围。**
 - 不允许重复造注册中心 / 工具管理 / 日志系统 / 配置中心 / 任务系统；不允许假数据、空壳接口、只有按钮没有后端。
 - 涉及"未经授权入侵、真实凭据窃取、隐蔽持久化、规避检测、载荷分发"的能力一律不做；`零日.zip` 与两份 md 附件全程未打开、未解包。
 
@@ -68,14 +69,14 @@
 | 阶段 | 内容 | 状态 | 证据 / 备注 |
 |---|---|---|---|
 | P0 | 全仓审计与真实功能盘点 | **IMPLEMENTED** | 本文档 §1–§12；脚本 `scripts/audit/p0_audit.py`（只读）→ `docs/status/developer-center-p0-audit.json` |
-| P1 | 统一架构与注册体系（`api_endpoints` / `api_calls` / `audit_log` + 只读总览） | NOT_IMPLEMENTED | 迁移 `0020` 尚未创建 |
-| P2 | API 接入中心（Provider / 模型 / 调试器） | NOT_IMPLEMENTED | 无 providers 表、无适配器 |
+| P1 | 统一架构与注册体系（`api_endpoints` / `api_calls` / `audit_log` + 只读总览 + `/developer-center` 页面） | **IMPLEMENTED** | 迁移 `0020_developer_center_core`（真库已 upgrade+verify，副本库实测降级/升回）；启动快照注册 148 方法级 / 124 唯一路径；请求观测 + 4 个审计点；5 条只读 API；前端页面上线。证据：§15、§16、`docs/status/developer-center-p1-acceptance.json`（7 项 checks 全 true）、`docs/acceptance/developer-center-p1-*.png` |
+| P2 | API 接入中心（Provider / 模型 / 调试器） | NOT_IMPLEMENTED | 按 §14 口径：第一阶段只做 OpenAI 兼容 + 本机 LLM.CC；`providers`/`provider_models` 表与适配器、凭据存储、模型管理、真实调用统一在 P2 做，P1 未做半套 |
 | P3 | 工具管理中心 | NOT_IMPLEMENTED | 现有 `attack_tools` 仅有台账与真实探测 |
 | P4 | 工作流中心 | NOT_IMPLEMENTED | 只有硬编码 `plan_analysis` |
 | P5 | 实时监控整合（复用 development-monitor） | NOT_IMPLEMENTED | 主后端 0 个 WS；监控无鉴权 |
 | P6 | 安全防御中心（findings / defense_events） | NOT_IMPLEMENTED | 现有 L1–L3、策略检查、授权范围可复用 |
 | P7 | 系统配置与权限体系 | NOT_IMPLEMENTED | 仅 `platform_limits` 5 键 + `/admin/limits`、`/admin/permissions` |
-| P8 | 管理员前端整合（`/developer-center`） | NOT_IMPLEMENTED | 路由不存在 |
+| P8 | 管理员前端整合（`/developer-center`） | **PARTIAL** | P1 已上线 `/developer-center`（总览 / 接口清单 / 调用记录 / 审计记录 4 个 Tab，数据全部来自数据库）；其余 8 个中心仍是"未实现"状态显式展示，没有假按钮。完整 12 中心整合仍待 P2–P9 |
 | P9 | 自动启动、诊断与部署管理 | NOT_IMPLEMENTED | 有 `migrate`、`start_cloud.sh`，无启动协调器 |
 | P10 | 自动化测试中心 | NOT_IMPLEMENTED | 测试能力在 CLI 与 dev-monitor，未进管理页 |
 | P11 | 安全加固与真实全量验收 | NOT_IMPLEMENTED | 见 §10 安全项 |
@@ -584,23 +585,76 @@ POST /api/v1/developer-center/calls
 
 ---
 
-## 14. 待你拍板的三件事（会影响 P1/P2 实现）
+## 14. 三个决定（已由你拍板，P1 按此执行、不再扩大）
 
-1. **Provider 范围**：只做"OpenAI 兼容 + 本机 Ollama"，还是也接任意 REST（通用 `http_json`）？后者需要更严格的 SSRF 与预算策略。
-2. **部署粒度**：只允许"迁移 verify/upgrade + 重启受控服务"，还是允许"改 `.env` 并重启"（涉及配置写盘与回滚）？
-3. **UDA-Manager 时机**：本轮只登记为"外部未接入"，还是 P6/P7 一并做只读对接（需它先给认证方式与字段清单）？
+| # | 决定 | 正式口径 | P1 的实际落地 / 未做 |
+|---|---|---|---|
+| ① | Provider 接入范围 | **第一阶段只做 OpenAI 兼容 API + 本机 LLM.CC**；暂不开放任意 REST Provider 的通用执行能力。理由：两种接入足以建立统一 Provider 生命周期（配置 / 凭据 / 模型 / 连接测试 / 实际调用 / 调用统计），且避免任意 URL 带来的 SSRF、内网探测与资源消耗风险。后续再加的 REST Adapter 必须具备目标域名白名单、私网地址拦截、DNS 重绑定防护、超时与预算限制 | **P1 完全没碰 Provider**：没有 `providers`/`provider_models` 表，没有适配器，没有"Provider 管理"按钮。P2 一并实现，不做半套 |
+| ② | 部署管理权限 | **只允许**：`migration verify`、`migration upgrade`、受控服务健康检查、重启白名单中的项目服务、查看部署日志、查看部署状态、必要的备份与恢复检查。**不允许**：Web 页面任意改 `.env`、任意 Shell 命令执行、任意进程启停、任意目录文件读写、任意服务管理器操作。`.env` 继续由本机部署人员通过受控方式维护；未来如需在线配置管理，必须走独立且带权限与审计的配置机制，而不是暴露 `.env` 编辑器 | **P1 没有做任何部署写操作**：只有迁移 `0020` 本身（人工在终端执行 verify/upgrade），页面里的"部署管理"列为未实现，没有重启/Shell/.env 入口 |
+| ③ | UDA-Manager | **本轮只登记为"外部未接入"**，不做 P7 只读对接。当前后端 0 处真实引用，不能因为目录存在就当作已集成能力。本轮只记录：项目名称、外部项目路径/地址、当前集成状态、已知能力说明、依赖关系、后续集成条件；等拿到认证方式、API 字段清单、访问权限与实际接口后再单独评估只读对接 | 已在总览页"未实现能力"里显式列出"外部项目（UDA-Manager 等）"，并在 §3 保留"模块暂无 / 后端 0 引用"的事实，没有建任何对接代码 |
+
+**端点身份口径（你指出的关键细节，已按此实现）**：API Endpoint **不按 URL 路径去重**，身份是 `endpoint_identity = HTTP_METHOD + " " + NORMALIZED_PATH`（`{id}`、`{xxx:path}` 统一归一为 `{}`）。因此 `GET /api/users`、`POST /api/users`、`DELETE /api/users/{}` 是三条不同记录。统计三口径分开给：方法级 148 / 唯一路径 124 / 唯一方法+路径 148（本轮新增 5 条 developer-center 路由，故比 P0 基线 143 / 119 各多 5）。**注册只代表"接口存在 + 元数据"，不授予任何调用权限**，这条也写在接口详情的 `note` 字段里。
 
 ---
 
-## 15. 下一步（P1 最小必要方案，待你确认后执行）
+## 15. P1 实施结果（六个可验收小批次，全部已跑）
 
-| 项 | 具体动作 | 验收 |
+### 15.1 批次与验收
+
+| 批次 | 实施内容 | 验收要求 | 实际结果 |
+|---|---|---|---|
+| P1-A | `0020_developer_center_core` 迁移：`api_endpoints` / `api_calls` / `audit_log` + 索引 | 新增表、旧数据完整、可降级 | **PASS**：真库 `migrate upgrade` + `verify` 通过（迁移前备份 `test_database.db.bak-20261225090753`）；副本库实测 downgrade→0019（三表删除）→upgrade→0020（三表重建，行数 0） |
+| P1-B | Endpoint 启动快照注册（含 `_IncludedRouter` 兼容、AST 权限推断、失效标记） | 方法级记录数、唯一路径数复核对齐，差异出清单 | **PASS**：`records 148 / identities 148 / paths 124`；与 P0 基线比对 `only_in_p0 = []`，`only_in_new` = 5 条 developer-center 路由（148−5=143、124−5=119），口径自洽 |
+| P1-C | `GET /api/v1/developer-center/overview`、`/endpoints`、`/endpoints/{identity}` | 数字完全来自数据库 | **PASS**：三接口只读查询 `api_endpoints`，`overview` 里 `api_total`/`path_total`/`by_method`/`by_module`/`by_auth` 均为 SQL 聚合结果，无硬编码 |
+| P1-D | 审计接入 | 关键操作产生结构化记录（操作人 / 类型 / 对象 / 前后脱敏摘要 / 结果 / correlation_id） | **PASS**：4 个接入点（`limits.update` 含失败分支、`limits.reset`、`user.create`、`user.update`，角色/超管/启用/权限变化记 `risk=high`），真机验收后 `audit_log` 有记录 |
+| P1-E | API 调用观测基础 | 请求次数 / 状态 / 耗时 / 错误有真实数据源 | **PASS**：`observability_middleware` 生成并回显 `X-Request-ID`，`api_calls` 记录 method/path/status/duration_ms/actor/error_type/脱敏摘要；真机验收后 `api_calls` 有记录，页面 24h 请求数非 0 |
+| P1-F | 前端 `/developer-center` | 可进入、显示真实基础数据、未实现项明确标注 | **PASS**：总览 4 张统计卡 + 4 个 Tab（总览 / 接口清单 / 调用记录 / 审计记录）、筛选、详情 Drawer、非 admin 提示、403 分支；未实现 11 项显式列出且无按钮 |
+
+### 15.2 关键实现位置（全是真实代码）
+
+| 关注点 | 文件 |
+|---|---|
+| 迁移 | `backend/alembic/versions/0020_developer_center_core.py`（`revision="0020_developer_center_core"`，`down_revision="0019_recon_cookie_redirect"`） |
+| 模型 | `backend/db/models.py` 追加 `ApiEndpoints` / `ApiCalls` / `AuditLog` |
+| 注册 | `backend/developer_center/registry/api_registry.py`：`walk_routes()` 逐层累加 prefix（**FastAPI 0.168.4 的 `_IncludedRouter` 把 `/api/v1` 放在 `include_context.prefix`，子路由 `route.path` 是相对路径，退回"只遍历 `app.routes`"会丢前缀**）、`normalize_path()`、`infer_auth()`（depends 名 + 函数体 AST 调用名）、`snapshot()`（幂等 upsert + `removed` 标记 + 未变化行批量刷 `last_seen_at`） |
+| 观测 | `backend/developer_center/monitoring/call_log.py`：有界 `queue.Queue(5000)` + 单 daemon 写线程按 200 条/0.5s 批量 `bulk_insert_mappings`；`enqueue()` 不碰数据库；只记元数据，不读请求体、不落 Authorization/Cookie；队列满丢弃并计数 |
+| 中间件 | `backend/main.py` `observability_middleware`（CORS 之后定义 → 最外层），`X-Request-ID` 生成/复用 + 响应头回显，`SKIP_PREFIXES=("/api/v1/developer-center",)` 防自我放大 |
+| 审计 | `backend/developer_center/security/audit.py`：独立 `SessionLocal`、`sanitize()` 对 password/secret/token/api_key/authorization/cookie/private_key 等替换 `[REDACTED]`、字符串截断 200、整体限 4KB、失败计数 + ERROR 日志 |
+| 只读 API | `backend/api/v1/developer_center.py`（5 条，权限 `get_current_admin_user`；`IMPLEMENTED` 4 项 / `NOT_IMPLEMENTED` 11 项显式返回） |
+| 前端 | `frontend/src/services/developerCenter.ts`、`frontend/src/pages/DeveloperCenterPage.tsx`、`frontend/src/config/navigation.tsx`（治理与系统 → 开发管理中心）、`frontend/src/router/index.tsx` |
+
+### 15.3 真实库实测数字（可复跑）
+
+| 指标 | 数值 |
+|---|---|
+| 方法级 API Endpoint | **148** |
+| 唯一路径 | **124** |
+| 唯一 `METHOD + NORMALIZED_PATH` | **148** |
+| 权限分类（快照） | 登录用户 94 / 超级管理员 17 / 管理员 26 / 公开 8 / 设备令牌 3 / 未确定 0 |
+| 权限证据来源 | depends 125 / mixed 17 / none 6 / unknown 0 |
+| 前端覆盖率（有前端调用方的端点） | 52 True / 96 False / 0 None |
+| 快照重复执行（幂等） | inserted 0 / updated 0 / refreshed 148 / changed 0 / removed 0 / active 148 |
+
+> "未确定 0"是指静态分析都能给出分类；`UNKNOWN` 通道已实现（判不出就走 `unknown`，不猜），只是本轮 148 条都能判出。
+
+### 15.4 验证证据
+
+| 验证 | 命令 | 结果 |
 |---|---|---|
-| 迁移 | 新增 `0020_developer_center_core`：`api_endpoints` / `api_calls` / `audit_log`（含索引、唯一约束、created_at） | `migrate upgrade` + `verify` 通过；旧库可升；重复执行安全 |
-| 注册 | `backend/developer_center/registry/api_registry.py`：启动快照 + 差异写库（含 AST 权限） | 入库条数 = 119；新增 1 条测试路由刷新后标"新增" |
-| 只读总览 | `GET /api/v1/developer-center/overview`（仅 superuser/admin） | 数字与 `/admin/dashboard`、`/status` 一致（差值 0） |
-| 审计底座 | `audit_log` 写入函数 + 至少 3 个接入点（改限制、改用户、启停工具） | 三次操作各留一行，含 before/after 脱敏 |
-| 页面 | `/developer-center` 空壳（左导航 12 项，未实现项显示真实"未实现"） | 登录后可进；无假数据；`tsc`/`build`/测试全绿 |
+| 后端全量测试 | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **289 passed / 14 warnings / 274.24s** |
+| 前端单测 | `cd frontend; npx vitest run --pool=threads --maxWorkers=2` | 见 §16 日志 |
+| 类型检查 / 构建 | `npx tsc --noEmit` / `npm run build` | 见 §16 日志 |
+| 真机验收（真实 uvicorn） | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py` | **PASS**，7 项 checks 全 true，含 `x_request_id_echoed`、`call_rows_present`、`audit_rows_present` |
+| 迁移升降级 | `.\backend\venv\Scripts\python.exe scripts\audit\_p1_migration_check.py`（副本库） | downgrade→upgrade 均成功，表结构重建 |
+| 页面真机截图 | Playwright 登录 `dev-admin` 后访问 `/developer-center` | 总览、接口清单两张截图归档 `docs/acceptance/` |
+
+### 15.5 明确未做的（不得当成已完成）
+
+1. `providers` / `provider_models` 表、Provider 适配器、模型管理、真实调用与调用统计 → P2。
+2. 部署管理（migration verify/upgrade 的页面按钮、白名单重启、日志查看）→ P9，本轮只有终端命令，没有页面写入口。
+3. 工具管理、工作流、实时监控整合、安全防御中心、网络与服务中心、系统配置只读视图、自动化测试、运行诊断、外部项目（UDA-Manager）→ 各归其阶段，页面上显式列为未实现。
+4. 调用观测的取舍：进程被强杀时最多丢失最后一批（≤200 条或 ≤0.5s）未落库记录。这是异步批量写库的代价，已在此处登记，未隐藏。
+5. `has_frontend_page` 依赖扫描本机 `frontend/src`；纯后端部署时该列会是 False/空，不能当作"未接入"结论。
 
 ---
 
@@ -615,6 +669,32 @@ POST /api/v1/developer-center/calls
 | UDA 引用 | 全仓检索 `UDA`（排除 venv） | 后端 0 真实引用 |
 | 监控测试 | `pytest`（development-monitor） | 48 passed / 8.58s |
 | 前端脚本 | 读取 `frontend/package.json` | 无 `lint` 脚本 |
+
+P1 阶段新增的命令与证据（表内结果均为执行输出，非推算）：
+
+| 用途 | 命令 | 结果 |
+|---|---|---|
+| 迁移升级 + 校验 | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe -m backend.db.migrate upgrade` / `verify` | head `0020_developer_center_core`；verify 通过；升级前备份 `test_database.db.bak-20261225090753` |
+| 迁移降级/升回（副本库） | `.\backend\venv\Scripts\python.exe scripts\audit\_p1_migration_check.py` | 降级到 `0019` 后三表被删；升回 `0020` 后三表重建、行数 0 |
+| 快照注册实测 | 启动真实 uvicorn 后读取 `api_endpoints` | 148 方法级 / 124 路径 / 148 identity；重复启动 `refreshed 148`、其余差值为 0 |
+| 后端全量测试 | `.\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **289 passed / 274.24s**（新增 `backend/tests/test_developer_center.py` 9 条） |
+| 前端类型检查 | `cd frontend; npx tsc --noEmit` | exit 0 |
+| 前端单测 | `npx vitest run --pool=threads --maxWorkers=2` | 见下方日志摘录 |
+| 前端构建 | `npm run build` | 见下方日志摘录 |
+| 真机验收 | `.\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py` | `result: PASS`，7 项 checks 全 true |
+
+日志：`p1_pytest.log`、`p1_fe_tsc.log`、`p1_fe_vitest.log`、`p1_fe_build.log`、`p1_uvicorn.out.log`、`p1_uvicorn.err.log`、`p1_vite.out.log`（仓库根，临时文件）。
+
+证据文件：`docs/status/developer-center-p1-acceptance.json`（真机 7 项 checks + 前后对照）、`docs/acceptance/developer-center-p1-overview-20261225.png`（总览页真实渲染：148 端点 / 124 路径 / 24h 请求 120 次 / 24h 审计 1 条）、`docs/acceptance/developer-center-p1-endpoints-20261225.png`（接口清单 148 行，方法/路径/函数/权限/状态/前端覆盖六列）。
+
+P1 复跑命令：
+
+```powershell
+$env:PYTHONPATH="."
+.\backend\venv\Scripts\python.exe -m backend.db.migrate verify
+.\backend\venv\Scripts\python.exe -m pytest backend\tests -q
+.\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py
+```
 
 证据文件（已在仓库内，可复跑）：脚本 `scripts/audit/p0_audit.py`（只读），产物 `docs/status/developer-center-p0-audit.json`（全量结构化清单：143 端点 / 119 路径 / 权限推断 / DB 读写 / 前端调用方 / 38 表行数 / 监控路由 / UDA 引用）。
 

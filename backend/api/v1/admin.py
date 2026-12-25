@@ -7,7 +7,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -29,6 +29,7 @@ from backend.db.models import (
 )
 from backend.services.events import normalize_task_status
 from backend.services import platform_limits
+from backend.developer_center.security import audit as audit_service
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -289,6 +290,7 @@ async def list_admin_users(
 @router.post("/users", status_code=status.HTTP_201_CREATED)
 async def create_admin_user(
     request: AdminUserCreate,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
@@ -319,6 +321,16 @@ async def create_admin_user(
     db.add(user)
     db.commit()
     db.refresh(user)
+    audit_service.write_audit(
+        action="user.create",
+        target_type="user",
+        target_ref=user.username,
+        actor=current_user,
+        before=None,
+        after=_user_row(user),
+        risk="medium",
+        correlation_id=audit_service.request_correlation_id(http_request),
+    )
     return _user_row(user)
 
 
@@ -326,6 +338,7 @@ async def create_admin_user(
 async def update_admin_user(
     username: str,
     request: AdminUserUpdate,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
@@ -334,6 +347,7 @@ async def update_admin_user(
     user = db.query(Users).filter(Users.username == username).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="账号不存在")
+    before_row = _user_row(user)
     if user.id == current_user.id:
         if request.role is not None and request.role != "admin":
             raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="不能把自己降级为观察者")
@@ -358,7 +372,20 @@ async def update_admin_user(
         user.password_hash = hash_password(request.password)
     db.commit()
     db.refresh(user)
-    return _user_row(user)
+    after_row = _user_row(user)
+    privilege_fields = ("role", "is_superuser", "is_active", "permissions")
+    risk = "high" if any(before_row.get(f) != after_row.get(f) for f in privilege_fields) else "medium"
+    audit_service.write_audit(
+        action="user.update",
+        target_type="user",
+        target_ref=user.username,
+        actor=current_user,
+        before=before_row,
+        after=after_row,
+        risk=risk,
+        correlation_id=audit_service.request_correlation_id(http_request),
+    )
+    return after_row
 
 
 # --- 限制中心（迁移 0018：platform_limits） ---
@@ -381,29 +408,75 @@ async def get_limits(
     }
 
 
+def _limits_snapshot(db: Session, keys: Optional[List[str]] = None) -> Dict[str, Any]:
+    """限制项的当前值快照（审计 before/after 用，不含任何凭据）。"""
+    values = {item["key"]: item.get("value") for item in platform_limits.get_all(db)}
+    if keys is None:
+        return values
+    return {key: values.get(key) for key in keys}
+
+
 @router.patch("/limits")
 async def update_limits(
     request: LimitsUpdate,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
     """设置限制：写进去立即生效（下一次请求就按新值判定）。"""
     _require_superuser(current_user)
+    keys = list(request.values.keys())
+    before = _limits_snapshot(db, keys)
     try:
         changed = platform_limits.set_values(db, request.values, actor=current_user.username)
     except (ValueError, KeyError) as exc:
+        audit_service.write_audit(
+            action="limits.update",
+            target_type="platform_limits",
+            target_ref=",".join(keys)[:200],
+            actor=current_user,
+            before=before,
+            after=None,
+            result="failure",
+            risk="high",
+            correlation_id=audit_service.request_correlation_id(http_request),
+        )
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    after = _limits_snapshot(db, keys)
+    audit_service.write_audit(
+        action="limits.update",
+        target_type="platform_limits",
+        target_ref=",".join(keys)[:200],
+        actor=current_user,
+        before=before,
+        after=after,
+        risk="high",
+        correlation_id=audit_service.request_correlation_id(http_request),
+    )
     return {"changed": changed, "items": platform_limits.get_all(db)}
 
 
 @router.post("/limits/reset")
 async def reset_limits(
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
     """解除全部限制：删掉所有自定义值，全部回到默认（默认值本身也会限制，见文档）。"""
     _require_superuser(current_user)
-    return {"items": platform_limits.reset_to_defaults(db, actor=current_user.username)}
+    before = _limits_snapshot(db)
+    items = platform_limits.reset_to_defaults(db, actor=current_user.username)
+    audit_service.write_audit(
+        action="limits.reset",
+        target_type="platform_limits",
+        target_ref="all",
+        actor=current_user,
+        before=before,
+        after=_limits_snapshot(db),
+        risk="high",
+        correlation_id=audit_service.request_correlation_id(http_request),
+    )
+    return {"items": items}
 
 
 @router.get("/permissions")

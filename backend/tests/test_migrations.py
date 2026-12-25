@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0019_recon_cookie_redirect"
+HEAD = "0020_developer_center_core"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -320,3 +320,4 @@ def test_backup_created_only_when_existing_db_lags_head(tmp_path):
     # 已在 head 的库再次迁移不产生新备份
     assert run_migrations(url) == HEAD
     assert len(list(tmp_path.glob("backup.db.bak-*"))) == 1
+

@@ -262,6 +262,15 @@ export const NAV_ITEMS: NavItem[] = [
     group: 'governance',
     description: '基础设置、后端 API 连接、可选 AI 引擎与证据存储配置',
   },
+  {
+    key: 'developer-center',
+    path: '/developer-center',
+    labelEn: 'Developer Center',
+    labelZh: '开发管理中心',
+    icon: <DeploymentUnitOutlined />,
+    group: 'governance',
+    description: '统一控制中心（P1 只读）：API 端点快照、真实调用观测与管理操作审计',
+  },
 ]
 
 export function findNavByPath(pathname: string): NavItem | undefined {
