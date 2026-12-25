@@ -539,5 +539,16 @@
 | 普通用户 | `yeling-user`（operator / `permissions=["redteam"]`）真机登录 → `/auth/me` 回 `role=operator`，可登记设备；`yeling-view` 打开 `/access-control` 显示「当前账号没有权限」 | 满足"建一个普通用户做能力对比"，差异有截图 |
 | 武器库增强 | 只读探针 5 → **7**：新增 `web.cookie_attributes`（一次 GET 解析 `set-cookie`，检查 `Secure` / `HttpOnly` / `SameSite`）与 `web.redirect_behavior`（不跟随跳转，读 status / `Location` / HSTS，判断明文跳明文）；`capability_catalog` 17 行 = 10 available（3 Runner + 7 探针）+ 7 planned；`plan_analysis` 的 web 分支同步加两步 | 能力目录从"能扫面和看头"扩到"能看 Cookie 属性与跳转落地"，全部单请求只读 |
 | 仍缺（按影响排序） | ① iOS / Android 客户端未构建（下载中心如实显示未构建 + 构建命令，只有 Windows 代理是真实产物）；② 「部署修正方案」语义未确认，零实现；③ `findings` / `defense_events` 仍未建，防御侧无统一发现模型；④ 无登录失败锁定与操作审计；⑤ 只读账号可读全部业务数据；⑥ 设备令牌无轮换/吊销接口；⑦ 侦察探针仍不做版本猜测与目录爆破 | 本轮补齐的是"设备授权 + 平台治理 + 能力目录"，防御分析与移动端仍是下一阶段 |
-| 基线数字 | 后端 274 passed（258.29s）；前端 41 passed / 6 files（threads 池）；head `0019_recon_cookie_redirect`；38 张表；119 路径（137 个 `@router.*`）；矩阵 59 项 47.6%（31 达成 / 8 部分 / 20 未开始，0 告警） | 数字来自本轮全量实跑与官方 `progress.parse_matrix(Path(...))` 复算；新页面未进九大子系统，故总体未变 |
+| 基线数字 | 后端 280 passed（263.51s）；前端 41 passed / 6 files（threads 池，90.07s）；head `0019_recon_cookie_redirect`；38 张表；119 路径（137 个 `@router.*`）；矩阵 59 项 47.6%（31 达成 / 8 部分 / 20 未开始，0 告警） | 数字来自本轮全量实跑与官方 `progress.parse_matrix(Path(...))` 复算；新页面未进九大子系统，故总体未变 |
+
+### 12.13 第十一批次后的差距变化（2026-12-25，云端公网入口 + 开发管理中心 P0）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 云端公网入口 | `detect_cloud_runtime()` 拆分布尔标记与名称型变量；`resolved_host()` 云端 `0.0.0.0` / 本机 `127.0.0.1` / `HOST` 覆盖；`CORS_ORIGIN_REGEX` 仅放 https 预览域名；`main.py` 入口按自动地址监听；`vite.config.ts` 监听 `0.0.0.0:5173` + `strictPort` + `allowedHosts`；新增 devcontainer（5173 public / 8000 private）、`setup.sh`、`start_cloud.sh` | 从"只能本机开"变成"Codespaces / 容器里也能从预览地址真实登录"，四条真实原因（Host 拦截、端口跳号、只监听回环、CORS 白名单过窄）全部有实测证据 |
+| 开发管理中心 | **仅 P0 审计 + 设计**：`docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md`（唯一文档，含全量端点表与设计基线）；口径是"先审计再开发"，未建表、未加路由、无 `/developer-center` 页面 | 12 个中心从"说不清现状"变成"有现状清单与 P1–P9 验收"，但**功能零实现**，矩阵记为 `NOT_IMPLEMENTED` |
+| 审计发现的关键空缺 | ① 无 `api_endpoints`（119 路径只在内存）；② 无 provider/模型概念（`credentials.provider` 只是存放位置）；③ 无 `api_calls` 调用日志、无 `audit_log`；④ 主后端 0 个 WS、无限流；⑤ 6 个前端占位页；⑥ 开发监控仅本机无鉴权；⑦ UDA-Manager 后端 0 引用 | 这七项决定 P1 只能先落"注册表 + 调用记录 + 审计"三张表，不能先画 12 个页面 |
+| 不重复造轮子的边界 | 工具用既有 `attack_tools` / `capability_catalog` / `test_tools` / `tool_imports`；权限用既有角色 + 中间件；限制用 `platform_limits`；监控复用 development-monitor（带 token 代理，不合并库） | 规避了"再造一套监控/目录/权限"的直接诱因，写入设计文档第 3 节 |
+| 仍缺（按影响排序） | ① 开发管理中心 12 中心全部未实现；② 无 AI Provider 管理与模型主备；③ 无调用级观测与错误率；④ 无统一审计（配置/权限/部署变更无痕）；⑤ 6 个占位页仍是 `ModuleStatusPage`；⑥ Windows 下仍要两个终端起服务（启动协调器未做） | 顺序建议不变：先 P1 三张表与只读总览，再 P2 发现，再 P4 调用观测 |
+| 基线数字 | 后端 280 passed（263.51s）；前端 41 passed / 6 files（90.07s）；`npm run build` 27.25s；监控 48 passed（8.58s）；head `0019`；38 张表；119 路径；矩阵 47.6% 未变 | 新增的审计/设计文档不计入功能完成度；公网入口属平台能力，与设备中心同样记在基线段 |
 

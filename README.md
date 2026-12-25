@@ -110,6 +110,24 @@ docs/
 8. **验证部署**  
    访问 http://localhost:3000 确认前端页面加载，并通过 API 接口（如 `/api/health`) 检查后端是否正常。
 
+## 云端启动（GitHub Codespaces / Gitpod / 云主机容器）
+
+本机与云端用同一份代码，靠环境变量自动切换监听方式：本机只监听 `127.0.0.1`，云端容器监听 `0.0.0.0`（否则端口转发进不来）。
+
+```bash
+# 首次（Dev Container 会自动执行；手动亦可）
+bash .devcontainer/setup.sh
+
+# 一条命令：后端 0.0.0.0:8000 + 前端 0.0.0.0:5173（等 /api/v1/health 就绪后再起前端）
+bash scripts/start_cloud.sh
+```
+
+- 端口：前端 **5173**（公网入口）、后端 **8000**（保持私有，前端通过 `/api` 代理访问）。`.devcontainer/devcontainer.json` 已把 5173 设为 `visibility: public`、8000 设为 `private`。
+- 可变环境变量：`PORT`（后端端口）、`VITE_DEV_PORT`（前端端口）、`BACKEND_URL`（前端代理目标）、`HOST`（强制监听地址，留空=自动）。
+- CORS：固定清单来自 `CORS_ORIGINS`；云端预览域名（`*.app.github.dev`、`*.githubpreview.dev`、`*.gitpod.io`、`*.trycloudflare.com`、`*.ngrok-free.app`、`*.devtunnels.ms`、`*.vercel.app`）由 `CORS_ORIGIN_REGEX` 放行，仅 `https`。置空该变量即可彻底关闭预览域名放行。
+- 两个终端手动起也可以：后端 `HOST=0.0.0.0 python -m backend.main`，前端 `cd frontend && npm run dev`。
+- 风险提示：公网入口意味着登录页对全网可达，请改掉默认密码并只在测试期开放；不要把 8000 设为 public。
+
 ## 账号与权限（本机已建）
 
 | 展示名（界面显示） | 登录账号 | 角色 | 能做什么 |

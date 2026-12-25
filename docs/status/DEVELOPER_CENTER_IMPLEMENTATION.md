@@ -1,0 +1,637 @@
+# 开发与运维功能控制中心 · 实施进度（唯一执行进度文档）
+
+> 仓库：`D:\D\MyRemote-Admin-1.0-main` · 分支 `main` · 最近提交 `b1d68370 更新`
+> 本文档是本次改造**唯一的实施进度记录**（P0–P12 全部阶段都写在这里）。原 `docs/status/DEVELOPER_CENTER_AUDIT.md` 与 `docs/architecture/DEVELOPER_CENTER_DESIGN.md` 的内容已并入本文档（§3–§13），两份文件已删除，避免出现第二份"设计说明/审计报告"。
+> 状态口径：`IMPLEMENTED` / `PARTIAL` / `INTERFACE_ONLY` / `CODE_ONLY` / `NOT_IMPLEMENTED` / `BLOCKED` / `FAILED`。**只有 IMPLEMENTED 算完成；测试通过不等于功能落地。**
+
+---
+
+## 0. 本轮范围与硬边界
+
+- 本轮按你给的 P0→P12 顺序执行，**当前只做 P0（全仓审计与真实功能盘点）**，不写功能代码。
+- 不允许重复造注册中心 / 工具管理 / 日志系统 / 配置中心 / 任务系统；不允许假数据、空壳接口、只有按钮没有后端。
+- 涉及"未经授权入侵、真实凭据窃取、隐蔽持久化、规避检测、载荷分发"的能力一律不做；`零日.zip` 与两份 md 附件全程未打开、未解包。
+
+---
+
+## 1. 执行前置检查（P0 采集的真实结果）
+
+### 1.1 仓库与运行环境
+
+| 项 | 实测值 | 取证方式 |
+|---|---|---|
+| 工作目录 | `D:\D\MyRemote-Admin-1.0-main` | `(Get-Location).Path` |
+| 分支 | `main` | `git rev-parse --abbrev-ref HEAD` |
+| 最近提交 | `b1d68370 更新` / `28b91f6c z` / `4b56b7b7 gxgx` / `7de4bc59 更新` / `b59dde69 更新` | `git log --oneline -5` |
+| 未提交改动 | 7 个已跟踪文件被修改 + 2 个未跟踪文档，**全部是本人上一批次写的文档**（README、`docs/README.md`、路线、状态、差距分析、矩阵、版本历史、两份中心文档），无用户代码改动 | `git status --porcelain` |
+| 一级目录 | `.devcontainer` `backend` `clients` `development-monitor` `docs` `evidence` `frontend` `migrations` `scripts` `UDA-Manager` `var` | `Get-ChildItem -Directory` |
+| Python | 3.12.10（`backend\venv\Scripts\python.exe`） | `python -V` |
+| Node | v22.23.2（npm 10.9） | `node -v` |
+
+**结论**：不存在"用户未提交代码可能被覆盖"的阻断；本轮不执行任何 `git reset/checkout --` 类操作。
+
+### 1.2 技术栈与启动方式
+
+| 项 | 现状 |
+|---|---|
+| 后端 | FastAPI（`backend/main.py`）+ SQLAlchemy + SQLite（`test_database.db`）；启动前强制校验迁移版本，不自动建表 |
+| 前端 | React + TypeScript + Ant Design + Vite 7；路由 `frontend/src/router/index.tsx`；HTTP 封装 `frontend/src/services/http.ts` 的 `apiRequest(path, {method})` |
+| 启动 | 后端 `python -m backend.main`（云端自动 `0.0.0.0`、本机 `127.0.0.1`）；前端 `npm run dev`；云端一键 `bash scripts/start_cloud.sh`；容器初始化 `.devcontainer/setup.sh` |
+| 迁移 | `python -m backend.db.migrate upgrade|verify|head`，head = `0019_recon_cookie_redirect` |
+| 开发监控 | 独立子项目 `development-monitor`，`run_server.py`，仅 `127.0.0.1:8787`，**无鉴权** |
+| 测试 | 后端 `pytest backend\tests`；前端 `npm run test:ci`（实际上报 `vitest run`）；**`package.json` 里没有 `lint` 脚本** |
+
+### 1.3 账号与权限体系（不记录密码）
+
+| 项 | 现状 |
+|---|---|
+| 角色 | `users.role`：`admin` / `observer` / `operator`；`users.is_superuser` 标记超级管理员 |
+| 模块权限 | `users.permissions` JSON（如 `["redteam"]`），中间件按前缀白名单放行 operator 写操作 |
+| 中间件 | `backend/main.py` 的 `observer_read_only_guard`：维护模式 → observer 全只读 → operator 模块白名单，三段闸门 |
+| 现存账号 | `yeling`（admin+superuser，「夜灵」）、`yeling-view`（observer）、`yeling-user`（operator/redteam）、`dev-admin`、`dev-observer` |
+| 缺口 | 无登录失败锁定、无统一操作审计、observer 可读全部业务数据 |
+
+### 1.4 "命令存在性"核对（禁止假定）
+
+| 命令 | 是否存在 | 备注 |
+|---|---|---|
+| `npm run build` | 存在 | `tsc --noEmit && vite build` |
+| `npm run test:ci` | 存在 | `vitest run`（本机高负载下 forks 池会启动失败，实测用 `--pool=threads --maxWorkers=2`） |
+| `npm run lint` / `npm run typecheck` | **不存在** | 类型检查内建在 build 里，不能假定有独立脚本 |
+| 根 `package.json` | **不存在** | 只有 `frontend/package.json` |
+| `python -m compileall backend` | 可用 | 纯标准库命令 |
+
+---
+
+## 2. 阶段总表（唯一进度来源）
+
+| 阶段 | 内容 | 状态 | 证据 / 备注 |
+|---|---|---|---|
+| P0 | 全仓审计与真实功能盘点 | **IMPLEMENTED** | 本文档 §1–§12；脚本 `scripts/audit/p0_audit.py`（只读）→ `docs/status/developer-center-p0-audit.json` |
+| P1 | 统一架构与注册体系（`api_endpoints` / `api_calls` / `audit_log` + 只读总览） | NOT_IMPLEMENTED | 迁移 `0020` 尚未创建 |
+| P2 | API 接入中心（Provider / 模型 / 调试器） | NOT_IMPLEMENTED | 无 providers 表、无适配器 |
+| P3 | 工具管理中心 | NOT_IMPLEMENTED | 现有 `attack_tools` 仅有台账与真实探测 |
+| P4 | 工作流中心 | NOT_IMPLEMENTED | 只有硬编码 `plan_analysis` |
+| P5 | 实时监控整合（复用 development-monitor） | NOT_IMPLEMENTED | 主后端 0 个 WS；监控无鉴权 |
+| P6 | 安全防御中心（findings / defense_events） | NOT_IMPLEMENTED | 现有 L1–L3、策略检查、授权范围可复用 |
+| P7 | 系统配置与权限体系 | NOT_IMPLEMENTED | 仅 `platform_limits` 5 键 + `/admin/limits`、`/admin/permissions` |
+| P8 | 管理员前端整合（`/developer-center`） | NOT_IMPLEMENTED | 路由不存在 |
+| P9 | 自动启动、诊断与部署管理 | NOT_IMPLEMENTED | 有 `migrate`、`start_cloud.sh`，无启动协调器 |
+| P10 | 自动化测试中心 | NOT_IMPLEMENTED | 测试能力在 CLI 与 dev-monitor，未进管理页 |
+| P11 | 安全加固与真实全量验收 | NOT_IMPLEMENTED | 见 §10 安全项 |
+| P12 | 文档整合与最终交付 | NOT_IMPLEMENTED | 本文档即 P0 阶段的交付 |
+
+---
+
+## 3. P0 审计结论（先看这一段）
+
+1. **规模实测**：143 个方法级端点 / **119 个唯一路径**（与 `openapi()` 的 119 条一致）/ 20 个 `backend/api/v1` 模块 + `main.py` 3 条基础端点；前端 **27 个页面路由**、**68 处 `apiRequest` 调用**；数据库 head `0019_recon_cookie_redirect`、**38 张表**；开发监控 **20 个 REST**（另有 1 个 `/ws`）；`UDA-Manager` **90 个文件、后端 0 处真实引用**。
+2. **权限是"函数体内校验"，不是声明式依赖**：仅 17 条走 `Depends` 级超管、21 条 admin、3 条设备令牌；其余 94 条是"登录用户 + 函数体内再判角色"（`_require_superuser(...)` 在函数体里调用）。**这意味着 P2 的自动发现必须做 AST 扫描，否则会把超管接口误判成普通用户接口**——这条已写进 §13 的发现机制。
+3. **前后端覆盖不齐**：52 个端点有前端调用方，**91 个没有**（多为子资源、管理接口、设备端接口），不能据此认定"功能未实现"，但也不能宣称"页面已覆盖全部接口"。
+4. **调用级观测为零**：主后端没有请求日志表、没有计时中间件、没有 WebSocket；`task_events`/`lab_events` 只记业务动作。因此"实时监控""错误率""最近调用"当前**没有数据源**。
+5. **配置与密钥**：`credentials` 只存引用（明文 422），方向正确；但没有 Provider/模型概念，也没有通用配置项表（`platform_limits` 只有 5 个固定键）。
+6. **审计为零**：无 `audit_log`；改配置、启停工具、部署动作只留在 HTTP 访问日志里，无法追溯"谁改了什么"。
+7. **前端 6 个占位页**（BlockchainWallet、DefenseIntelligence、LinkSimulation、OptimizationCenter、TestApplicationFactory、VulnerabilityAnalysis）仍是 `ModuleStatusPage`，不能算功能。
+8. **可复用资产比预期多**：`capability_catalog`(17) + `attack_tools`(32) + `test_tools`(3) + `tool_imports`(1) 已构成"能做什么 / 有没有装 / 能不能跑 / 怎么导入"四层事实；`platform_limits` 已有读改写与 `updated_by`；`reports` + `evidence_records` 已有完整性自检。**因此 P1 只应补三张真正缺失的表**，不重造目录。
+
+---
+
+## 4. 后端端点清单（真实代码位置 + 静态权限推断 + DB 读写推断 + 前端调用方）
+
+> 口径：`auth` 由 `Depends` 依赖名 + 函数体内调用（AST）联合推断，属**静态推断**，最终以 P7 的 403 实测为准；`DB` 表示函数签名是否注入 `Session`、体内是否有 `commit/add/delete/flush`。
+> 汇总：超管 17 / 管理员 21 / 登录用户 94 / 设备令牌 3 / 公开 8；触库 读 83 / 写 48 / 不触库 12。
+
+### 4.1 全量端点表
+
+| # | 方法 | 路径 | 代码位置 | 权限 | DB | 前端调用方 | 说明 |
+|---|---|---|---|---|---|---|---|
+| 1 | GET | `/admin/dashboard` | `backend/api/v1/admin.py:76` | user | 读 | admin.ts | 管理员首页聚合（观察用户也可读取，只读）。 |
+| 2 | GET | `/admin/limits` | `backend/api/v1/admin.py:372` | superuser | 读 | — | 限制清单：当前值、默认值、来源（db/default）、最后修改人。 |
+| 3 | PATCH | `/admin/limits` | `backend/api/v1/admin.py:385` | superuser | 读 | admin.ts | 设置限制：写进去立即生效（下一次请求就按新值判定）。 |
+| 4 | POST | `/admin/limits/reset` | `backend/api/v1/admin.py:400` | superuser | 读 | admin.ts | 解除全部限制：删掉所有自定义值，全部回到默认（默认值本身也会限制，见文档 |
+| 5 | GET | `/admin/permissions` | `backend/api/v1/admin.py:410` | superuser | — | — | 权限目录：给"分配权限"页面用的可选项与说明。 |
+| 6 | GET | `/admin/system` | `backend/api/v1/admin.py:171` | user | 读 | admin.ts | 系统概况：真实表计数 + 观察/管理员人数，供控制台顶部条使用。 |
+| 7 | GET | `/admin/users` | `backend/api/v1/admin.py:275` | superuser | 读 | admin.ts | 账号清单（含显示名 / 角色 / 是否启用），供管理员核对"谁能看、谁能 |
+| 8 | POST | `/admin/users` | `backend/api/v1/admin.py:290` | superuser | 写 | — | 创建账号：username 用于登录，display_name 用于界面 |
+| 9 | PATCH | `/admin/users/{username}` | `backend/api/v1/admin.py:326` | superuser | 写 | admin.ts | 改显示名 / 角色 / 启停 / 重置密码；不允许把自己降级或停用（防止 |
+| 10 | GET | `/analysis/inputs` | `backend/api/v1/analysis.py:50` | user | — | analysis.ts |  |
+| 11 | POST | `/analysis/plans` | `backend/api/v1/analysis.py:55` | user | 读 | analysis.ts |  |
+| 12 | POST | `/analysis/runs` | `backend/api/v1/analysis.py:72` | admin | 读 | — |  |
+| 13 | GET | `/analysis/runs` | `backend/api/v1/analysis.py:96` | user | 读 | analysis.ts |  |
+| 14 | GET | `/analysis/runs/{run_ref}` | `backend/api/v1/analysis.py:108` | user | 读 | — |  |
+| 15 | GET | `/analysis/runs/{run_ref}/interpretation` | `backend/api/v1/analysis.py:124` | user | 读 | analysis.ts | 把这次执行的证据翻译成「拿到了什么 / 能用来做什么 / 还差什么」。 |
+| 16 | GET | `/attack-tools` | `backend/api/v1/attack_tools.py:24` | user | 读 | — |  |
+| 17 | POST | `/attack-tools/detect` | `backend/api/v1/attack_tools.py:43` | admin | 读 | — | 真实刷新：逐个 `shutil.which` + 版本命令，写回 ins |
+| 18 | GET | `/attack-tools/summary` | `backend/api/v1/attack_tools.py:35` | user | 读 | — |  |
+| 19 | POST | `/auth/change-password` | `backend/api/v1/auth.py:160` | user | 写 | — | 修改当前用户密码（首次登录后应立即调用） |
+| 20 | POST | `/auth/login` | `backend/api/v1/auth.py:79` | public | 写 | auth.ts | 用户登录：校验用户名/密码，返回 JWT access token |
+| 21 | GET | `/auth/me` | `backend/api/v1/auth.py:111` | user | — | — | 获取当前登录用户身份与角色（需要有效 Bearer token） |
+| 22 | POST | `/auth/register` | `backend/api/v1/auth.py:117` | superuser | 写 | — | 注册新用户 —— 仅超级管理员可调用（避免开放注册） |
+| 23 | GET | `/capabilities` | `backend/api/v1/capabilities.py:41` | user | 读 | capabilities.ts |  |
+| 24 | GET | `/capabilities/inventory` | `backend/api/v1/capabilities.py:52` | user | 读 | — | 能力盘点：available / planned 分开计数，并暴露"声明 |
+| 25 | GET | `/capabilities/{capability_key}` | `backend/api/v1/capabilities.py:61` | user | 读 | — |  |
+| 26 | POST | `/capabilities/{capability_key}/invoke` | `backend/api/v1/capabilities.py:73` | admin | 读 | capabilities.ts | 统一调用入口。 |
+| 27 | POST | `/content/jobs` | `backend/api/v1/content_match.py:150` | admin | 写 | contentMatch.ts |  |
+| 28 | GET | `/content/jobs` | `backend/api/v1/content_match.py:204` | user | 读 | — |  |
+| 29 | GET | `/content/jobs/{ref}` | `backend/api/v1/content_match.py:225` | user | 读 | contentMatch.ts |  |
+| 30 | GET | `/content/jobs/{ref}/interpretation` | `backend/api/v1/content_match.py:254` | user | 读 | — |  |
+| 31 | GET | `/content/modes` | `backend/api/v1/content_match.py:95` | user | — | contentMatch.ts |  |
+| 32 | POST | `/content/preview` | `backend/api/v1/content_match.py:110` | user | 读 | — |  |
+| 33 | GET | `/crawler/guide` | `backend/api/v1/crawler.py:87` | user | — | — |  |
+| 34 | POST | `/crawler/preview` | `backend/api/v1/crawler.py:104` | user | 读 | — |  |
+| 35 | POST | `/crawler/runs` | `backend/api/v1/crawler.py:164` | admin | 写 | crawler.ts |  |
+| 36 | GET | `/crawler/runs` | `backend/api/v1/crawler.py:207` | user | 读 | — |  |
+| 37 | GET | `/crawler/runs/{ref}` | `backend/api/v1/crawler.py:224` | user | 读 | crawler.ts |  |
+| 38 | GET | `/crawler/runs/{ref}/interpretation` | `backend/api/v1/crawler.py:233` | user | 读 | — |  |
+| 39 | GET | `/credentials` | `backend/api/v1/credentials.py:108` | user | 读 | — | 列出凭据引用（管理员看全部，其他用户只看自己的/自己项目的，且引用掩码） |
+| 40 | POST | `/credentials` | `backend/api/v1/credentials.py:135` | admin | 写 | — | 登记一条凭据引用。这里只存"去哪里取秘密"，不存秘密。 |
+| 41 | GET | `/credentials/{cred_ref}` | `backend/api/v1/credentials.py:178` | user | 读 | — |  |
+| 42 | GET | `/credentials/{cred_ref}/availability` | `backend/api/v1/credentials.py:268` | user | 读 | — | 只回答引用是否可用（环境变量是否设置 / 文件是否存在），不读取秘密内容 |
+| 43 | POST | `/credentials/{cred_ref}/disable` | `backend/api/v1/credentials.py:232` | admin | 写 | — |  |
+| 44 | POST | `/credentials/{cred_ref}/enable` | `backend/api/v1/credentials.py:250` | admin | 写 | — |  |
+| 45 | POST | `/credentials/{cred_ref}/rotate` | `backend/api/v1/credentials.py:194` | admin | 写 | — | 轮换引用：更新指向位置与指纹，记录 rotated_at；不接收新秘密。 |
+| 46 | GET | `/egress/exit-ip` | `backend/api/v1/egress.py:221` | user | 读 | — |  |
+| 47 | GET | `/egress/profiles` | `backend/api/v1/egress.py:78` | user | 读 | — |  |
+| 48 | POST | `/egress/profiles` | `backend/api/v1/egress.py:93` | admin | 写 | egress.ts |  |
+| 49 | PATCH | `/egress/profiles/{ref}` | `backend/api/v1/egress.py:134` | admin | 写 | — |  |
+| 50 | DELETE | `/egress/profiles/{ref}` | `backend/api/v1/egress.py:208` | admin | 写 | egress.ts |  |
+| 51 | POST | `/egress/profiles/{ref}/activate` | `backend/api/v1/egress.py:159` | admin | 写 | egress.ts |  |
+| 52 | POST | `/egress/profiles/{ref}/deactivate` | `backend/api/v1/egress.py:182` | admin | 写 | — |  |
+| 53 | POST | `/egress/profiles/{ref}/test` | `backend/api/v1/egress.py:196` | admin | 读 | — |  |
+| 54 | GET | `/environments` | `backend/api/v1/environments.py:311` | user | 读 | — | 查询测试环境列表（超级管理员看全部，普通用户看自己或自己项目下的环境） |
+| 55 | POST | `/environments` | `backend/api/v1/environments.py:340` | user | 写 | environments.ts | 登记测试环境（创建后状态为 pending_check，必须通过环境检查 |
+| 56 | GET | `/environments/{env_id}` | `backend/api/v1/environments.py:395` | user | 读 | — |  |
+| 57 | PUT | `/environments/{env_id}` | `backend/api/v1/environments.py:409` | user | 写 | — | 编辑测试环境；修改隔离级别 / 网段 / 配置后自动重置为未验证状态 |
+| 58 | POST | `/environments/{env_id}/check` | `backend/api/v1/environments.py:517` | user | 写 | environments.ts | 执行真实环境检查（隔离级别 / 网段 / 授权 / 目标连通性），全部通 |
+| 59 | GET | `/environments/{env_id}/checks` | `backend/api/v1/environments.py:538` | user | 读 | — |  |
+| 60 | POST | `/environments/{env_id}/connect-test` | `backend/api/v1/environments.py:650` | user | 写 | — | 真实 TCP 可达性测试（不读取凭据，不做认证）。 |
+| 61 | POST | `/environments/{env_id}/credential` | `backend/api/v1/environments.py:606` | admin | 写 | — | 给环境绑定凭据引用（管理员）。绑定/更换后环境重置为未验证，需重新执行环 |
+| 62 | DELETE | `/environments/{env_id}/credential` | `backend/api/v1/environments.py:632` | admin | 写 | — | 解除环境凭据绑定（管理员）。环境随即重置为未验证。 |
+| 63 | POST | `/environments/{env_id}/disable` | `backend/api/v1/environments.py:480` | user | 写 | environments.ts |  |
+| 64 | POST | `/environments/{env_id}/enable` | `backend/api/v1/environments.py:498` | user | 写 | — | 重新启用已停用环境（仍需重新执行环境检查才能变为 active） |
+| 65 | POST | `/environments/{env_id}/recognize` | `backend/api/v1/environments.py:557` | admin | 写 | environments.ts | 环境识别（A2）：被动识别系统/服务指纹、依赖状态与当前环境可用能力。 |
+| 66 | POST | `/environments/{env_id}/targets` | `backend/api/v1/environments.py:752` | user | 写 | environments.ts | 登记测试目标（地址必须在环境允许的私有/回环网段内，登记后环境需重新检查 |
+| 67 | PUT | `/environments/{env_id}/targets/{target_id}` | `backend/api/v1/environments.py:792` | user | 写 | environments.ts | 编辑 / 启停测试目标；任何变更都会重置环境验证状态 |
+| 68 | GET | `/events` | `backend/api/v1/events.py:40` | user | 读 | — | 查询统一事件列表（按时间倒序） |
+| 69 | GET | `/events/{event_ref}` | `backend/api/v1/events.py:69` | user | 读 | — | 获取单条事件详情（按 id 或 event_id） |
+| 70 | GET | `/evidence` | `backend/api/v1/evidence.py:75` | user | 读 | — | 查询原始证据元数据列表（按采集时间倒序） |
+| 71 | GET | `/evidence/{evidence_ref}` | `backend/api/v1/evidence.py:114` | user | 读 | — | 获取单条证据元数据 |
+| 72 | GET | `/evidence/{evidence_ref}/download` | `backend/api/v1/evidence.py:145` | user | 读 | — | 下载原始证据文件字节（只读，不修改证据） |
+| 73 | GET | `/evidence/{evidence_ref}/verify` | `backend/api/v1/evidence.py:125` | user | 读 | evidence.ts | 只读校验：重新计算文件 SHA-256 并与采集时哈希比对（不修改任何记 |
+| 74 | GET | `/laboratories` | `backend/api/v1/operation_modes.py:132` | user | 读 | — |  |
+| 75 | POST | `/laboratories` | `backend/api/v1/operation_modes.py:141` | superuser | 写 | — |  |
+| 76 | POST | `/laboratories/{lab_ref}/restore-test` | `backend/api/v1/operation_modes.py:196` | superuser | 写 | operationModes.ts | 真实恢复验证：只有在登记了 docker/vm 后端且宿主机后端可用时才 |
+| 77 | GET | `/operation-modes` | `backend/api/v1/operation_modes.py:57` | user | 读 | operationModes.ts |  |
+| 78 | GET | `/operation-modes/history` | `backend/api/v1/operation_modes.py:102` | user | 读 | operationModes.ts |  |
+| 79 | POST | `/operation-modes/switch` | `backend/api/v1/operation_modes.py:83` | superuser | 读 | — |  |
+| 80 | POST | `/projects` | `backend/api/v1/projects.py:121` | superuser | 写 | projects.ts | 创建测试项目（仅超级管理员） |
+| 81 | GET | `/projects` | `backend/api/v1/projects.py:152` | user | 读 | auth.test.tsx<br>http.test.ts | 查询项目列表（超级管理员看全部，普通用户看自己创建的） |
+| 82 | GET | `/projects/{project_id}` | `backend/api/v1/projects.py:168` | user | 读 | — | 获取单个项目详情 |
+| 83 | PUT | `/projects/{project_id}` | `backend/api/v1/projects.py:183` | user | 写 | — | 编辑项目 |
+| 84 | DELETE | `/projects/{project_id}` | `backend/api/v1/projects.py:218` | superuser | 写 | projects.ts | 删除项目（仅超级管理员）；若有关联任务则转为归档 |
+| 85 | GET | `/projects/{project_id}/authorization` | `backend/api/v1/projects.py:245` | user | 读 | — | 读取项目授权登记信息（未登记时返回 status=missing）。 |
+| 86 | POST | `/projects/{project_id}/authorization` | `backend/api/v1/projects.py:263` | user | 写 | — | 登记项目授权信息，写入 scope.authorization（保留 s |
+| 87 | POST | `/projects/{project_id}/authorization/revoke` | `backend/api/v1/projects.py:306` | user | 写 | — | 撤销项目授权：状态置 revoked 后，创建任务会被策略立即拒绝。 |
+| 88 | POST | `/redteam/devices` | `backend/api/v1/redteam.py:132` | user | 读 | — |  |
+| 89 | GET | `/redteam/devices` | `backend/api/v1/redteam.py:158` | user | 读 | — |  |
+| 90 | GET | `/redteam/devices/{ref}` | `backend/api/v1/redteam.py:172` | user | 读 | redteam.ts |  |
+| 91 | POST | `/redteam/devices/{ref}/consents` | `backend/api/v1/redteam.py:198` | user | 读 | redteam.ts |  |
+| 92 | POST | `/redteam/devices/{ref}/consents/revoke-all` | `backend/api/v1/redteam.py:219` | user | 读 | — |  |
+| 93 | POST | `/redteam/devices/{ref}/heartbeat` | `backend/api/v1/redteam.py:187` | device_token | 读 | — |  |
+| 94 | POST | `/redteam/devices/{ref}/tasks` | `backend/api/v1/redteam.py:229` | user | 读 | redteam.ts |  |
+| 95 | GET | `/redteam/devices/{ref}/tasks` | `backend/api/v1/redteam.py:252` | user | 读 | — |  |
+| 96 | POST | `/redteam/devices/{ref}/tasks/pull` | `backend/api/v1/redteam.py:266` | device_token | 读 | — |  |
+| 97 | POST | `/redteam/devices/{ref}/tasks/{task_ref}/complete` | `backend/api/v1/redteam.py:277` | device_token | 读 | — |  |
+| 98 | GET | `/redteam/events` | `backend/api/v1/redteam.py:296` | user | 读 | — |  |
+| 99 | GET | `/redteam/guide` | `backend/api/v1/redteam.py:107` | public | — | redteam.ts |  |
+| 100 | GET | `/redteam/portal/catalog` | `backend/api/v1/redteam.py:119` | public | — | — |  |
+| 101 | GET | `/redteam/portal/detect` | `backend/api/v1/redteam.py:112` | public | 读 | — |  |
+| 102 | GET | `/redteam/portal/download/{os_family}` | `backend/api/v1/redteam.py:124` | public | — | — |  |
+| 103 | GET | `/reports` | `backend/api/v1/reports.py:85` | user | 读 | — |  |
+| 104 | GET | `/reports/{report_ref}` | `backend/api/v1/reports.py:116` | user | 读 | — |  |
+| 105 | GET | `/reports/{report_ref}/download` | `backend/api/v1/reports.py:130` | user | 读 | — |  |
+| 106 | POST | `/tasks/{task_ref}/reports` | `backend/api/v1/reports.py:65` | user | 读 | reports.ts |  |
+| 107 | GET | `/scenarios` | `backend/api/v1/scenarios.py:121` | user | 读 | — |  |
+| 108 | POST | `/scenarios` | `backend/api/v1/scenarios.py:181` | superuser | 写 | — | 新增场景（仅超级管理员）；允许工具必须是已登记工具 |
+| 109 | GET | `/scenarios/categories` | `backend/api/v1/scenarios.py:149` | user | 读 | — | 场景分类汇总（每个分类的场景数量与状态统计） |
+| 110 | GET | `/scenarios/{scenario_ref}` | `backend/api/v1/scenarios.py:169` | user | 读 | — |  |
+| 111 | PUT | `/scenarios/{scenario_ref}` | `backend/api/v1/scenarios.py:217` | superuser | 写 | scenarios.ts | 编辑场景（仅超级管理员） |
+| 112 | GET | `/tasks` | `backend/api/v1/tasks.py:196` | user | 读 | http.test.ts |  |
+| 113 | POST | `/tasks` | `backend/api/v1/tasks.py:234` | user | 写 | http.test.ts<br>tasks.ts | 创建测试任务（强制通过 Policy Engine create 阶段检 |
+| 114 | GET | `/tasks/{task_ref}` | `backend/api/v1/tasks.py:329` | user | 读 | — |  |
+| 115 | PUT | `/tasks/{task_ref}` | `backend/api/v1/tasks.py:339` | user | 写 | — | 编辑待执行任务（仅 PLANNED 状态）；修改绑定后重新执行 Poli |
+| 116 | GET | `/tasks/{task_ref}/approvals` | `backend/api/v1/tasks.py:849` | user | 读 | — | 任务审批记录（提交 / 批准 / 拒绝） |
+| 117 | POST | `/tasks/{task_ref}/approve` | `backend/api/v1/tasks.py:483` | user | 写 | — | 批准任务（SUBMITTED → APPROVED，仅超级管理员，走 P |
+| 118 | POST | `/tasks/{task_ref}/cancel` | `backend/api/v1/tasks.py:718` | user | 写 | tasks.ts | 取消未完成任务（PLANNED/SUBMITTED/APPROVED/P |
+| 119 | GET | `/tasks/{task_ref}/events` | `backend/api/v1/tasks.py:786` | user | 读 | — | 任务统一事件列表（计划 / 审批 / 尝试 / 执行 / 拦截 / 失败 |
+| 120 | GET | `/tasks/{task_ref}/evidence` | `backend/api/v1/tasks.py:808` | user | 读 | — | 任务原始证据列表（只读元数据，不含文件内容） |
+| 121 | POST | `/tasks/{task_ref}/execute` | `backend/api/v1/tasks.py:578` | user | 读 | — | 执行已批准任务：调用受限执行器，强制 Policy Engine exe |
+| 122 | POST | `/tasks/{task_ref}/execute-async` | `backend/api/v1/tasks.py:599` | user | 读 | — | 后台执行已批准任务：立即返回 202，执行过程通过步骤/执行记录轮询 |
+| 123 | GET | `/tasks/{task_ref}/executions` | `backend/api/v1/tasks.py:797` | user | 读 | tasks.ts | 任务实际执行历史（按尝试次数倒序） |
+| 124 | POST | `/tasks/{task_ref}/pause` | `backend/api/v1/tasks.py:652` | user | 写 | tasks.ts | 暂停已批准任务（APPROVED → PAUSED） |
+| 125 | GET | `/tasks/{task_ref}/policy-evaluations` | `backend/api/v1/tasks.py:819` | user | 读 | tasks.ts | 任务 Policy Engine 检查记录（按时间倒序） |
+| 126 | POST | `/tasks/{task_ref}/reject` | `backend/api/v1/tasks.py:534` | superuser | 写 | tasks.ts | 拒绝任务（SUBMITTED → REJECTED，仅超级管理员） |
+| 127 | GET | `/tasks/{task_ref}/result` | `backend/api/v1/tasks.py:899` | user | 读 | tasks.ts | 任务执行结果汇总（不虚构：未执行时明确返回 executed=false |
+| 128 | POST | `/tasks/{task_ref}/resume` | `backend/api/v1/tasks.py:685` | user | 写 | — | 恢复已暂停任务（PAUSED → APPROVED） |
+| 129 | GET | `/tasks/{task_ref}/status` | `backend/api/v1/tasks.py:874` | user | 读 | — | 任务执行状态与时间线 |
+| 130 | GET | `/tasks/{task_ref}/steps` | `backend/api/v1/tasks.py:634` | user | 读 | — | 查询任务执行步骤（Phase 1.4：步骤级状态、耗时与错误） |
+| 131 | POST | `/tasks/{task_ref}/submit` | `backend/api/v1/tasks.py:428` | user | 写 | tasks.ts | 提交审批（PLANNED → SUBMITTED），强制通过 Polic |
+| 132 | POST | `/tools/imports` | `backend/api/v1/tool_intake.py:72` | admin | 写 | capabilities.ts |  |
+| 133 | GET | `/tools/imports` | `backend/api/v1/tool_intake.py:114` | user | 读 | — |  |
+| 134 | GET | `/tools/imports/{import_ref}` | `backend/api/v1/tool_intake.py:126` | user | 读 | — |  |
+| 135 | POST | `/tools/imports/{import_ref}/health-check` | `backend/api/v1/tool_intake.py:138` | admin | 写 | — |  |
+| 136 | POST | `/tools/imports/{import_ref}/review` | `backend/api/v1/tool_intake.py:155` | admin | 写 | capabilities.ts |  |
+| 137 | GET | `/tools` | `backend/api/v1/tools.py:64` | user | 读 | — |  |
+| 138 | GET | `/tools/runners` | `backend/api/v1/tools.py:79` | user | — | — | 后端代码中已注册的受限执行器插件（真实注册表，不含未实现插件） |
+| 139 | GET | `/tools/{tool_ref}` | `backend/api/v1/tools.py:98` | user | 读 | — |  |
+| 140 | PUT | `/tools/{tool_ref}` | `backend/api/v1/tools.py:110` | superuser | 写 | tools.ts | 启停 / 调整已登记工具（仅超级管理员）；不能新增未在代码中注册的执行器 |
+| 141 | GET | `/api/v1/health` | `backend/main.py:222` | public | — | — | 健康检查（前端 checkBackend() 实际请求路径） |
+| 142 | GET | `/api/v1/status` | `backend/main.py:231` | public | — | — | API 状态 —— 反映真实已注册的服务（不硬编码占位） |
+| 143 | GET | `/health` | `backend/main.py:213` | public | — | — | 健康检查（根路径）—— 真实探测数据库连接 |
+
+### 4.2 模块分布
+
+| 模块 | 端点数 |
+|---|---|
+| `backend/api/v1/tasks.py` | 20 |
+| `backend/api/v1/redteam.py` | 15 |
+| `backend/api/v1/environments.py` | 14 |
+| `backend/api/v1/admin.py` | 9 |
+| `backend/api/v1/egress.py` | 8 |
+| `backend/api/v1/projects.py` | 8 |
+| `backend/api/v1/credentials.py` | 7 |
+| `backend/api/v1/analysis.py` | 6 |
+| `backend/api/v1/content_match.py` | 6 |
+| `backend/api/v1/crawler.py` | 6 |
+| `backend/api/v1/operation_modes.py` | 6 |
+| `backend/api/v1/scenarios.py` | 5 |
+| `backend/api/v1/tool_intake.py` | 5 |
+| `backend/api/v1/auth.py` | 4 |
+| `backend/api/v1/capabilities.py` | 4 |
+| `backend/api/v1/evidence.py` | 4 |
+| `backend/api/v1/reports.py` | 4 |
+| `backend/api/v1/tools.py` | 4 |
+| `backend/api/v1/attack_tools.py` | 3 |
+| `backend/main.py` | 3 |
+| `backend/api/v1/events.py` | 2 |
+
+### 4.3 公开端点（8 条，安全相关）
+
+| 路径 | 方法 | 文件 |
+|---|---|---|
+| `/auth/login` | POST | `backend/api/v1/auth.py` |
+| `/redteam/guide` | GET | `backend/api/v1/redteam.py` |
+| `/redteam/portal/catalog` | GET | `backend/api/v1/redteam.py` |
+| `/redteam/portal/detect` | GET | `backend/api/v1/redteam.py` |
+| `/redteam/portal/download/{os_family}` | GET | `backend/api/v1/redteam.py` |
+| `/api/v1/health` | GET | `backend/main.py` |
+| `/api/v1/status` | GET | `backend/main.py` |
+| `/health` | GET | `backend/main.py` |
+
+**判断**：`/auth/login`、3 条健康检查是必须公开的；`/redteam/guide`、`/redteam/portal/catalog`、`/redteam/portal/detect`、`/redteam/portal/download/{os_family}` 属"设备接入门户"，当前**完全无鉴权**（下载目录可枚举）。这不是本轮要改的代码，但已登记为 P11 安全项：门户应改为"登录或签名短链"，且下载只暴露已构建产物（现状已做到不存在即 404）。
+
+### 4.4 无前端调用方的端点分布（91 条）
+
+| 模块 | 无前端调用方端点数 |
+|---|---|
+| `backend/api/v1/redteam.py` | 11 |
+| `backend/api/v1/tasks.py` | 11 |
+| `backend/api/v1/environments.py` | 8 |
+| `backend/api/v1/credentials.py` | 7 |
+| `backend/api/v1/egress.py` | 5 |
+| `backend/api/v1/projects.py` | 5 |
+| `backend/api/v1/crawler.py` | 4 |
+| `backend/api/v1/scenarios.py` | 4 |
+| `backend/api/v1/admin.py` | 3 |
+| `backend/api/v1/attack_tools.py` | 3 |
+| `backend/api/v1/auth.py` | 3 |
+| `backend/api/v1/content_match.py` | 3 |
+| `backend/api/v1/evidence.py` | 3 |
+| `backend/api/v1/operation_modes.py` | 3 |
+| `backend/api/v1/reports.py` | 3 |
+| `backend/api/v1/tool_intake.py` | 3 |
+| `backend/api/v1/tools.py` | 3 |
+| `backend/main.py` | 3 |
+| `backend/api/v1/analysis.py` | 2 |
+| `backend/api/v1/capabilities.py` | 2 |
+| `backend/api/v1/events.py` | 2 |
+
+**判断**：不能把这些直接判为"未实现"。典型情况是：子资源读写（`/tasks/{ref}/steps`、`/evidence`）、设备端专用（`/tasks/pull`、`/complete`）、以及管理类（`/admin/users` 只有接口无页面）。P8 的前端整合应按"管理员真正会用的动作"排序，而不是逐条造页面。
+
+---
+
+## 5. 前端页面与前后端映射
+
+### 5.1 页面路由（27 条）
+
+| 前端路由 | 组件 |
+|---|---|
+| `/login` | `LoginPage` |
+| `dashboard` | `DashboardPage` |
+| `projects` | `ProjectsPage` |
+| `tasks` | `TasksPage` |
+| `environments` | `EnvironmentsPage` |
+| `attack-simulation` | `AttackSimulationPage` |
+| `defense-intelligence` | `DefenseIntelligencePage` |
+| `link-simulation` | `LinkSimulationPage` |
+| `app-factory` | `TestApplicationFactoryPage` |
+| `vulnerability` | `VulnerabilityAnalysisPage` |
+| `capabilities` | `CapabilityCenterPage` |
+| `target-analysis` | `TargetAnalysisPage` |
+| `egress` | `EgressPage` |
+| `content-match` | `ContentMatchPage` |
+| `crawler` | `CrawlerPage` |
+| `redteam` | `RedteamDevicesPage` |
+| `access-control` | `AccessControlPage` |
+| `tools` | `ToolRegistryPage` |
+| `evidence` | `EvidenceCenterPage` |
+| `optimization` | `OptimizationCenterPage` |
+| `blockchain` | `BlockchainWalletPage` |
+| `policy` | `PolicyPage` |
+| `reports` | `ReportsPage` |
+| `operation-modes` | `OperationModesPage` |
+| `settings` | `SettingsPage` |
+| `*` | `Navigate` |
+| `*` | `Navigate` |
+
+### 5.2 映射结论
+
+| 检查项 | 实测结果 |
+|---|---|
+| 只有页面没有接口 | 6 个占位页（`ModuleStatusPage`）明确显示"尚未接入"，**不假装有数据** |
+| 只有接口没有页面 | 91 个端点（分布见 §4.4），其中 `/admin/users` 3 条是真实可用但无页面 |
+| 前端调用总数 | 68 处 `apiRequest`，集中在 `frontend/src/services/*.ts` |
+| 权限控制 | 前端按 `role` 隐藏入口；后端 `observer_read_only_guard` 兜底；**前端隐藏不构成授权**（符合要求） |
+| 错误反馈 | 统一 `apiRequest` → `ApiError` → `errorMessage()`；页面用 `message.error` 呈现 |
+| 假数据 | `Phase 1.3` 已删除全部 mock；Dashboard 明确"尚未连接"的 UDA 行是文案而非假数据 |
+
+---
+
+## 6. 数据库盘点（head `0019_recon_cookie_redirect`，38 张表）
+
+> 以下行数来自真实 `sqlite3` 查询（只读），不是估算。
+
+| 表 | 行数 |
+|---|---|
+| `alembic_version` | 1 |
+| `analysis_runs` | 14 |
+| `attack_scenarios` | 8 |
+| `attack_tools` | 32 |
+| `capability_catalog` | 17 |
+| `content_jobs` | 3 |
+| `content_matches` | 10 |
+| `crawl_runs` | 5 |
+| `credentials` | 0 |
+| `egress_profiles` | 2 |
+| `environment_checks` | 7 |
+| `environment_targets` | 4 |
+| `evidence_records` | 4 |
+| `lab_consents` | 2 |
+| `lab_devices` | 1 |
+| `lab_events` | 11 |
+| `lab_tasks` | 2 |
+| `laboratories` | 1 |
+| `mode_policy_versions` | 2 |
+| `network_evidence` | 0 |
+| `operation_mode_configs` | 1 |
+| `operation_mode_history` | 2 |
+| `permissions` | 0 |
+| `platform_limits` | 0 |
+| `policy_evaluations` | 14 |
+| `reports` | 1 |
+| `roles` | 0 |
+| `task_approvals` | 4 |
+| `task_events` | 29 |
+| `task_executions` | 2 |
+| `task_steps` | 8 |
+| `test_campaigns` | 1 |
+| `test_environments` | 1 |
+| `test_tasks` | 3 |
+| `test_tools` | 3 |
+| `tool_imports` | 1 |
+| `user_roles` | 0 |
+| `users` | 5 |
+
+### 6.1 关键表与缺口
+
+| 关注点 | 现状 |
+|---|---|
+| 工具台账 | `attack_tools` 32 行（offense 20 / defense 3 / lab 3 / reverse 3 / base 3；`status` installed 3 / not_installed 29；分组列是 `group_key`，**没有 `category`、没有 `install_status` 列**） |
+| 能力目录 | `capability_catalog` 17 行（10 available = 3 Runner + 7 只读探针；7 planned） |
+| Runner 注册 | `test_tools` 3 行 |
+| 工具导入 | `tool_imports` 1 行（导入→静态识别→健康检查→审批链路存在） |
+| 凭据 | `credentials` 0 行（只存引用，明文 422） |
+| 限制 | `platform_limits` 0 行（5 个默认值走代码，改过才落库） |
+| 事件 | `task_events` 29、`lab_events` 11、`operation_mode_history` 2、`task_approvals` 4 |
+| 设备 | `lab_devices` 1、`lab_tasks` 2、`lab_consents`（按设备授予） |
+| **缺失** | 无 `api_endpoints`、`providers`/`provider_models`、`api_calls`、`audit_log`、`config_items`、`workflows`/`workflow_runs`、`findings`/`defense_events` |
+
+---
+
+## 7. 工具 / 能力 / Provider 现状
+
+| 层 | 事实 | 能否当"可用工具" |
+|---|---|---|
+| `capability_catalog`（能做什么） | 17 条，10 available（真实可调用）、7 planned（调用直接回 `not_implemented`） | 只有 10 条可以 |
+| `attack_tools`（装没装） | 32 条，3 installed（git/nodejs/python，真实 `shutil.which`），29 not_installed | 只有 3 条具备本机执行前提 |
+| `test_tools`（Runner） | 3 条，全部有真实执行记录 | 可以 |
+| `tool_imports`（导入审批） | 1 条，链路可用 | 导入 ≠ 可执行，需审批 + 健康检查 |
+| Provider / 模型 | **不存在**（`credentials.provider` 只表示 secret 存放位置：windows_credential_manager/env/file/external） | 不能 |
+
+**结论**：P3 的工具管理应做成"在既有四层事实之上补配置/权限/运行态/调用测试"，而不是再建一张工具表。
+
+---
+
+## 8. development-monitor 审计
+
+| 维度 | 事实 |
+|---|---|
+| 形态 | 独立 FastAPI 子项目（`development-monitor/server`），前端 + SQLite + WebSocket + 本地采集 Agent |
+| 接口 | **20 个 REST**（health/overview/events/events batch/timeline/ai status+task/tasks/tests/tests run/git get+post/progress/matrix/gaps/issues 列表+创建+解决）+ 1 个 `/ws` |
+| 鉴权 | **无**；`Host` 白名单仅 `127.0.0.1/localhost/::1/testserver`，默认端口 8787 |
+| 存储 | 独立 SQLite，不碰主库 |
+| 采集器 | 8 个模块（ai_task/client/file_watcher/git_monitor/run_tests/test_collector/run） |
+| 测试 | 14 个测试文件；本机复跑 `pytest` → **48 passed / 8.58s** |
+| 能力 | 能采集文件变更/Git/测试结果/进度矩阵；**不能**采集主项目 API 状态、工具调用、Provider 调用（主项目没有这些数据） |
+| 结论 | **保留独立运行**，主后端以"内部令牌只读代理"接入（不给第二个公开端口、不合并库）；它不能替代统一调用观测 |
+
+---
+
+## 9. UDA-Manager 审计
+
+| 项 | 事实 |
+|---|---|
+| 规模 | 90 个文件（`.github` / `admin-web` / `agent` / `api-spec` / `backend` / `deployment` / `docker-compose.yml` / `docs`） |
+| 与主项目关系 | 后端 **0 处真实引用**（唯一的 `admin.py` 命中是文案 `"UDA 防御情报集成为只读同步，尚未实现（路线 S17）"`）；前端只有"尚未连接"说明（`DashboardPage.tsx`、`DefenseIntelligencePage.tsx`、`LoginPage.tsx`、`PolicyPage.tsx`、`SettingsPage.tsx`、`pages.test.tsx`） |
+| 认证 / 数据库 | 自成体系，未与主项目账号打通 |
+| 结论 | **仅存在目录，尚未集成**。不得描述为"主项目已具备防御情报能力"；接入需它提供认证方式与字段清单，且必须先在矩阵登记 |
+
+---
+
+## 10. 问题清单（P0 发现，按严重度排序）
+
+| 编号 | 问题 | 证据 | 影响 | 归属阶段 |
+|---|---|---|---|---|
+| P0-01 | 无调用级观测（无 `api_calls`、无计时中间件） | 全仓检索 `api_call|request_log` 0 命中 | 实时监控/错误率/最近调用都无数据源 | P1 + P5 |
+| P0-02 | 无统一审计 | 检索 `audit_|AuditLog` 0 命中 | 配置/权限/部署变更不可追溯 | P1 |
+| P0-03 | 无 API Provider / 模型概念 | `credentials.provider` 仅存放位置 | API 接入中心无处落配置 | P2 |
+| P0-04 | 权限判定写在函数体内 | `admin.py:266 _require_superuser` 等在体内调用 | 自动发现若只看 `Depends` 会误判 | P2（AST 扫描） |
+| P0-05 | 4 个设备门户端点公开无鉴权 | `/redteam/portal/*`、`/redteam/guide` | 下载目录可枚举 | P11 |
+| P0-06 | 主后端 0 个 WebSocket；开发监控无鉴权 | 检索 `WebSocket` 0 命中；`run_server.py` Host 白名单 | 实时能力无法直接对外 | P5（ticket 代理） |
+| P0-07 | 主 API 无限流（仅爬虫有节流） | 检索限流仅命中 `crawler/policy.py` | 暴力尝试无成本约束 | P11 |
+| P0-08 | 6 个前端占位页 | `ModuleStatusPage` 复用 | 页面数 ≠ 功能数 | P8（按需实做） |
+| P0-09 | 无通用配置项表 | `/settings` 页自述"后端 API 尚未提供" | 只能改 `.env` 重启 | P7 |
+| P0-10 | 无登录失败锁定 | 认证仅 JWT + 密码校验 | 撞库无阻断 | P11 |
+| P0-11 | Windows 无一条命令启动 | 需两个终端；`start_cloud.sh` 是 bash | 体验断点 | P9 |
+| P0-12 | 前端无 `lint` 脚本 | `frontend/package.json` 只有 dev/build/preview/test/test:ci | CI 无法做 lint 门禁 | P10 |
+
+历史遗留 P1/P2 仍在（未修，沿用既有记录）：`authz_runner` 明文凭据写 `task_executions.output`；`windows_credential_manager` 只登记不读取；13 个钱包裸 SQL；根 `pytest.ini` 未限定 testpaths；`GET /tools/imports/{ref}` 无前端页；任务页可手填 URL 当 target；`findings`/`defense_events` 未建。
+
+---
+
+## 11. 重复实现风险与复用边界（写死）
+
+| 风险 | 处理 |
+|---|---|
+| 再造监控 | **不新建**。复用 development-monitor，主后端持内部令牌只读代理（`/api/*` + `/ws` ticket）；两库不合并 |
+| 再造工具目录 | **不新建**。在 `attack_tools.tool_key` / `capability_catalog.capability_key` 上挂配置、权限、运行态 |
+| 再造权限 | **不新建**。复用 `role` + `permissions` + 中间件；新增 `devcenter` 前缀与"高风险二次确认" |
+| 再造配置 | **扩展**。`platform_limits` 继续管限制项；通用参数进 `config_items` |
+| 再造报告/证据 | **复用** `reports` + `evidence_records`，只做入口聚合 |
+| 把 UDA 当已接入 | **不做**。保持"外部未接入"，接入需独立认证 |
+| 给浏览器 shell | **不做**。部署/诊断只允许白名单动作（迁移 upgrade/verify、健康检查、受控重启），参数由后端模板生成 |
+
+---
+
+## 12. 保留 / 修改 / 新增 模块清单
+
+**保留不动**：`backend/api/v1/*` 现有 20 模块、`services/*` 现有实现、`development-monitor` 全部、`UDA-Manager`（外部）、现有 25 个前端页面。
+
+**扩展**：`attack_tools`（+配置/运行态关联）、`capability_catalog`（+权限要求字段可选）、`platform_limits`（+新键）、`admin.py`（+审计写入点）。
+
+**新增（仅这些）**：`backend/developer_center/`（registry / discovery / monitoring / security / services / api）、迁移 `0020+` 的 5–7 张表、前端 `DeveloperCenterPage` + 12 个页签（按 P2–P9 分批）、`scripts/devctl.py`（跨平台启动器）。
+
+---
+
+## 13. 目标架构基线（原设计文档已并入）
+
+### 13.1 12 中心与复用关系
+
+| # | 中心 | 落地方式 | 复用来源 |
+|---|---|---|---|
+| 01 | 总览控制台 | 新建聚合页 `/developer-center` | `/admin/dashboard`、`/status`、`/health`、dev-monitor `/api/overview` |
+| 02 | API 接入 | 新建 | `credentials`（引用）、`HttpBudget`（预算语义） |
+| 03 | 工具管理 | 新建列表 + 复用台账 | `attack_tools`、`capability_catalog`、`test_tools`、`tool_imports` |
+| 04 | 工作流 | 新建 | `task_steps` 步骤机 |
+| 05 | 安全防护 | 新建聚合 | `/operation-modes`、`/access-control`、`/redteam`、`policy_evaluations` |
+| 06 | 网络与服务 | 新建聚合 | `/egress`、`environment_targets`、`connect-test` |
+| 07 | 实时监控 | 新建页 + 代理 | dev-monitor `/api/events`、`/ws` |
+| 08 | 系统配置 | 新建通用配置 | `platform_limits`、`SettingsPage` 诊断区 |
+| 09 | 自动化测试 | 新建页 | dev-monitor `/api/tests`、`reports` |
+| 10 | 运行诊断 | 新建 | `/health`、`/status`、`migrate verify`、`detect` |
+| 11 | 部署管理 | 新建（白名单动作） | `backend/db/migrate.py`、`scripts/start_cloud.sh` |
+| 12 | 操作审计 | 新建 | `task_events`、`lab_events`、`operation_mode_history` + 新 `audit_log` |
+
+### 13.2 新增数据实体（提案，未创建）
+
+| 表 | 关键列 | 必要性 |
+|---|---|---|
+| `api_endpoints` | id, endpoint_key(唯一), method, path, module, tags, auth_kind, permission_prefix, has_frontend_page, first_seen_at, last_seen_at, status, route_hash | 119 条路径只在内存，重启即丢；差异追踪无载体 |
+| `providers` | id, provider_key, name, kind(openai_compatible/ollama/http_json/mcp), base_url, auth_mode, credential_ref, timeout_s, retry, concurrency, rate_limit, budget_cents, enabled, status, last_test_at/result | 无 API 供应商概念 |
+| `provider_models` | id, provider_id, model_id, modality, context_window, max_output, priority, is_default, enabled, discovered_at | 模型清单/主备切换无载体 |
+| `api_calls` | id, call_id, source, provider_id, endpoint_ref, method, url_redacted, status_code, ok, duration_ms, req_bytes, resp_bytes, error_kind, actor_id, permission_result, task_ref, created_at | 调用观测唯一数据源；**禁止落 body/密钥** |
+| `audit_log` | id, audit_id, actor_id, actor_name, action, target_type, target_ref, before(脱敏), after(脱敏), risk, confirm_token_used, ip, created_at | 写操作留痕 |
+| `config_items` | id, key(唯一), group_key, value(JSON), value_type, label, validation, hot_reload, updated_by/at | 通用配置（限制项仍用 `platform_limits`） |
+| `workflows` / `workflow_runs` / `workflow_steps` | 定义(nodes/edges/version)、运行(state/trigger/actor)、步骤(状态/耗时/输出摘要) | 编排无载体 |
+| `findings` / `defense_events` | 发现(来源/严重度/证据/状态)、防御事件(关联 finding/处置/复测) | 防御闭环无载体 |
+
+### 13.3 自动发现机制（P2 核心）
+
+```
+startup
+ → 遍历 app.routes（含 _IncludedRouter.original_router 递归展平，本轮已踩过这个坑）
+ → 每条取 method / path / tags / Depends 名称
+ → **AST 扫描函数体**里的 _require_superuser / _require_admin / _device_auth（§3 结论 2）
+ → route_hash = sha256(method + path + 依赖名 + 权限结论 + tags)
+ → upsert api_endpoints；hash 变化=变更，新增/消失=新增/移除
+ → 静态解析 frontend/src/router/index.tsx 回填 has_frontend_page
+```
+
+硬规则：只读、不执行被发现的代码；条数必须等于 `openapi()` 的 119，不等即阻断项；新接口显示"未验证"，必须经一次真实调用才转"已验证"。
+
+### 13.4 统一调用网关（P4）
+
+```
+POST /api/v1/developer-center/calls
+{source, provider_ref, endpoint_ref, method, url, headers, credential_ref, body_template, dry_run, budget}
+→ {ok, status_code, duration_ms, response_preview(≤2KB, 脱敏), response_bytes, truncated, redactions, call_id}
+```
+
+适配器：`http_json` / `openai_compatible` / `ollama_local` / `mcp_tool`（仅已审批且健康检查通过）。
+硬约束：每次调用必写 `api_calls`；响应统一脱敏；默认 1 次请求/10s/2KB，超限由 `platform_limits` 钳制；私网与环回仅在 `environment_targets` 已登记时允许（SSRF 防护）；不在页面提供压测式并发。
+
+### 13.5 安全机制对照
+
+| 要求 | 现状 | 结论 |
+|---|---|---|
+| 身份/分级授权 | `is_superuser` + `role` + `permissions` | 复用，新增 `devcenter` 前缀 |
+| 密钥加密/脱敏 | 只存引用、明文 422、错误脱敏 | 复用；调用日志新增统一脱敏 |
+| 变更审计 | 无 | 新增 `audit_log` |
+| 高风险二次确认 | 仅模式切换类保护 | 部署/清空/批量撤销加 `confirm_token` |
+| 限流与预算 | 仅 `HttpBudget` | Provider 级 rate/budget，落 `api_calls` |
+| 工具白名单 | 审批 + 显式注册 | 只允许"已审批 + 已验证" |
+| SSRF/CSRF/WS 鉴权 | 无 SSRF 防护、无 WS 鉴权 | 网关私网判定、写操作同源+自定义头、WS 一次性 ticket |
+
+---
+
+## 14. 待你拍板的三件事（会影响 P1/P2 实现）
+
+1. **Provider 范围**：只做"OpenAI 兼容 + 本机 Ollama"，还是也接任意 REST（通用 `http_json`）？后者需要更严格的 SSRF 与预算策略。
+2. **部署粒度**：只允许"迁移 verify/upgrade + 重启受控服务"，还是允许"改 `.env` 并重启"（涉及配置写盘与回滚）？
+3. **UDA-Manager 时机**：本轮只登记为"外部未接入"，还是 P6/P7 一并做只读对接（需它先给认证方式与字段清单）？
+
+---
+
+## 15. 下一步（P1 最小必要方案，待你确认后执行）
+
+| 项 | 具体动作 | 验收 |
+|---|---|---|
+| 迁移 | 新增 `0020_developer_center_core`：`api_endpoints` / `api_calls` / `audit_log`（含索引、唯一约束、created_at） | `migrate upgrade` + `verify` 通过；旧库可升；重复执行安全 |
+| 注册 | `backend/developer_center/registry/api_registry.py`：启动快照 + 差异写库（含 AST 权限） | 入库条数 = 119；新增 1 条测试路由刷新后标"新增" |
+| 只读总览 | `GET /api/v1/developer-center/overview`（仅 superuser/admin） | 数字与 `/admin/dashboard`、`/status` 一致（差值 0） |
+| 审计底座 | `audit_log` 写入函数 + 至少 3 个接入点（改限制、改用户、启停工具） | 三次操作各留一行，含 before/after 脱敏 |
+| 页面 | `/developer-center` 空壳（左导航 12 项，未实现项显示真实"未实现"） | 登录后可进；无假数据；`tsc`/`build`/测试全绿 |
+
+---
+
+## 16. 附录：本轮实际执行的命令与证据
+
+| 用途 | 命令 | 结果 |
+|---|---|---|
+| 仓库状态 | `git rev-parse --abbrev-ref HEAD` / `git log --oneline -5` / `git status --porcelain` | `main` / 5 条提交 / 仅有文档改动 |
+| 路由与权限盘点 | `python scripts\audit\p0_audit.py`（只读，`PYTHONPATH=.`） | 143 端点 / 119 路径 / 权限分布见 §4 |
+| 数据库盘点 | 脚本内 `sqlite3` 只读查询 `alembic_version` + `sqlite_master` + 各表 `count(*)` | head `0019_recon_cookie_redirect` / 38 表 |
+| 监控路由 | 解析 `development-monitor/server/api/routes.py` | 20 REST + 1 WS |
+| UDA 引用 | 全仓检索 `UDA`（排除 venv） | 后端 0 真实引用 |
+| 监控测试 | `pytest`（development-monitor） | 48 passed / 8.58s |
+| 前端脚本 | 读取 `frontend/package.json` | 无 `lint` 脚本 |
+
+证据文件（已在仓库内，可复跑）：脚本 `scripts/audit/p0_audit.py`（只读），产物 `docs/status/developer-center-p0-audit.json`（全量结构化清单：143 端点 / 119 路径 / 权限推断 / DB 读写 / 前端调用方 / 38 表行数 / 监控路由 / UDA 引用）。
+
+复跑命令：
+
+```powershell
+$env:PYTHONPATH="."
+.\backend\venv\Scripts\python.exe scripts\audit\p0_audit.py
+```
+
+**口径声明**：`auth` 列是"依赖名 + 函数体 AST"的静态推断（例：`/admin/users` 的 `_require_superuser` 在函数体内调用），不是运行时抓包结论；真实越权验证属于 P7/P11，测试通过前不得把推断当验收。
+
+---
+
+## 变更记录
+
+| 日期 | 阶段 | 变更 | 验证 |
+|---|---|---|---|
+| 2026-12-25 | P0 | 建立本唯一进度文档；合并并删除原审计/设计两份文档；完成全仓只读审计（143 端点 / 119 路径 / 38 表 / 27 页面 / 68 前端调用 / 监控 20 REST） | 审计脚本真实执行；`openapi()` 条数一致；监控 48 passed；未修改任何业务代码 |
+

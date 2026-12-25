@@ -1,6 +1,6 @@
 # 当前项目状态（CURRENT_PROJECT_STATE）
 
-> 快照时间：2026-12-24（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
+> 快照时间：2026-12-25（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
 > 本文件只记录**实测可复核**的事实；所有数字都给出取证方式。历史阶段报告不得作为事实来源。
 
 ---
@@ -11,7 +11,7 @@
 
 ## 1. 一句话结论
 
-MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
+MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**，并可在 GitHub Codespaces / 云主机容器里以 `0.0.0.0` 监听、经预览域名真实登录（公网入口已实测）；**「开发管理中心」目前只完成了 P0 代码级审计与设计文档，尚无任何实现**（12 个中心均为提案，见 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md`）；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
 
 ---
 
@@ -21,12 +21,14 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 |---|---|---|
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **119**（`@router.*` 装饰器 137 个） |
 | 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0019_recon_cookie_redirect`；`verify` → at head，exit 0；库中 **38 张表**（0018 新增 5 张设备/限制表 + `users.permissions`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR）、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行 |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **274 passed, 0 failed**（2026-12-24 设备中心批次实测；上一批 268 条之上新增 `test_redteam_lab.py` 6 条并修正 `test_capability_registry.py` 的 10 可用 / 7 探针断言） |
-| 前端测试 | 通过 | `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**（新增 `redteam.test.tsx` 5 条）。**说明**：默认 `npm run test:ci`（forks 池）在本机会 `Failed to start forks worker`，属本机负载限制，不是用例失败 |
-| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（35.22s）；`npx tsc --noEmit` 无输出 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **280 passed, 0 failed**(263.51s，2026-12-25 公网入口批次实测；在 274 条之上新增 `test_cloud_entry.py` 6 条) |
+| 前端测试 | 通过 | `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**（90.07s）。**说明**：默认 `npm run test:ci`（forks 池）在本机会 `Failed to start forks worker`，属本机负载限制，不是用例失败 |
+| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（27.25s）；`npx tsc --noEmit` 无输出 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
-| 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，19 个接口（含 `/ws`） |
-| 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed**；`/api/tests` 实测已记录 backend 157 / frontend 15 / monitor 48 三条 |
+| 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，**20 个 REST + 1 个 `/ws`**（无鉴权，仅本机可访问） |
+| 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed / 8.58s**（2026-12-25 复跑）；`/api/tests` 实测已记录 backend / frontend / monitor 三类 |
+| 云端公网入口（Codespaces / 云主机） | **前后端均已实测** | `backend/core/config.py` 的 `detect_cloud_runtime()` 识别 `CODESPACES`/`GITPOD_WORKSPACE_ID`/`CLOUD_RUNTIME`/`DEV_CONTAINER` 等布尔标记与 `CODESPACE_NAME` 等名称型变量（非空即真），`resolved_host()` 云端给 `0.0.0.0`、本机 `127.0.0.1`、显式 `HOST` 优先；`CORS_ORIGIN_REGEX` 仅放 `https` 的已知预览域名后缀。真机实测：`CODESPACES=true` → `0.0.0.0:8000`；无该变量 → `127.0.0.1:8011`；vite `0.0.0.0:5173`；带 `Host: demo-5173.app.github.dev` 首屏 200 无 `Blocked request`；同域名 `/api/v1/health` 200（`schema_revision=0019`）、真实登录 200（`yeling`/admin/superuser/「夜灵」）；`evil.example.com` 不回 ACAO。配套：`.devcontainer/devcontainer.json`（5173 public、8000 private）、`.devcontainer/setup.sh`、`scripts/start_cloud.sh`、`backend/tests/test_cloud_entry.py`(6 条) |
+| 开发管理中心（Developer Center） | **P0 审计完成，功能未实现** | 按用户要求"先审计后开发"：唯一进度文档 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` 给出只读盘点（**143 个方法级端点 / 119 个唯一路径** / 20 个 v1 模块 / 权限分布 超管 17·admin 21·登录 94·设备令牌 3·公开 8 / 38 张表 / 32 条工具台账 / 17 条能力目录 / 27 页面 / 68 处前端调用 / 6 个占位页 / 开发监控 20 REST+1 WS 无鉴权 / UDA-Manager 90 文件后端 0 真实引用），同一文档并入 12 中心 IA、新增表提案（`api_endpoints`/`providers`/`provider_models`/`api_calls`/`audit_log`/`config_items`/`workflows`/`findings`）、调用网关契约与 P0–P12 阶段表。**没有新增任何后端模块或页面**，`/developer-center` 路由不存在 |
 | 凭据引用中心 | 后端可用，前端未接入 | 只存引用不存秘密；明文秘密字段 422；全局校验错误脱敏；轮换/停用/可用性接口齐全 |
 | 环境连接测试 | 后端可用（TCP） | `connect-test` 真实 socket，开放/关闭端口结果可区分；只允许环境内登记主机 |
 | 角色权限 | 前后端均已落地 | `users.role`（admin/observer）；观察用户所有写方法 403；顶栏与首页按角色显示"管理员/观察者只读"，观察者无新建入口 |

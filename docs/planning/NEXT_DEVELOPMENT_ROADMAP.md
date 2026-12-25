@@ -1,5 +1,6 @@
-# 夜灵 AI 全球攻防 实施路线（v4.3 · 管理员控制型平台 · S1–S20 + 攻方能力 A1–A11）
+# 夜灵 AI 全球攻防 实施路线（v4.4 · 管理员控制型平台 · S1–S21 + 攻方能力 A1–A11）
 
+> 版本：v4.4（2026-12-25，第十批次：云端公网入口实测 + 开发管理中心 P0 审计与设计；新增 S21 阶段）。
 > 版本：v4.3（2026-12-24，第九批次：红方设备测试中心 + 平台限制中心 + 普通用户 + 两条侦察探针）。
 > 第九批次变更（0018 + 0019）：`0018_redteam_lab` 建 `lab_devices` / `lab_consents` / `lab_tasks` / `lab_events` / `platform_limits` 与 `users.permissions`；`/redteam` 15 条路由 + `/redteam` 页面（同意优先：设备登记 → 逐项授予 photo/contact/file → 下发合成样本任务 → 设备代理领取回传 → 证据 sha256），Windows 真实代理 `clients/windows/agent.py` 真机两轮 DONE；超级管理员限制中心 `GET/PATCH /admin/limits`、`POST /admin/limits/reset`、`GET /admin/permissions` 与 operator 模块权限（`redteam`/`crawler`/`analysis`/`content_match`）；真机普通用户 `yeling-user`；`0019` 追加 `web.cookie_attributes`、`web.redirect_behavior` 两条只读探针（available 10 / planned 7）；`/access-control` 页。矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始，0 告警；设备中心与限制中心为平台级，记基线段）。
 > 版本：v4.2（2026-12-24，第八批次：多账号 + 展示名 + 开发者广告位）。
@@ -201,7 +202,33 @@
 
 **新增/修改文件**：`backend/db/models.py`（5 张表 + `users.permissions`）、`backend/alembic/versions/0018_redteam_lab.py`、`0019_recon_cookie_redirect.py`、`backend/services/platform_limits.py`、`backend/redteam/**`（13 个模块）、`backend/api/v1/redteam.py`、`backend/api/v1/admin.py`、`backend/api/v1/auth.py`、`backend/main.py`、`backend/services/recon_probes.py`、`backend/services/plan_analysis.py`、`backend/tests/test_redteam_lab.py`、`clients/windows/agent.py`、`frontend/src/pages/RedteamDevicesPage.tsx`、`AccessControlPage.tsx`、`services/redteam.ts`、`test/redteam.test.tsx`。
 
-**测试基线**：后端全量 **274 passed / 0 failed / 258.29s**；前端 `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**；`tsc --noEmit` exit 0；`npm run build` 29.48s。**未构建**：iOS/Android 客户端真实产物、「部署修正方案」语义待用户确认。
+**测试基线**：后端全量 **280 passed / 0 failed / 263.51s**；前端 `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**；`tsc --noEmit` exit 0；`npm run build` 27.25s。**未构建**：iOS/Android 客户端真实产物、「部署修正方案」语义待用户确认。
+
+### 3.10 第十批次（2026-12-25，云端公网入口 + 开发管理中心 P0）
+
+| 项 | 实现 | 证据 |
+|---|---|---|
+| 云端运行时判定 | `backend/core/config.py`：`CLOUD_RUNTIME_FLAG_KEYS`（CODESPACES/CLOUD_RUNTIME/DEV_CONTAINER… 布尔）+ `CLOUD_RUNTIME_NAME_KEYS`（CODESPACE_NAME/GITPOD_WORKSPACE_ID… 非空即真），拆开判定避免 `CODESPACE_NAME=abc` 被当假 | 单测 `test_cloud_entry.py` 覆盖两段；实测 `CODESPACES=true` 生效 |
+| 监听地址自适应 | `resolved_host()`：显式 `HOST` > 云端 `0.0.0.0` > 本机 `127.0.0.1`；`PORT` 可覆盖；`__main__` 打印实际监听地址 | 实测云端 `0.0.0.0:8000`、本机 `127.0.0.1:8011` |
+| 预览域名 CORS | `CORS_ORIGIN_REGEX` + `origin_allowed()`，只放 `https` 的 app.github.dev / githubpreview.dev / gitpod.io / trycloudflare / ngrok-free / devtunnels.ms / vercel.app；置空即关闭 | 预览域名回显 ACAO；`evil.example.com` 不返回 |
+| 前端公网可达 | `vite.config.ts`：`host=0.0.0.0`、`strictPort`、`allowedHosts` 放开、云端 HMR `wss:443`、`BACKEND_URL` 可覆盖代理目标 | 带 `Host: demo-5173.app.github.dev` 首屏 200、无 `Blocked request`、含 `#root` |
+| 一键启动 | `scripts/start_cloud.sh`（后端 → 轮询 `/api/v1/health` → 前端，退出清理）；`.devcontainer/setup.sh`（幂等装依赖 + 迁移） | 脚本实跑；devcontainer 配 5173 public / 8000 private |
+| 开发管理中心 P0 | 只读审计 + 设计，不写功能代码 | `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` |
+
+### 3.11 新阶段 S21：开发与运维控制中心（P0 已完成审计，功能未开始）
+
+| 子阶段 | 内容 | 验收 | 状态 |
+|---|---|---|---|
+| P0 | 全仓只读审计（路由/服务/表/台账/监控/UDA/缺口） | 数字可复核、重复风险清单确认 | **已完成**（仅文档） |
+| P1 | `0020` 迁移：`api_endpoints` / `api_calls` / `audit_log` + 总览只读接口 + 空壳页 | 迁移 upgrade/verify 通过；总览与 `/admin/dashboard`、`/status` 数字一致 | 未开始 |
+| P2 | 启动快照 + 路由差异 + 接口清单页 | 119 条全量入库；新增/移除可识别；与 openapi 条数相等 | 未开始 |
+| P3 | 工具配置/权限/运行态/调用测试（挂 `attack_tools`，不新建目录） | 32 条状态与 `detect` 一致；`not_installed` 不可启用 | 未开始 |
+| P4 | 调用网关 + 调试器 + `api_calls` + 实时监控（代理 dev-monitor，不新建 WS） | 真实状态码/耗时；每次调用有记录；回显无秘密 | 未开始 |
+| P5 | Provider / 模型 / 主备切换（Key 走 `credentials` 引用） | 连接测试可区分；Key 明文不出响应与日志 | 未开始 |
+| P6 | 工作流编排（顺序/条件/重试/人工审批） | 一条真实流程跑通并留步骤 | 未开始 |
+| P7 | `findings` / `defense_events` 闭环 | 测试产出 → 防御待办 → 复测回填 | 未开始 |
+| P8 | 启动协调器（体检→起服务→桌面才开浏览器） | Windows 一次到登录页；容器只打印地址 | 未开始 |
+| P9 | 全量验收与矩阵同步 | 后端/前端/构建/迁移全绿，矩阵有证据行 | 未开始 |
 
 ---
 

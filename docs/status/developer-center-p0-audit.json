@@ -1,0 +1,3798 @@
+{
+ "route_count": 143,
+ "unique_path_count": 119,
+ "auth_breakdown": {
+  "admin": 21,
+  "device_token": 3,
+  "public": 8,
+  "superuser": 17,
+  "user": 94
+ },
+ "module_breakdown": {
+  "backend/api/v1/admin.py": 9,
+  "backend/api/v1/analysis.py": 6,
+  "backend/api/v1/attack_tools.py": 3,
+  "backend/api/v1/auth.py": 4,
+  "backend/api/v1/capabilities.py": 4,
+  "backend/api/v1/content_match.py": 6,
+  "backend/api/v1/crawler.py": 6,
+  "backend/api/v1/credentials.py": 7,
+  "backend/api/v1/egress.py": 8,
+  "backend/api/v1/environments.py": 14,
+  "backend/api/v1/events.py": 2,
+  "backend/api/v1/evidence.py": 4,
+  "backend/api/v1/operation_modes.py": 6,
+  "backend/api/v1/projects.py": 8,
+  "backend/api/v1/redteam.py": 15,
+  "backend/api/v1/reports.py": 4,
+  "backend/api/v1/scenarios.py": 5,
+  "backend/api/v1/tasks.py": 20,
+  "backend/api/v1/tool_intake.py": 5,
+  "backend/api/v1/tools.py": 4,
+  "backend/main.py": 3
+ },
+ "routes": [
+  {
+   "path": "/admin/dashboard",
+   "methods": [
+    "GET"
+   ],
+   "name": "admin_dashboard",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 76,
+   "tags": [
+    "admin"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "管理员首页聚合（观察用户也可读取，只读）。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/admin/limits",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_limits",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 372,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "限制清单：当前值、默认值、来源（db/default）、最后修改人。",
+   "frontend": []
+  },
+  {
+   "path": "/admin/limits",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_limits",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 385,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "设置限制：写进去立即生效（下一次请求就按新值判定）。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/admin/limits/reset",
+   "methods": [
+    "POST"
+   ],
+   "name": "reset_limits",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 400,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "解除全部限制：删掉所有自定义值，全部回到默认（默认值本身也会限制，见文档）。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/admin/permissions",
+   "methods": [
+    "GET"
+   ],
+   "name": "permission_catalog",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 410,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "权限目录：给\"分配权限\"页面用的可选项与说明。",
+   "frontend": []
+  },
+  {
+   "path": "/admin/system",
+   "methods": [
+    "GET"
+   ],
+   "name": "admin_system",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 171,
+   "tags": [
+    "admin"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "系统概况：真实表计数 + 观察/管理员人数，供控制台顶部条使用。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/admin/users",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_admin_users",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 275,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "账号清单（含显示名 / 角色 / 是否启用），供管理员核对\"谁能看、谁能改\"。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/admin/users",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_admin_user",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 290,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "创建账号：username 用于登录，display_name 用于界面展示；密码只存哈希。",
+   "frontend": []
+  },
+  {
+   "path": "/admin/users/{username}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_admin_user",
+   "module": "backend.api.v1.admin",
+   "file": "backend/api/v1/admin.py",
+   "line": 326,
+   "tags": [
+    "admin"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "改显示名 / 角色 / 启停 / 重置密码；不允许把自己降级或停用（防止把自己锁出门外）。",
+   "frontend": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "path": "/analysis/inputs",
+   "methods": [
+    "GET"
+   ],
+   "name": "supported_inputs",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 50,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "path": "/analysis/plans",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_plan",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 55,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "path": "/analysis/runs",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_run",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 72,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/analysis/runs",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_runs",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 96,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "path": "/analysis/runs/{run_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_run",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 108,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/analysis/runs/{run_ref}/interpretation",
+   "methods": [
+    "GET"
+   ],
+   "name": "interpret_run",
+   "module": "backend.api.v1.analysis",
+   "file": "backend/api/v1/analysis.py",
+   "line": 124,
+   "tags": [
+    "analysis"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "把这次执行的证据翻译成「拿到了什么 / 能用来做什么 / 还差什么」。",
+   "frontend": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "path": "/attack-tools",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_attack_tools",
+   "module": "backend.api.v1.attack_tools",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 24,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/attack-tools/detect",
+   "methods": [
+    "POST"
+   ],
+   "name": "detect_attack_tools",
+   "module": "backend.api.v1.attack_tools",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 43,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "真实刷新：逐个 `shutil.which` + 版本命令，写回 installed / not_installed。",
+   "frontend": []
+  },
+  {
+   "path": "/attack-tools/summary",
+   "methods": [
+    "GET"
+   ],
+   "name": "attack_tools_summary",
+   "module": "backend.api.v1.attack_tools",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 35,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/auth/change-password",
+   "methods": [
+    "POST"
+   ],
+   "name": "change_password",
+   "module": "backend.api.v1.auth",
+   "file": "backend/api/v1/auth.py",
+   "line": 160,
+   "tags": [
+    "auth"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "修改当前用户密码（首次登录后应立即调用）",
+   "frontend": []
+  },
+  {
+   "path": "/auth/login",
+   "methods": [
+    "POST"
+   ],
+   "name": "login",
+   "module": "backend.api.v1.auth",
+   "file": "backend/api/v1/auth.py",
+   "line": 79,
+   "tags": [
+    "auth"
+   ],
+   "auth": "public",
+   "deps": [
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "用户登录：校验用户名/密码，返回 JWT access token",
+   "frontend": [
+    "frontend/src/services/auth.ts"
+   ]
+  },
+  {
+   "path": "/auth/me",
+   "methods": [
+    "GET"
+   ],
+   "name": "read_current_user",
+   "module": "backend.api.v1.auth",
+   "file": "backend/api/v1/auth.py",
+   "line": 111,
+   "tags": [
+    "auth"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "获取当前登录用户身份与角色（需要有效 Bearer token）",
+   "frontend": []
+  },
+  {
+   "path": "/auth/register",
+   "methods": [
+    "POST"
+   ],
+   "name": "register",
+   "module": "backend.api.v1.auth",
+   "file": "backend/api/v1/auth.py",
+   "line": 117,
+   "tags": [
+    "auth"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "注册新用户 —— 仅超级管理员可调用（避免开放注册）",
+   "frontend": []
+  },
+  {
+   "path": "/capabilities",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_capabilities",
+   "module": "backend.api.v1.capabilities",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 41,
+   "tags": [
+    "capabilities"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "path": "/capabilities/inventory",
+   "methods": [
+    "GET"
+   ],
+   "name": "capability_inventory",
+   "module": "backend.api.v1.capabilities",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 52,
+   "tags": [
+    "capabilities"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "能力盘点：available / planned 分开计数，并暴露\"声明可用但没有 runner\"的配置错误。",
+   "frontend": []
+  },
+  {
+   "path": "/capabilities/{capability_key}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_capability",
+   "module": "backend.api.v1.capabilities",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 61,
+   "tags": [
+    "capabilities"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/capabilities/{capability_key}/invoke",
+   "methods": [
+    "POST"
+   ],
+   "name": "invoke_capability",
+   "module": "backend.api.v1.capabilities",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 73,
+   "tags": [
+    "capabilities"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "统一调用入口。",
+   "frontend": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "path": "/content/jobs",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_job",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 150,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "path": "/content/jobs",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_jobs",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 204,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/content/jobs/{ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_job",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 225,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "path": "/content/jobs/{ref}/interpretation",
+   "methods": [
+    "GET"
+   ],
+   "name": "interpret_job",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 254,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/content/modes",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_modes",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 95,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "path": "/content/preview",
+   "methods": [
+    "POST"
+   ],
+   "name": "preview",
+   "module": "backend.api.v1.content_match",
+   "file": "backend/api/v1/content_match.py",
+   "line": 110,
+   "tags": [
+    "content-match"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/crawler/guide",
+   "methods": [
+    "GET"
+   ],
+   "name": "guide",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 87,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/crawler/preview",
+   "methods": [
+    "POST"
+   ],
+   "name": "preview",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 104,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/crawler/runs",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_run",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 164,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "path": "/crawler/runs",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_runs",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 207,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/crawler/runs/{ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_run",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 224,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "path": "/crawler/runs/{ref}/interpretation",
+   "methods": [
+    "GET"
+   ],
+   "name": "interpret_run_endpoint",
+   "module": "backend.api.v1.crawler",
+   "file": "backend/api/v1/crawler.py",
+   "line": 233,
+   "tags": [
+    "crawler"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/credentials",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_credentials",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 108,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "列出凭据引用（管理员看全部，其他用户只看自己的/自己项目的，且引用掩码）。",
+   "frontend": []
+  },
+  {
+   "path": "/credentials",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_credential",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 135,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "登记一条凭据引用。这里只存\"去哪里取秘密\"，不存秘密。",
+   "frontend": []
+  },
+  {
+   "path": "/credentials/{cred_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_credential_detail",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 178,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/credentials/{cred_ref}/availability",
+   "methods": [
+    "GET"
+   ],
+   "name": "credential_availability",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 268,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "只回答引用是否可用（环境变量是否设置 / 文件是否存在），不读取秘密内容。",
+   "frontend": []
+  },
+  {
+   "path": "/credentials/{cred_ref}/disable",
+   "methods": [
+    "POST"
+   ],
+   "name": "disable_credential",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 232,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/credentials/{cred_ref}/enable",
+   "methods": [
+    "POST"
+   ],
+   "name": "enable_credential",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 250,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/credentials/{cred_ref}/rotate",
+   "methods": [
+    "POST"
+   ],
+   "name": "rotate_credential",
+   "module": "backend.api.v1.credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 194,
+   "tags": [
+    "credentials"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "轮换引用：更新指向位置与指纹，记录 rotated_at；不接收新秘密。",
+   "frontend": []
+  },
+  {
+   "path": "/egress/exit-ip",
+   "methods": [
+    "GET"
+   ],
+   "name": "exit_ip",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 221,
+   "tags": [
+    "egress"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/egress/profiles",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_profiles",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 78,
+   "tags": [
+    "egress"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/egress/profiles",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 93,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "path": "/egress/profiles/{ref}",
+   "methods": [
+    "PATCH"
+   ],
+   "name": "update_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 134,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/egress/profiles/{ref}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 208,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "path": "/egress/profiles/{ref}/activate",
+   "methods": [
+    "POST"
+   ],
+   "name": "activate_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 159,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "path": "/egress/profiles/{ref}/deactivate",
+   "methods": [
+    "POST"
+   ],
+   "name": "deactivate_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 182,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/egress/profiles/{ref}/test",
+   "methods": [
+    "POST"
+   ],
+   "name": "test_profile",
+   "module": "backend.api.v1.egress",
+   "file": "backend/api/v1/egress.py",
+   "line": 196,
+   "tags": [
+    "egress"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/environments",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_environments",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 311,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "查询测试环境列表（超级管理员看全部，普通用户看自己或自己项目下的环境）",
+   "frontend": []
+  },
+  {
+   "path": "/environments",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 340,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "登记测试环境（创建后状态为 pending_check，必须通过环境检查才算已隔离）",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/environments/{env_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 395,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 409,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "编辑测试环境；修改隔离级别 / 网段 / 配置后自动重置为未验证状态",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/check",
+   "methods": [
+    "POST"
+   ],
+   "name": "check_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 517,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "执行真实环境检查（隔离级别 / 网段 / 授权 / 目标连通性），全部通过才置为 active",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/environments/{env_id}/checks",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_environment_checks",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 538,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/connect-test",
+   "methods": [
+    "POST"
+   ],
+   "name": "connect_test",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 650,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "真实 TCP 可达性测试（不读取凭据，不做认证）。",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/credential",
+   "methods": [
+    "POST"
+   ],
+   "name": "bind_environment_credential",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 606,
+   "tags": [
+    "environments"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "给环境绑定凭据引用（管理员）。绑定/更换后环境重置为未验证，需重新执行环境检查。",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/credential",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "unbind_environment_credential",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 632,
+   "tags": [
+    "environments"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "解除环境凭据绑定（管理员）。环境随即重置为未验证。",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/disable",
+   "methods": [
+    "POST"
+   ],
+   "name": "disable_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 480,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/environments/{env_id}/enable",
+   "methods": [
+    "POST"
+   ],
+   "name": "enable_environment",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 498,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "重新启用已停用环境（仍需重新执行环境检查才能变为 active）",
+   "frontend": []
+  },
+  {
+   "path": "/environments/{env_id}/recognize",
+   "methods": [
+    "POST"
+   ],
+   "name": "recognize_environment_endpoint",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 557,
+   "tags": [
+    "environments"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "环境识别（A2）：被动识别系统/服务指纹、依赖状态与当前环境可用能力。",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/environments/{env_id}/targets",
+   "methods": [
+    "POST"
+   ],
+   "name": "register_target",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 752,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "登记测试目标（地址必须在环境允许的私有/回环网段内，登记后环境需重新检查）",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/environments/{env_id}/targets/{target_id}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_target",
+   "module": "backend.api.v1.environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 792,
+   "tags": [
+    "environments"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "编辑 / 启停测试目标；任何变更都会重置环境验证状态",
+   "frontend": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "path": "/events",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_events",
+   "module": "backend.api.v1.events",
+   "file": "backend/api/v1/events.py",
+   "line": 40,
+   "tags": [
+    "events"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "查询统一事件列表（按时间倒序）",
+   "frontend": []
+  },
+  {
+   "path": "/events/{event_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_event",
+   "module": "backend.api.v1.events",
+   "file": "backend/api/v1/events.py",
+   "line": 69,
+   "tags": [
+    "events"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "获取单条事件详情（按 id 或 event_id）",
+   "frontend": []
+  },
+  {
+   "path": "/evidence",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_evidence",
+   "module": "backend.api.v1.evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 75,
+   "tags": [
+    "evidence"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "查询原始证据元数据列表（按采集时间倒序）",
+   "frontend": []
+  },
+  {
+   "path": "/evidence/{evidence_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_evidence",
+   "module": "backend.api.v1.evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 114,
+   "tags": [
+    "evidence"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "获取单条证据元数据",
+   "frontend": []
+  },
+  {
+   "path": "/evidence/{evidence_ref}/download",
+   "methods": [
+    "GET"
+   ],
+   "name": "download_evidence",
+   "module": "backend.api.v1.evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 145,
+   "tags": [
+    "evidence"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "下载原始证据文件字节（只读，不修改证据）",
+   "frontend": []
+  },
+  {
+   "path": "/evidence/{evidence_ref}/verify",
+   "methods": [
+    "GET"
+   ],
+   "name": "verify_evidence",
+   "module": "backend.api.v1.evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 125,
+   "tags": [
+    "evidence"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "只读校验：重新计算文件 SHA-256 并与采集时哈希比对（不修改任何记录）",
+   "frontend": [
+    "frontend/src/services/evidence.ts"
+   ]
+  },
+  {
+   "path": "/laboratories",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_laboratories",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 132,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/laboratories",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_laboratory",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 141,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/laboratories/{lab_ref}/restore-test",
+   "methods": [
+    "POST"
+   ],
+   "name": "restore_test",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 196,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "真实恢复验证：只有在登记了 docker/vm 后端且宿主机后端可用时才通过。",
+   "frontend": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "path": "/operation-modes",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_operation_modes",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 57,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "path": "/operation-modes/history",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_mode_history",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 102,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "path": "/operation-modes/switch",
+   "methods": [
+    "POST"
+   ],
+   "name": "switch_operation_mode",
+   "module": "backend.api.v1.operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 83,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/projects",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_project",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 121,
+   "tags": [
+    "projects"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "创建测试项目（仅超级管理员）",
+   "frontend": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "path": "/projects",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_projects",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 152,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "查询项目列表（超级管理员看全部，普通用户看自己创建的）",
+   "frontend": [
+    "frontend/src/services/http.test.ts",
+    "frontend/src/test/auth.test.tsx"
+   ]
+  },
+  {
+   "path": "/projects/{project_id}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_project",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 168,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "获取单个项目详情",
+   "frontend": []
+  },
+  {
+   "path": "/projects/{project_id}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_project",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 183,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "编辑项目",
+   "frontend": []
+  },
+  {
+   "path": "/projects/{project_id}",
+   "methods": [
+    "DELETE"
+   ],
+   "name": "delete_project",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 218,
+   "tags": [
+    "projects"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "删除项目（仅超级管理员）；若有关联任务则转为归档",
+   "frontend": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "path": "/projects/{project_id}/authorization",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_project_authorization",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 245,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "读取项目授权登记信息（未登记时返回 status=missing）。",
+   "frontend": []
+  },
+  {
+   "path": "/projects/{project_id}/authorization",
+   "methods": [
+    "POST"
+   ],
+   "name": "register_project_authorization",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 263,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "登记项目授权信息，写入 scope.authorization（保留 scope 内其它键）。",
+   "frontend": []
+  },
+  {
+   "path": "/projects/{project_id}/authorization/revoke",
+   "methods": [
+    "POST"
+   ],
+   "name": "revoke_project_authorization",
+   "module": "backend.api.v1.projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 306,
+   "tags": [
+    "projects"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "撤销项目授权：状态置 revoked 后，创建任务会被策略立即拒绝。",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_device",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 132,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_devices",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 158,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices/{ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "device_detail",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 172,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "path": "/redteam/devices/{ref}/consents",
+   "methods": [
+    "POST"
+   ],
+   "name": "set_consent",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 198,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "path": "/redteam/devices/{ref}/consents/revoke-all",
+   "methods": [
+    "POST"
+   ],
+   "name": "revoke_all_consents",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 219,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices/{ref}/heartbeat",
+   "methods": [
+    "POST"
+   ],
+   "name": "device_heartbeat",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 187,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "device_token",
+   "deps": [
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices/{ref}/tasks",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_task",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 229,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "path": "/redteam/devices/{ref}/tasks",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_tasks",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 252,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices/{ref}/tasks/pull",
+   "methods": [
+    "POST"
+   ],
+   "name": "pull_tasks",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 266,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "device_token",
+   "deps": [
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/devices/{ref}/tasks/{task_ref}/complete",
+   "methods": [
+    "POST"
+   ],
+   "name": "complete_task",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 277,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "device_token",
+   "deps": [
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/events",
+   "methods": [
+    "GET"
+   ],
+   "name": "recent_events",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 296,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/guide",
+   "methods": [
+    "GET"
+   ],
+   "name": "guide",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 107,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "path": "/redteam/portal/catalog",
+   "methods": [
+    "GET"
+   ],
+   "name": "portal_catalog",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 119,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/portal/detect",
+   "methods": [
+    "GET"
+   ],
+   "name": "portal_detect",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 112,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "public",
+   "deps": [
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/redteam/portal/download/{os_family}",
+   "methods": [
+    "GET"
+   ],
+   "name": "portal_download",
+   "module": "backend.api.v1.redteam",
+   "file": "backend/api/v1/redteam.py",
+   "line": 124,
+   "tags": [
+    "redteam"
+   ],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/reports",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_reports",
+   "module": "backend.api.v1.reports",
+   "file": "backend/api/v1/reports.py",
+   "line": 85,
+   "tags": [
+    "reports"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/reports/{report_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_report",
+   "module": "backend.api.v1.reports",
+   "file": "backend/api/v1/reports.py",
+   "line": 116,
+   "tags": [
+    "reports"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/reports/{report_ref}/download",
+   "methods": [
+    "GET"
+   ],
+   "name": "download_report",
+   "module": "backend.api.v1.reports",
+   "file": "backend/api/v1/reports.py",
+   "line": 130,
+   "tags": [
+    "reports"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/reports",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_task_report",
+   "module": "backend.api.v1.reports",
+   "file": "backend/api/v1/reports.py",
+   "line": 65,
+   "tags": [
+    "reports"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/reports.ts"
+   ]
+  },
+  {
+   "path": "/scenarios",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_scenarios",
+   "module": "backend.api.v1.scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 121,
+   "tags": [
+    "scenarios"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/scenarios",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_scenario",
+   "module": "backend.api.v1.scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 181,
+   "tags": [
+    "scenarios"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "新增场景（仅超级管理员）；允许工具必须是已登记工具",
+   "frontend": []
+  },
+  {
+   "path": "/scenarios/categories",
+   "methods": [
+    "GET"
+   ],
+   "name": "scenario_category_summary",
+   "module": "backend.api.v1.scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 149,
+   "tags": [
+    "scenarios"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "场景分类汇总（每个分类的场景数量与状态统计）",
+   "frontend": []
+  },
+  {
+   "path": "/scenarios/{scenario_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_scenario",
+   "module": "backend.api.v1.scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 169,
+   "tags": [
+    "scenarios"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/scenarios/{scenario_ref}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_scenario",
+   "module": "backend.api.v1.scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 217,
+   "tags": [
+    "scenarios"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "编辑场景（仅超级管理员）",
+   "frontend": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "path": "/tasks",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_tasks",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 196,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/http.test.ts"
+   ]
+  },
+  {
+   "path": "/tasks",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 234,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "创建测试任务（强制通过 Policy Engine create 阶段检查）",
+   "frontend": [
+    "frontend/src/services/http.test.ts",
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 329,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 339,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "编辑待执行任务（仅 PLANNED 状态）；修改绑定后重新执行 Policy Engine 检查",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/approvals",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_approvals",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 849,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务审批记录（提交 / 批准 / 拒绝）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/approve",
+   "methods": [
+    "POST"
+   ],
+   "name": "approve_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 483,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "批准任务（SUBMITTED → APPROVED，仅超级管理员，走 Policy Engine approve 阶段）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/cancel",
+   "methods": [
+    "POST"
+   ],
+   "name": "cancel_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 718,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "取消未完成任务（PLANNED/SUBMITTED/APPROVED/PAUSED/REJECTED → CANCELLED）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/events",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_events",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 786,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务统一事件列表（计划 / 审批 / 尝试 / 执行 / 拦截 / 失败，按时间升序）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/evidence",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_evidence",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 808,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务原始证据列表（只读元数据，不含文件内容）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/execute",
+   "methods": [
+    "POST"
+   ],
+   "name": "execute_task_endpoint",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 578,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "执行已批准任务：调用受限执行器，强制 Policy Engine execute 阶段检查",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/execute-async",
+   "methods": [
+    "POST"
+   ],
+   "name": "execute_task_async",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 599,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "后台执行已批准任务：立即返回 202，执行过程通过步骤/执行记录轮询",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/executions",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_executions",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 797,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务实际执行历史（按尝试次数倒序）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/pause",
+   "methods": [
+    "POST"
+   ],
+   "name": "pause_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 652,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "暂停已批准任务（APPROVED → PAUSED）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/policy-evaluations",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_policy_evaluations",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 819,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务 Policy Engine 检查记录（按时间倒序）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/reject",
+   "methods": [
+    "POST"
+   ],
+   "name": "reject_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 534,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "拒绝任务（SUBMITTED → REJECTED，仅超级管理员）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/result",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_task_result",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 899,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务执行结果汇总（不虚构：未执行时明确返回 executed=false）",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tasks/{task_ref}/resume",
+   "methods": [
+    "POST"
+   ],
+   "name": "resume_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 685,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "恢复已暂停任务（PAUSED → APPROVED）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/status",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_task_status",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 874,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "任务执行状态与时间线",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/steps",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_task_steps",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 634,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "查询任务执行步骤（Phase 1.4：步骤级状态、耗时与错误）",
+   "frontend": []
+  },
+  {
+   "path": "/tasks/{task_ref}/submit",
+   "methods": [
+    "POST"
+   ],
+   "name": "submit_task",
+   "module": "backend.api.v1.tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 428,
+   "tags": [
+    "tasks"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "提交审批（PLANNED → SUBMITTED），强制通过 Policy Engine submit 阶段检查",
+   "frontend": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "path": "/tools/imports",
+   "methods": [
+    "POST"
+   ],
+   "name": "create_import",
+   "module": "backend.api.v1.tool_intake",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 72,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "path": "/tools/imports",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_imports",
+   "module": "backend.api.v1.tool_intake",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 114,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tools/imports/{import_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_import",
+   "module": "backend.api.v1.tool_intake",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 126,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tools/imports/{import_ref}/health-check",
+   "methods": [
+    "POST"
+   ],
+   "name": "run_health_check",
+   "module": "backend.api.v1.tool_intake",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 138,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tools/imports/{import_ref}/review",
+   "methods": [
+    "POST"
+   ],
+   "name": "review_import",
+   "module": "backend.api.v1.tool_intake",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 155,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth": "admin",
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "",
+   "frontend": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "path": "/tools",
+   "methods": [
+    "GET"
+   ],
+   "name": "list_tools",
+   "module": "backend.api.v1.tools",
+   "file": "backend/api/v1/tools.py",
+   "line": 64,
+   "tags": [
+    "tools"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tools/runners",
+   "methods": [
+    "GET"
+   ],
+   "name": "registered_runners",
+   "module": "backend.api.v1.tools",
+   "file": "backend/api/v1/tools.py",
+   "line": 79,
+   "tags": [
+    "tools"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "—",
+   "summary": "后端代码中已注册的受限执行器插件（真实注册表，不含未实现插件）",
+   "frontend": []
+  },
+  {
+   "path": "/tools/{tool_ref}",
+   "methods": [
+    "GET"
+   ],
+   "name": "get_tool",
+   "module": "backend.api.v1.tools",
+   "file": "backend/api/v1/tools.py",
+   "line": 98,
+   "tags": [
+    "tools"
+   ],
+   "auth": "user",
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "读",
+   "summary": "",
+   "frontend": []
+  },
+  {
+   "path": "/tools/{tool_ref}",
+   "methods": [
+    "PUT"
+   ],
+   "name": "update_tool",
+   "module": "backend.api.v1.tools",
+   "file": "backend/api/v1/tools.py",
+   "line": 110,
+   "tags": [
+    "tools"
+   ],
+   "auth": "superuser",
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db": "写",
+   "summary": "启停 / 调整已登记工具（仅超级管理员）；不能新增未在代码中注册的执行器",
+   "frontend": [
+    "frontend/src/services/tools.ts"
+   ]
+  },
+  {
+   "path": "/api/v1/health",
+   "methods": [
+    "GET"
+   ],
+   "name": "api_health_check",
+   "module": "backend.main",
+   "file": "backend/main.py",
+   "line": 222,
+   "tags": [],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "健康检查（前端 checkBackend() 实际请求路径）",
+   "frontend": []
+  },
+  {
+   "path": "/api/v1/status",
+   "methods": [
+    "GET"
+   ],
+   "name": "api_status",
+   "module": "backend.main",
+   "file": "backend/main.py",
+   "line": 231,
+   "tags": [],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "API 状态 —— 反映真实已注册的服务（不硬编码占位）",
+   "frontend": []
+  },
+  {
+   "path": "/health",
+   "methods": [
+    "GET"
+   ],
+   "name": "health_check",
+   "module": "backend.main",
+   "file": "backend/main.py",
+   "line": 213,
+   "tags": [],
+   "auth": "public",
+   "deps": [],
+   "db": "—",
+   "summary": "健康检查（根路径）—— 真实探测数据库连接",
+   "frontend": []
+  }
+ ],
+ "frontend_pages": [
+  {
+   "path": "/login",
+   "component": "LoginPage"
+  },
+  {
+   "path": "dashboard",
+   "component": "DashboardPage"
+  },
+  {
+   "path": "projects",
+   "component": "ProjectsPage"
+  },
+  {
+   "path": "tasks",
+   "component": "TasksPage"
+  },
+  {
+   "path": "environments",
+   "component": "EnvironmentsPage"
+  },
+  {
+   "path": "attack-simulation",
+   "component": "AttackSimulationPage"
+  },
+  {
+   "path": "defense-intelligence",
+   "component": "DefenseIntelligencePage"
+  },
+  {
+   "path": "link-simulation",
+   "component": "LinkSimulationPage"
+  },
+  {
+   "path": "app-factory",
+   "component": "TestApplicationFactoryPage"
+  },
+  {
+   "path": "vulnerability",
+   "component": "VulnerabilityAnalysisPage"
+  },
+  {
+   "path": "capabilities",
+   "component": "CapabilityCenterPage"
+  },
+  {
+   "path": "target-analysis",
+   "component": "TargetAnalysisPage"
+  },
+  {
+   "path": "egress",
+   "component": "EgressPage"
+  },
+  {
+   "path": "content-match",
+   "component": "ContentMatchPage"
+  },
+  {
+   "path": "crawler",
+   "component": "CrawlerPage"
+  },
+  {
+   "path": "redteam",
+   "component": "RedteamDevicesPage"
+  },
+  {
+   "path": "access-control",
+   "component": "AccessControlPage"
+  },
+  {
+   "path": "tools",
+   "component": "ToolRegistryPage"
+  },
+  {
+   "path": "evidence",
+   "component": "EvidenceCenterPage"
+  },
+  {
+   "path": "optimization",
+   "component": "OptimizationCenterPage"
+  },
+  {
+   "path": "blockchain",
+   "component": "BlockchainWalletPage"
+  },
+  {
+   "path": "policy",
+   "component": "PolicyPage"
+  },
+  {
+   "path": "reports",
+   "component": "ReportsPage"
+  },
+  {
+   "path": "operation-modes",
+   "component": "OperationModesPage"
+  },
+  {
+   "path": "settings",
+   "component": "SettingsPage"
+  },
+  {
+   "path": "*",
+   "component": "Navigate"
+  },
+  {
+   "path": "*",
+   "component": "Navigate"
+  }
+ ],
+ "frontend_calls": [
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "GET",
+   "raw": "/admin/dashboard",
+   "norm": "/admin/dashboard"
+  },
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "GET",
+   "raw": "/admin/system",
+   "norm": "/admin/system"
+  },
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "PATCH",
+   "raw": "/admin/limits",
+   "norm": "/admin/limits"
+  },
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "POST",
+   "raw": "/admin/limits/reset",
+   "norm": "/admin/limits/reset"
+  },
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "GET",
+   "raw": "/admin/users",
+   "norm": "/admin/users"
+  },
+  {
+   "file": "frontend/src/services/admin.ts",
+   "method": "PATCH",
+   "raw": "/admin/users/${encodeURIComponent(username)}",
+   "norm": "/admin/users/{}"
+  },
+  {
+   "file": "frontend/src/services/analysis.ts",
+   "method": "GET",
+   "raw": "/analysis/inputs",
+   "norm": "/analysis/inputs"
+  },
+  {
+   "file": "frontend/src/services/analysis.ts",
+   "method": "POST",
+   "raw": "/analysis/plans",
+   "norm": "/analysis/plans"
+  },
+  {
+   "file": "frontend/src/services/analysis.ts",
+   "method": "GET",
+   "raw": "/analysis/runs?limit=${limit}",
+   "norm": "/analysis/runs"
+  },
+  {
+   "file": "frontend/src/services/analysis.ts",
+   "method": "GET",
+   "raw": "/analysis/runs/${encodeURIComponent(runRef)}/interpretation",
+   "norm": "/analysis/runs/{}/interpretation"
+  },
+  {
+   "file": "frontend/src/services/attackTools.ts",
+   "method": "GET",
+   "raw": "/attack-tools${suffix}",
+   "norm": "/attack-tools{}"
+  },
+  {
+   "file": "frontend/src/services/attackTools.ts",
+   "method": "POST",
+   "raw": "/attack-tools/detect${suffix}",
+   "norm": "/attack-tools/detect{}"
+  },
+  {
+   "file": "frontend/src/services/auth.ts",
+   "method": "POST",
+   "raw": "/auth/login",
+   "norm": "/auth/login"
+  },
+  {
+   "file": "frontend/src/services/capabilities.ts",
+   "method": "GET",
+   "raw": "/capabilities",
+   "norm": "/capabilities"
+  },
+  {
+   "file": "frontend/src/services/capabilities.ts",
+   "method": "POST",
+   "raw": "/capabilities/${encodeURIComponent(key)}/invoke",
+   "norm": "/capabilities/{}/invoke"
+  },
+  {
+   "file": "frontend/src/services/capabilities.ts",
+   "method": "POST",
+   "raw": "/tools/imports",
+   "norm": "/tools/imports"
+  },
+  {
+   "file": "frontend/src/services/capabilities.ts",
+   "method": "POST",
+   "raw": "/tools/imports/${encodeURIComponent(importId)}/review",
+   "norm": "/tools/imports/{}/review"
+  },
+  {
+   "file": "frontend/src/services/contentMatch.ts",
+   "method": "GET",
+   "raw": "/content/modes",
+   "norm": "/content/modes"
+  },
+  {
+   "file": "frontend/src/services/contentMatch.ts",
+   "method": "POST",
+   "raw": "/content/jobs",
+   "norm": "/content/jobs"
+  },
+  {
+   "file": "frontend/src/services/contentMatch.ts",
+   "method": "GET",
+   "raw": "/content/jobs/${encodeURIComponent(ref)}",
+   "norm": "/content/jobs/{}"
+  },
+  {
+   "file": "frontend/src/services/crawler.ts",
+   "method": "POST",
+   "raw": "/crawler/guide",
+   "norm": "/crawler/guide"
+  },
+  {
+   "file": "frontend/src/services/crawler.ts",
+   "method": "POST",
+   "raw": "/crawler/runs",
+   "norm": "/crawler/runs"
+  },
+  {
+   "file": "frontend/src/services/crawler.ts",
+   "method": "GET",
+   "raw": "/crawler/runs/${encodeURIComponent(ref)}",
+   "norm": "/crawler/runs/{}"
+  },
+  {
+   "file": "frontend/src/services/egress.ts",
+   "method": "POST",
+   "raw": "/egress/profiles",
+   "norm": "/egress/profiles"
+  },
+  {
+   "file": "frontend/src/services/egress.ts",
+   "method": "POST",
+   "raw": "/egress/profiles/${encodeURIComponent(ref)}/activate",
+   "norm": "/egress/profiles/{}/activate"
+  },
+  {
+   "file": "frontend/src/services/egress.ts",
+   "method": "DELETE",
+   "raw": "/egress/profiles/${encodeURIComponent(ref)}",
+   "norm": "/egress/profiles/{}"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "GET",
+   "raw": "/environments${buildQuery({ project_id: query.project_id, status_filter: query.status_filter })}",
+   "norm": "/environments{})}"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "POST",
+   "raw": "/environments",
+   "norm": "/environments"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "POST",
+   "raw": "/environments/${encodeURIComponent(envRef)}/disable",
+   "norm": "/environments/{}/disable"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "POST",
+   "raw": "/environments/${encodeURIComponent(envRef)}/check",
+   "norm": "/environments/{}/check"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "POST",
+   "raw": "/environments/${encodeURIComponent(envRef)}/recognize",
+   "norm": "/environments/{}/recognize"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "POST",
+   "raw": "/environments/${encodeURIComponent(envRef)}/targets",
+   "norm": "/environments/{}/targets"
+  },
+  {
+   "file": "frontend/src/services/environments.ts",
+   "method": "PUT",
+   "raw": "/environments/${encodeURIComponent(envRef)}/targets/${encodeURIComponent(targetRef)}",
+   "norm": "/environments/{}/targets/{}"
+  },
+  {
+   "file": "frontend/src/services/events.ts",
+   "method": "GET",
+   "raw": "/events${text ? ",
+   "norm": "/events${text "
+  },
+  {
+   "file": "frontend/src/services/evidence.ts",
+   "method": "GET",
+   "raw": "/evidence${text ? ",
+   "norm": "/evidence${text "
+  },
+  {
+   "file": "frontend/src/services/evidence.ts",
+   "method": "GET",
+   "raw": "/evidence/${encodeURIComponent(evidenceRef)}/verify",
+   "norm": "/evidence/{}/verify"
+  },
+  {
+   "file": "frontend/src/services/http.test.ts",
+   "method": "GET",
+   "raw": "/projects",
+   "norm": "/projects"
+  },
+  {
+   "file": "frontend/src/services/http.test.ts",
+   "method": "GET",
+   "raw": "/tasks",
+   "norm": "/tasks"
+  },
+  {
+   "file": "frontend/src/services/http.test.ts",
+   "method": "POST",
+   "raw": "/tasks",
+   "norm": "/tasks"
+  },
+  {
+   "file": "frontend/src/services/http.test.ts",
+   "method": "GET",
+   "raw": "/projects",
+   "norm": "/projects"
+  },
+  {
+   "file": "frontend/src/services/http.test.ts",
+   "method": "POST",
+   "raw": "/tasks",
+   "norm": "/tasks"
+  },
+  {
+   "file": "frontend/src/services/operationModes.ts",
+   "method": "GET",
+   "raw": "/operation-modes",
+   "norm": "/operation-modes"
+  },
+  {
+   "file": "frontend/src/services/operationModes.ts",
+   "method": "GET",
+   "raw": "/operation-modes/history?${params.toString()}",
+   "norm": "/operation-modes/history"
+  },
+  {
+   "file": "frontend/src/services/operationModes.ts",
+   "method": "POST",
+   "raw": "/laboratories/${encodeURIComponent(labRef)}/restore-test",
+   "norm": "/laboratories/{}/restore-test"
+  },
+  {
+   "file": "frontend/src/services/projects.ts",
+   "method": "GET",
+   "raw": "/projects${query}",
+   "norm": "/projects{}"
+  },
+  {
+   "file": "frontend/src/services/projects.ts",
+   "method": "POST",
+   "raw": "/projects",
+   "norm": "/projects"
+  },
+  {
+   "file": "frontend/src/services/projects.ts",
+   "method": "DELETE",
+   "raw": "/projects/${encodeURIComponent(id)}",
+   "norm": "/projects/{}"
+  },
+  {
+   "file": "frontend/src/services/redteam.ts",
+   "method": "GET",
+   "raw": "/redteam/guide",
+   "norm": "/redteam/guide"
+  },
+  {
+   "file": "frontend/src/services/redteam.ts",
+   "method": "GET",
+   "raw": "/redteam/devices/${encodeURIComponent(ref)}",
+   "norm": "/redteam/devices/{}"
+  },
+  {
+   "file": "frontend/src/services/redteam.ts",
+   "method": "POST",
+   "raw": "/redteam/devices/${encodeURIComponent(ref)}/consents",
+   "norm": "/redteam/devices/{}/consents"
+  },
+  {
+   "file": "frontend/src/services/redteam.ts",
+   "method": "POST",
+   "raw": "/redteam/devices/${encodeURIComponent(ref)}/tasks",
+   "norm": "/redteam/devices/{}/tasks"
+  },
+  {
+   "file": "frontend/src/services/reports.ts",
+   "method": "GET",
+   "raw": "/reports${buildQuery({ project_id: query.project_id, task_id: query.task_id, limit: query.limit })}",
+   "norm": "/reports{})}"
+  },
+  {
+   "file": "frontend/src/services/reports.ts",
+   "method": "POST",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/reports",
+   "norm": "/tasks/{}/reports"
+  },
+  {
+   "file": "frontend/src/services/scenarios.ts",
+   "method": "GET",
+   "raw": "/scenarios${text ? ",
+   "norm": "/scenarios${text "
+  },
+  {
+   "file": "frontend/src/services/scenarios.ts",
+   "method": "POST",
+   "raw": "/scenarios/${encodeURIComponent(scenarioRef)}",
+   "norm": "/scenarios/{}"
+  },
+  {
+   "file": "frontend/src/services/scenarios.ts",
+   "method": "PUT",
+   "raw": "/scenarios/${encodeURIComponent(scenarioRef)}",
+   "norm": "/scenarios/{}"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "GET",
+   "raw": "/tasks${buildQuery({\n      campaign_id: query.campaign_id,\n      task_status: query.task_status,\n      environment_id: query.environment_id,\n      scenario_id: query.scenario_id,\n    })}",
+   "norm": "/tasks{})}"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "POST",
+   "raw": "/tasks",
+   "norm": "/tasks"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "POST",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/submit",
+   "norm": "/tasks/{}/submit"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "POST",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/reject",
+   "norm": "/tasks/{}/reject"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "POST",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/pause",
+   "norm": "/tasks/{}/pause"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "POST",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/cancel",
+   "norm": "/tasks/{}/cancel"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "GET",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/result",
+   "norm": "/tasks/{}/result"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "GET",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/executions",
+   "norm": "/tasks/{}/executions"
+  },
+  {
+   "file": "frontend/src/services/tasks.ts",
+   "method": "GET",
+   "raw": "/tasks/${encodeURIComponent(taskRef)}/policy-evaluations",
+   "norm": "/tasks/{}/policy-evaluations"
+  },
+  {
+   "file": "frontend/src/services/tools.ts",
+   "method": "GET",
+   "raw": "/tools${text ? ",
+   "norm": "/tools${text "
+  },
+  {
+   "file": "frontend/src/services/tools.ts",
+   "method": "PUT",
+   "raw": "/tools/${encodeURIComponent(toolRef)}",
+   "norm": "/tools/{}"
+  },
+  {
+   "file": "frontend/src/test/auth.test.tsx",
+   "method": "GET",
+   "raw": "/projects",
+   "norm": "/projects"
+  }
+ ],
+ "db": {
+  "revision": "0019_recon_cookie_redirect",
+  "table_count": 38,
+  "counts": {
+   "alembic_version": 1,
+   "analysis_runs": 14,
+   "attack_scenarios": 8,
+   "attack_tools": 32,
+   "capability_catalog": 17,
+   "content_jobs": 3,
+   "content_matches": 10,
+   "crawl_runs": 5,
+   "credentials": 0,
+   "egress_profiles": 2,
+   "environment_checks": 7,
+   "environment_targets": 4,
+   "evidence_records": 4,
+   "lab_consents": 2,
+   "lab_devices": 1,
+   "lab_events": 11,
+   "lab_tasks": 2,
+   "laboratories": 1,
+   "mode_policy_versions": 2,
+   "network_evidence": 0,
+   "operation_mode_configs": 1,
+   "operation_mode_history": 2,
+   "permissions": 0,
+   "platform_limits": 0,
+   "policy_evaluations": 14,
+   "reports": 1,
+   "roles": 0,
+   "task_approvals": 4,
+   "task_events": 29,
+   "task_executions": 2,
+   "task_steps": 8,
+   "test_campaigns": 1,
+   "test_environments": 1,
+   "test_tasks": 3,
+   "test_tools": 3,
+   "tool_imports": 1,
+   "user_roles": 0,
+   "users": 5
+  }
+ },
+ "monitor_routes": [
+  {
+   "method": "GET",
+   "path": "/api/health"
+  },
+  {
+   "method": "GET",
+   "path": "/api/overview"
+  },
+  {
+   "method": "GET",
+   "path": "/api/events"
+  },
+  {
+   "method": "POST",
+   "path": "/api/events"
+  },
+  {
+   "method": "POST",
+   "path": "/api/events/batch"
+  },
+  {
+   "method": "GET",
+   "path": "/api/timeline"
+  },
+  {
+   "method": "GET",
+   "path": "/api/ai/status"
+  },
+  {
+   "method": "POST",
+   "path": "/api/ai/task"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tasks"
+  },
+  {
+   "method": "GET",
+   "path": "/api/tests"
+  },
+  {
+   "method": "POST",
+   "path": "/api/tests/run"
+  },
+  {
+   "method": "GET",
+   "path": "/api/git"
+  },
+  {
+   "method": "POST",
+   "path": "/api/git"
+  },
+  {
+   "method": "GET",
+   "path": "/api/progress"
+  },
+  {
+   "method": "GET",
+   "path": "/api/matrix"
+  },
+  {
+   "method": "GET",
+   "path": "/api/gaps"
+  },
+  {
+   "method": "GET",
+   "path": "/api/issues"
+  },
+  {
+   "method": "POST",
+   "path": "/api/issues"
+  },
+  {
+   "method": "POST",
+   "path": "/api/issues/{fingerprint}/resolve"
+  },
+  {
+   "method": "WEBSOCKET",
+   "path": "/ws"
+  }
+ ],
+ "uda": {
+  "file_count": 90,
+  "refs": [
+   "backend/api/v1/admin.py",
+   "frontend/src/pages/DashboardPage.tsx",
+   "frontend/src/pages/DefenseIntelligencePage.tsx",
+   "frontend/src/pages/LoginPage.tsx",
+   "frontend/src/pages/PolicyPage.tsx",
+   "frontend/src/pages/SettingsPage.tsx",
+   "frontend/src/test/pages.test.tsx"
+  ]
+ }
+}

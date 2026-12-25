@@ -34,6 +34,7 @@
 
 | 批次 | 迁移 | 核心内容 | 实测基线 |
 |---|---|---|---|
+| 云端公网入口 + 开发管理中心 P0 | 无新迁移（head 仍 `0019_recon_cookie_redirect`） | 云端运行时判定与监听自适应（`detect_cloud_runtime` / `resolved_host` / `PORT`）、预览域名 CORS 正则（`CORS_ORIGIN_REGEX` / `origin_allowed`）、vite `0.0.0.0:5173` + `strictPort` + `allowedHosts` + 云端 HMR + `BACKEND_URL`、`.devcontainer/`（5173 public / 8000 private）、`scripts/start_cloud.sh`、`backend/tests/test_cloud_entry.py`(6)；开发管理中心只做 P0 只读审计与设计（`docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md`），**零功能实现** | 后端 **280 passed / 263.51s**；前端 41 passed / 6 files（90.07s）、`tsc --noEmit` exit 0、`npm run build` 27.25s；监控 48 passed / 8.58s；head `0019`；38 张表；119 路径；矩阵 47.6%（59 项，未变）；真机验证 `0.0.0.0:8000` / `127.0.0.1:8011` / 预览域名首屏 200 + 登录 200 / `evil.example.com` 无 ACAO |
 | 设备中心 + 限制中心 | `0018_redteam_lab` → `0019_recon_cookie_redirect` | 同意优先设备测试中心（`lab_devices`/`lab_consents`/`lab_tasks`/`lab_events`、`/redteam` 15 路由、`/redteam` 页、Windows 真实代理）；平台限制中心（`platform_limits` + `/admin/limits` 3 条 + `/admin/permissions`）；`users.permissions` + `operator` 角色；`/access-control` 页；`web.cookie_attributes`、`web.redirect_behavior` 两条只读探针 | 后端 274 passed / 258.29s；前端 41 passed / 6 files（threads 池）；head `0019_recon_cookie_redirect`；38 张表；119 路径；矩阵 47.6%（59 项） |
 | 多账号 + 广告位 | `0017_user_display_name` | 超级管理员「夜灵」+ 只读访客、账号三接口、登录页与侧栏开发者广告位 | 后端 268 passed；前端 36 passed；head 0017；33 张表；103 路径 |
 | 爬虫采集 | `0016_crawler_runs` | 同源 BFS 真实抓取、robots 逐条判定、`/crawler` 页四步 | 后端 262 passed；前端 33 passed；head 0016 |
