@@ -152,8 +152,8 @@ def _info_record(db, project: TestCampaigns, owner: Users, title: str) -> InfoCa
 def world(db):
     """真实数据：两个项目 + 六类账号 + 双重身份账号 + 各类业务对象。"""
     admin = _user(db, f"authz-admin-{uuid.uuid4().hex[:6]}", is_superuser=True)
-    project_a = _project(db, admin, PROJECT_A)
-    project_b = _project(db, admin, PROJECT_B)
+    project_a = _project(db, admin, f"PRJ-AUTHZ-A-{uuid.uuid4().hex[:6].upper()}")
+    project_b = _project(db, admin, f"PRJ-AUTHZ-B-{uuid.uuid4().hex[:6].upper()}")
 
     env_a = factories.make_environment(db, project_a, admin)
     env_b = factories.make_environment(db, project_b, admin)
@@ -180,6 +180,8 @@ def world(db):
 
     return {
         "admin": admin,
+        "code_a": project_a.campaign_id,
+        "code_b": project_b.campaign_id,
         "project_a": project_a,
         "project_b": project_b,
         "env_a": env_a,
@@ -213,7 +215,7 @@ def test_superadmin_sees_everything(client, world):
     projects = client.get("/api/v1/projects", headers=headers)
     assert projects.status_code == 200, projects.text
     codes = {p["campaign_id"] for p in projects.json()}
-    assert {PROJECT_A, PROJECT_B} <= codes
+    assert {world["code_a"], world["code_b"]} <= codes
 
     tasks = client.get("/api/v1/tasks", headers=headers)
     assert tasks.status_code == 200
@@ -229,7 +231,7 @@ def test_redteam_reads_own_project_only(client, world):
     projects = client.get("/api/v1/projects", headers=headers)
     assert projects.status_code == 200
     codes = {p["campaign_id"] for p in projects.json()}
-    assert PROJECT_A in codes and PROJECT_B not in codes
+    assert world["code_a"] in codes and world["code_b"] not in codes
 
 
 def test_blueteam_reads_own_project_tasks(client, world):
