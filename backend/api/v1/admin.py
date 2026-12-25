@@ -329,7 +329,7 @@ async def create_admin_user(
         before=None,
         after=_user_row(user),
         risk="medium",
-        correlation_id=audit_service.request_correlation_id(http_request),
+        request=http_request,
     )
     return _user_row(user)
 
@@ -383,7 +383,7 @@ async def update_admin_user(
         before=before_row,
         after=after_row,
         risk=risk,
-        correlation_id=audit_service.request_correlation_id(http_request),
+        request=http_request,
     )
     return after_row
 
@@ -439,7 +439,7 @@ async def update_limits(
             after=None,
             result="failure",
             risk="high",
-            correlation_id=audit_service.request_correlation_id(http_request),
+            request=http_request,
         )
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
     after = _limits_snapshot(db, keys)
@@ -451,7 +451,7 @@ async def update_limits(
         before=before,
         after=after,
         risk="high",
-        correlation_id=audit_service.request_correlation_id(http_request),
+        request=http_request,
     )
     return {"changed": changed, "items": platform_limits.get_all(db)}
 
@@ -474,7 +474,7 @@ async def reset_limits(
         before=before,
         after=_limits_snapshot(db),
         risk="high",
-        correlation_id=audit_service.request_correlation_id(http_request),
+        request=http_request,
     )
     return {"items": items}
 

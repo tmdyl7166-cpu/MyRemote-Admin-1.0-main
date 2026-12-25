@@ -19,18 +19,22 @@ from backend.db.models import AuditLog, Users
 
 logger = logging.getLogger(__name__)
 
-SENSITIVE_KEYS = (
+# 敏感字段判定：整名命中、或以"凭据后缀"结尾、或以"凭据前缀"开头才脱敏。
+# 不做任意子串匹配——`authorization_requirement`（值仅为 none/task-approval）不能被误判成凭据。
+SENSITIVE_SUFFIXES = (
     "password",
     "passwd",
     "secret",
     "token",
     "api_key",
     "apikey",
-    "authorization",
-    "cookie",
     "private_key",
     "credential",
+    "credentials",
+    "cookie",
+    "authorization",
 )
+SENSITIVE_PREFIXES = ("password", "passwd", "secret", "token", "api_key", "apikey", "private_key")
 MAX_STR = 200
 MAX_JSON_CHARS = 4000
 
@@ -41,8 +45,12 @@ def failures() -> int:
     return _failures
 
 def _is_sensitive(key: str) -> bool:
-    low = key.lower()
-    return any(token in low for token in SENSITIVE_KEYS)
+    low = key.strip().lower().replace("-", "_").replace(" ", "_")
+    if not low:
+        return False
+    if low.endswith(SENSITIVE_SUFFIXES):
+        return True
+    return low.startswith(SENSITIVE_PREFIXES)
 
 
 def sanitize(value: Any, depth: int = 0) -> Any:
@@ -82,8 +90,20 @@ def write_audit(
     result: str = "success",
     risk: str = "low",
     correlation_id: Optional[str] = None,
+    actor_type: str = "user",
+    source_ip: Optional[str] = None,
+    request: Any = None,
 ) -> bool:
+    """写一条审计。
+
+    `request`（可选 Starlette Request）在场时，自动补齐 `correlation_id` 与 `source_ip`，
+    调用方不用自己判空；`source_ip` 只记直连地址，不解析 X-Forwarded-For（避免被伪造值污染）。
+    """
     global _failures
+    if request is not None:
+        correlation_id = correlation_id or request_correlation_id(request)
+        client = getattr(request, "client", None)
+        source_ip = source_ip or getattr(client, "host", None)
     try:
         db = SessionLocal()
         try:
@@ -92,6 +112,7 @@ def write_audit(
                     audit_id=f"AUD-{uuid.uuid4().hex[:16].upper()}",
                     actor_id=getattr(actor, "id", None),
                     actor_name=getattr(actor, "username", None),
+                    actor_type=actor_type if getattr(actor, "id", None) else "system",
                     action=action,
                     target_type=target_type,
                     target_ref=(target_ref or "")[:200] or None,
@@ -99,6 +120,7 @@ def write_audit(
                     after_json=_bounded(sanitize(after)) if after is not None else None,
                     result=result,
                     risk=risk,
+                    source_ip=(source_ip or None),
                     correlation_id=correlation_id,
                     created_at=datetime.now(timezone.utc),
                 )

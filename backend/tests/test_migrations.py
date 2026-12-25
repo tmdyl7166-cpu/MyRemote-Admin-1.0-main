@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0020_developer_center_core"
+HEAD = "0021_developer_center_alignment"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -320,4 +320,58 @@ def test_backup_created_only_when_existing_db_lags_head(tmp_path):
     # 已在 head 的库再次迁移不产生新备份
     assert run_migrations(url) == HEAD
     assert len(list(tmp_path.glob("backup.db.bak-*"))) == 1
+
+
+# --- 0021_developer_center_alignment：三表增量列的真实升降级 ---
+
+API_ENDPOINT_NEW_COLS = {"auth_type", "permission_level", "discovery_source", "is_active", "metadata_json"}
+API_CALL_NEW_COLS = {"actor_type", "route_class", "endpoint_id", "endpoint_identity"}
+AUDIT_NEW_COLS = {"actor_type", "source_ip"}
+
+
+def _cols(conn, table: str) -> set:
+    return {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+
+
+def test_0021_adds_columns_and_downgrades_cleanly(tmp_path):
+    db_path = tmp_path / "alignment.db"
+    url = f"sqlite:///{db_path}"
+    assert run_migrations(url) == HEAD
+
+    conn = sqlite3.connect(db_path)
+    try:
+        endpoint_cols = _cols(conn, "api_endpoints")
+        call_cols = _cols(conn, "api_calls")
+        audit_cols = _cols(conn, "audit_log")
+    finally:
+        conn.close()
+
+    assert API_ENDPOINT_NEW_COLS <= endpoint_cols
+    assert API_CALL_NEW_COLS <= call_cols
+    assert AUDIT_NEW_COLS <= audit_cols
+    # 0020 的列不能被 0021 删掉（增量对齐，不是重建）
+    assert {"auth_kind", "permission_source", "route_hash", "status"} <= endpoint_cols
+    assert {"call_id", "correlation_id", "ok", "duration_ms"} <= call_cols
+    assert {"audit_id", "before_json", "after_json", "correlation_id"} <= audit_cols
+
+    cfg = build_alembic_config(url)
+    command.downgrade(cfg, "0020_developer_center_core")
+
+    conn = sqlite3.connect(db_path)
+    try:
+        assert not (API_ENDPOINT_NEW_COLS & _cols(conn, "api_endpoints"))
+        assert not (API_CALL_NEW_COLS & _cols(conn, "api_calls"))
+        assert not (AUDIT_NEW_COLS & _cols(conn, "audit_log"))
+        assert "auth_kind" in _cols(conn, "api_endpoints")
+    finally:
+        conn.close()
+
+    # 再升回来：结构与幂等都不破
+    assert run_migrations(url) == HEAD
+    verify_database_revision(url)
+    conn = sqlite3.connect(db_path)
+    try:
+        assert API_ENDPOINT_NEW_COLS <= _cols(conn, "api_endpoints")
+    finally:
+        conn.close()
 

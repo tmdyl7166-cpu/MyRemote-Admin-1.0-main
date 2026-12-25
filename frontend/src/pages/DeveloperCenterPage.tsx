@@ -9,16 +9,25 @@ import {
   Drawer,
   Empty,
   Input,
+  Popconfirm,
   Row,
+  Segmented,
   Select,
   Space,
   Statistic,
   Table,
   Tabs,
   Tag,
+  Tooltip,
   Typography,
 } from 'antd'
-import { ApiOutlined, AuditOutlined, CloudServerOutlined, ReloadOutlined } from '@ant-design/icons'
+import {
+  ApiOutlined,
+  AuditOutlined,
+  CloudServerOutlined,
+  ReloadOutlined,
+  SyncOutlined,
+} from '@ant-design/icons'
 import PageHeader from '../components/PageHeader'
 import PanelCard from '../components/PanelCard'
 import { isAdminUser, useAuth } from '../contexts/AuthContext'
@@ -29,11 +38,14 @@ import {
   listDeveloperAudit,
   listDeveloperCalls,
   listDeveloperEndpoints,
+  listDeveloperModules,
+  scanDeveloperEndpoints,
   type AuditRow,
   type CallRow,
   type CenterOverview,
   type EndpointDetail,
   type EndpointRow,
+  type ModuleRow,
 } from '../services/developerCenter'
 
 const AUTH_TEXT: Record<string, string> = {
@@ -54,6 +66,24 @@ const AUTH_COLOR: Record<string, string> = {
   unknown: 'default',
 }
 
+const LEVEL_COLOR: Record<string, string> = {
+  SUPERUSER: 'red',
+  ADMIN: 'volcano',
+  AUTHENTICATED: 'blue',
+  DEVICE_TOKEN: 'purple',
+  PUBLIC: 'green',
+  UNKNOWN: 'default',
+}
+
+const LEVEL_TEXT: Record<string, string> = {
+  SUPERUSER: '超级管理员',
+  ADMIN: '管理员',
+  AUTHENTICATED: '已认证用户',
+  DEVICE_TOKEN: '设备令牌',
+  PUBLIC: '公开',
+  UNKNOWN: '未确定',
+}
+
 const MODULE_TEXT: Record<string, string> = {
   providers: 'AI Provider 接入',
   tools: '工具管理',
@@ -70,6 +100,8 @@ const MODULE_TEXT: Record<string, string> = {
 
 const RISK_COLOR: Record<string, string> = { high: 'red', medium: 'orange', low: 'default' }
 
+const ACTOR_TEXT: Record<string, string> = { user: '登录用户', device: '设备', anonymous: '匿名', system: '系统' }
+
 function fmt(value: string | null): string {
   if (!value) return '—'
   const date = new Date(value)
@@ -79,6 +111,14 @@ function fmt(value: string | null): string {
     `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())} ` +
     `${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} UTC`
   )
+}
+
+function methodTags(counts: Record<string, number> | undefined) {
+  return Object.entries(counts ?? {}).map(([key, count]) => (
+    <Tag key={key} style={{ marginBottom: 6 }}>
+      {key} · {count}
+    </Tag>
+  ))
 }
 
 export default function DeveloperCenterPage() {
@@ -94,19 +134,26 @@ export default function DeveloperCenterPage() {
   const [endpointLoading, setEndpointLoading] = useState(false)
   const [methodFilter, setMethodFilter] = useState<string | undefined>()
   const [statusFilter, setStatusFilter] = useState<string | undefined>('active')
-  const [authFilter, setAuthFilter] = useState<string | undefined>()
+  const [levelFilter, setLevelFilter] = useState<string | undefined>()
   const [keyword, setKeyword] = useState('')
   const [detail, setDetail] = useState<EndpointDetail | null>(null)
   const [detailOpen, setDetailOpen] = useState(false)
+
+  const [modules, setModules] = useState<ModuleRow[]>([])
+  const [moduleLoading, setModuleLoading] = useState(false)
 
   const [calls, setCalls] = useState<CallRow[]>([])
   const [callTotal, setCallTotal] = useState(0)
   const [callLoading, setCallLoading] = useState(false)
   const [onlyErrors, setOnlyErrors] = useState(false)
+  const [routeClass, setRouteClass] = useState<string>('api')
 
   const [audits, setAudits] = useState<AuditRow[]>([])
   const [auditTotal, setAuditTotal] = useState(0)
   const [auditLoading, setAuditLoading] = useState(false)
+
+  const [scanning, setScanning] = useState(false)
+  const [lastScan, setLastScan] = useState<string | null>(null)
 
   const loadOverview = useCallback(async () => {
     if (!admin) return
@@ -133,9 +180,9 @@ export default function DeveloperCenterPage() {
       const data = await listDeveloperEndpoints({
         method: methodFilter,
         status: statusFilter,
-        authKind: authFilter,
+        permissionLevel: levelFilter,
         q: keyword || undefined,
-        limit: 100,
+        limit: 200,
       })
       setEndpoints(data.items)
       setEndpointTotal(data.total)
@@ -144,13 +191,30 @@ export default function DeveloperCenterPage() {
     } finally {
       setEndpointLoading(false)
     }
-  }, [admin, authFilter, keyword, message, methodFilter, statusFilter])
+  }, [admin, keyword, levelFilter, message, methodFilter, statusFilter])
+
+  const loadModules = useCallback(async () => {
+    if (!admin) return
+    setModuleLoading(true)
+    try {
+      const data = await listDeveloperModules(false)
+      setModules(data.items)
+    } catch (err) {
+      message.error(errorMessage(err))
+    } finally {
+      setModuleLoading(false)
+    }
+  }, [admin, message])
 
   const loadCalls = useCallback(async () => {
     if (!admin) return
     setCallLoading(true)
     try {
-      const data = await listDeveloperCalls({ onlyErrors, limit: 50 })
+      const data = await listDeveloperCalls({
+        onlyErrors,
+        routeClass: routeClass === 'all' ? undefined : routeClass,
+        limit: 50,
+      })
       setCalls(data.items)
       setCallTotal(data.total)
     } catch (err) {
@@ -158,7 +222,7 @@ export default function DeveloperCenterPage() {
     } finally {
       setCallLoading(false)
     }
-  }, [admin, message, onlyErrors])
+  }, [admin, message, onlyErrors, routeClass])
 
   const loadAudits = useCallback(async () => {
     if (!admin) return
@@ -183,6 +247,10 @@ export default function DeveloperCenterPage() {
   }, [loadEndpoints])
 
   useEffect(() => {
+    void loadModules()
+  }, [loadModules])
+
+  useEffect(() => {
     void loadCalls()
   }, [loadCalls])
 
@@ -200,6 +268,26 @@ export default function DeveloperCenterPage() {
     }
   }
 
+  const handleScan = async () => {
+    setScanning(true)
+    try {
+      const result = await scanDeveloperEndpoints()
+      setLastScan(
+        `扫描完成：发现 ${result.discovered ?? 0} 条（唯一 identity ${result.unique_identities ?? 0} / 路径 ${
+          result.unique_paths ?? 0
+        }），新增 ${result.inserted ?? 0}，失效 ${result.removed ?? 0}，耗时 ${(
+          result.duration_ms ?? 0
+        ).toFixed(1)} ms`,
+      )
+      message.success('扫描已写入数据库')
+      await Promise.all([loadOverview(), loadEndpoints(), loadModules()])
+    } catch (err) {
+      message.error(errorMessage(err))
+    } finally {
+      setScanning(false)
+    }
+  }
+
   if (!admin) {
     return (
       <div>
@@ -208,7 +296,7 @@ export default function DeveloperCenterPage() {
           type="warning"
           showIcon
           message="当前账号没有控制中心权限"
-          description="控制中心只对中国管理员/超级管理员开放；观察者与普通测试用户只能使用各自业务页面。"
+          description="控制中心只对管理员/超级管理员开放；观察者与普通测试用户只能使用各自业务页面。"
         />
       </div>
     )
@@ -227,27 +315,44 @@ export default function DeveloperCenterPage() {
     <div>
       <PageHeader
         title="开发管理中心"
-        subtitle="Developer & Operations Control Center · P1 只读阶段"
+        subtitle="Developer & Operations Control Center · 第一阶段（基础设施 + 真实数据）"
         extra={
-          <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadOverview()}>
-            刷新
-          </Button>
+          <Space>
+            <Popconfirm
+              title="重新扫描后端路由？"
+              description="只重新发现路由并写快照，不执行任何业务动作；扫描期间其他扫描会被拒绝。"
+              okText="开始扫描"
+              cancelText="取消"
+              onConfirm={() => void handleScan()}
+            >
+              <Button icon={<SyncOutlined spin={scanning} />} loading={scanning}>
+                重新扫描
+              </Button>
+            </Popconfirm>
+            <Button icon={<ReloadOutlined />} loading={loading} onClick={() => void loadOverview()}>
+              刷新
+            </Button>
+          </Space>
         }
       />
 
       <Alert
-       
         type="info"
         showIcon
-        message="P1 只读阶段：所有数字都来自数据库真实记录"
+        message="所有数字都来自数据库真实记录；没有数据源的能力不显示"
         description={
           <Space direction="vertical" size={2}>
-            <span>已实现：端点快照 / 调用观测 / 管理审计（只读展示）。</span>
             <span>
+              已实现：端点快照 / 请求观测 / 管理审计 / 手动重新扫描（只写快照）。
               未实现（不提供按钮，避免假操作）：
               {(overview?.capabilities.not_implemented ?? []).map((key) => MODULE_TEXT[key] ?? key).join('、')}
             </span>
-            <span>数据更新时间：{fmt(overview?.registry.last_snapshot_at ?? null)}</span>
+            <span>
+              快照时间：{fmt(overview?.registry.last_snapshot_at ?? null)} · 请求匹配索引：
+              {overview?.registry.request_index_size ?? 0} 条
+              {overview?.registry.scan_running ? ' · 正在扫描' : ''}
+            </span>
+            {lastScan ? <span>{lastScan}</span> : null}
           </Space>
         }
       />
@@ -261,7 +366,9 @@ export default function DeveloperCenterPage() {
               prefix={<ApiOutlined />}
               suffix="条"
             />
-            <Typography.Text type="secondary">唯一路径 {overview?.registry.unique_paths ?? 0} 条</Typography.Text>
+            <Typography.Text type="secondary">
+              唯一路径 {overview?.registry.unique_paths ?? 0} 条 · 模块 {overview?.registry.module_total ?? 0} 个
+            </Typography.Text>
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
@@ -290,7 +397,7 @@ export default function DeveloperCenterPage() {
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card>
-            <Statistic title="失效端点" value={overview?.registry.removed_total ?? 0} suffix="条" />
+            <Statistic title="失效端点" value={overview?.registry.inactive_total ?? 0} suffix="条" />
             <Typography.Text type="secondary">
               写入失败：调用 {overview?.observability.call_write_failures ?? 0} / 审计{' '}
               {overview?.observability.audit_write_failures ?? 0}
@@ -308,21 +415,15 @@ export default function DeveloperCenterPage() {
             children: (
               <Row gutter={16}>
                 <Col xs={24} lg={12}>
-                  <PanelCard title="按权限分类">
-                    {(overview?.registry.by_auth ? Object.entries(overview.registry.by_auth) : []).map(([key, count]) => (
-                      <Tag key={key} color={AUTH_COLOR[key] ?? 'default'} style={{ marginBottom: 8 }}>
-                        {AUTH_TEXT[key] ?? key} · {count}
+                  <PanelCard title="按权限等级">
+                    {Object.entries(overview?.registry.by_permission_level ?? {}).map(([key, count]) => (
+                      <Tag key={key} color={LEVEL_COLOR[key] ?? 'default'} style={{ marginBottom: 8 }}>
+                        {LEVEL_TEXT[key] ?? key} · {count}
                       </Tag>
                     ))}
-                    <div style={{ marginTop: 8 }}>
-                      {(overview?.registry.by_method ? Object.entries(overview.registry.by_method) : []).map(([key, count]) => (
-                        <Tag key={key} style={{ marginBottom: 8 }}>
-                          {key} · {count}
-                        </Tag>
-                      ))}
-                    </div>
+                    <div style={{ marginTop: 8 }}>{methodTags(overview?.registry.by_method)}</div>
                     <Typography.Text type="secondary">
-                      未确定权限 {overview?.registry.unknown_auth ?? 0} 条（静态无法判定时不猜测）
+                      未确定权限 {overview?.registry.unknown_auth ?? 0} 条（静态无法判定时不猜测，标 UNKNOWN）
                     </Typography.Text>
                   </PanelCard>
                 </Col>
@@ -338,6 +439,54 @@ export default function DeveloperCenterPage() {
                         { title: '端点数', dataIndex: 'count', width: 90 },
                       ]}
                     />
+                  </PanelCard>
+                </Col>
+                <Col xs={24} lg={12}>
+                  <PanelCard title="调用口径">
+                    <Descriptions column={1} size="small">
+                      <Descriptions.Item label="统计范围">{overview?.calls.note ?? '—'}</Descriptions.Item>
+                      <Descriptions.Item label="慢请求（≥1000ms）">
+                        {overview?.calls.slow_24h ?? 0} 次
+                      </Descriptions.Item>
+                      <Descriptions.Item label="被健康检查占用">{overview?.calls.health_24h ?? 0} 次</Descriptions.Item>
+                      <Descriptions.Item label="已关联到端点">
+                        {overview?.calls.linked_to_endpoint_24h ?? 0} 次
+                      </Descriptions.Item>
+                      <Descriptions.Item label="按调用方">
+                        {Object.entries(overview?.calls.by_actor_type ?? {}).map(([key, count]) => (
+                          <Tag key={key}>
+                            {ACTOR_TEXT[key] ?? key} · {count}
+                          </Tag>
+                        ))}
+                      </Descriptions.Item>
+                    </Descriptions>
+                  </PanelCard>
+                </Col>
+                <Col xs={24} lg={12}>
+                  <PanelCard title="最近管理操作">
+                    {(overview?.audit.last ?? []).length === 0 ? (
+                      <Empty description="还没有审计记录" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+                    ) : (
+                      <Table
+                        size="small"
+                        rowKey="audit_id"
+                        pagination={false}
+                        dataSource={overview?.audit.last ?? []}
+                        columns={[
+                          { title: '时间', dataIndex: 'created_at', width: 190, render: fmt },
+                          { title: '操作人', dataIndex: 'actor_name', width: 120 },
+                          { title: '动作', dataIndex: 'action', ellipsis: true },
+                          {
+                            title: '结果',
+                            dataIndex: 'result',
+                            width: 90,
+                            render: (value: string) => (
+                              <Tag color={value === 'success' ? 'green' : 'red'}>{value}</Tag>
+                            ),
+                          },
+                        ]}
+                      />
+                    )}
                   </PanelCard>
                 </Col>
                 <Col xs={24} lg={12}>
@@ -406,18 +555,13 @@ export default function DeveloperCenterPage() {
                   />
                   <Select
                     allowClear
-                    placeholder="权限分类"
-                    style={{ width: 150 }}
-                    value={authFilter}
-                    onChange={setAuthFilter}
-                    options={Object.entries(AUTH_TEXT).map(([value, label]) => ({ value, label }))}
+                    placeholder="权限等级"
+                    style={{ width: 160 }}
+                    value={levelFilter}
+                    onChange={setLevelFilter}
+                    options={Object.entries(LEVEL_TEXT).map(([value, label]) => ({ value, label }))}
                   />
-                  <Input.Search
-                    allowClear
-                    placeholder="路径或函数名"
-                    style={{ width: 220 }}
-                    onSearch={setKeyword}
-                  />
+                  <Input.Search allowClear placeholder="路径或函数名" style={{ width: 220 }} onSearch={setKeyword} />
                 </Space>
                 <Table
                   size="small"
@@ -429,18 +573,28 @@ export default function DeveloperCenterPage() {
                   columns={[
                     { title: '方法', dataIndex: 'method', width: 90, render: (m: string) => <Tag>{m}</Tag> },
                     { title: '路径', dataIndex: 'path', ellipsis: true },
-                    { title: '函数', dataIndex: 'func_name', width: 200, ellipsis: true },
+                    { title: '函数', dataIndex: 'func_name', width: 190, ellipsis: true },
                     {
-                      title: '权限',
-                      dataIndex: 'auth_kind',
-                      width: 110,
-                      render: (kind: string) => <Tag color={AUTH_COLOR[kind] ?? 'default'}>{AUTH_TEXT[kind] ?? kind}</Tag>,
+                      title: '权限等级',
+                      dataIndex: 'permission_level',
+                      width: 130,
+                      render: (level: string) => (
+                        <Tag color={LEVEL_COLOR[level] ?? 'default'}>{LEVEL_TEXT[level] ?? level}</Tag>
+                      ),
+                    },
+                    {
+                      title: '认证类型',
+                      dataIndex: 'auth_type',
+                      width: 120,
+                      render: (value: string | null) => <Tag>{value ?? '—'}</Tag>,
                     },
                     {
                       title: '状态',
-                      dataIndex: 'status',
-                      width: 90,
-                      render: (status: string) => <Tag color={status === 'active' ? 'green' : 'default'}>{status}</Tag>,
+                      dataIndex: 'is_active',
+                      width: 100,
+                      render: (active: boolean) => (
+                        <Tag color={active ? 'green' : 'default'}>{active ? 'active' : 'removed'}</Tag>
+                      ),
                     },
                     {
                       title: '前端',
@@ -451,8 +605,44 @@ export default function DeveloperCenterPage() {
                   ]}
                 />
                 <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-                  当前显示 {endpoints.length} / {endpointTotal} 条。注册只代表接口存在，不代表授予调用权限。
+                  当前显示 {endpoints.length} / {endpointTotal} 条。注册只代表接口存在与元数据，不代表授予调用权限。
                 </Typography.Paragraph>
+              </PanelCard>
+            ),
+          },
+          {
+            key: 'modules',
+            label: `模块统计（${modules.length}）`,
+            children: (
+              <PanelCard title="按模块聚合（同一模块不同方法分别计数）">
+                <Table
+                  size="small"
+                  rowKey="module"
+                  loading={moduleLoading}
+                  dataSource={modules}
+                  pagination={false}
+                  columns={[
+                    { title: '模块', dataIndex: 'module', ellipsis: true },
+                    { title: '端点', dataIndex: 'endpoint_total', width: 90 },
+                    { title: '唯一路径', dataIndex: 'unique_paths', width: 100 },
+                    {
+                      title: '按方法',
+                      dataIndex: 'by_method',
+                      width: 260,
+                      render: (counts: Record<string, number>) => methodTags(counts),
+                    },
+                    {
+                      title: '按权限等级',
+                      dataIndex: 'by_permission_level',
+                      render: (counts: Record<string, number>) =>
+                        Object.entries(counts).map(([key, count]) => (
+                          <Tag key={key} color={LEVEL_COLOR[key] ?? 'default'}>
+                            {LEVEL_TEXT[key] ?? key} · {count}
+                          </Tag>
+                        )),
+                    },
+                  ]}
+                />
               </PanelCard>
             ),
           },
@@ -460,12 +650,19 @@ export default function DeveloperCenterPage() {
             key: 'calls',
             label: `调用记录（${callTotal}）`,
             children: (
-              <PanelCard title="API 调用（只记录元数据）">
-                <Space style={{ marginBottom: 12 }}>
-                  <Button
-                    type={onlyErrors ? 'primary' : 'default'}
-                    onClick={() => setOnlyErrors((prev) => !prev)}
-                  >
+              <PanelCard title="API 调用（只记录元数据，不记录请求体与凭据）">
+                <Space wrap style={{ marginBottom: 12 }}>
+                  <Segmented
+                    value={routeClass}
+                    onChange={(value) => setRouteClass(String(value))}
+                    options={[
+                      { value: 'api', label: '业务接口' },
+                      { value: 'health', label: '健康检查' },
+                      { value: 'static', label: '静态资源' },
+                      { value: 'all', label: '全部' },
+                    ]}
+                  />
+                  <Button type={onlyErrors ? 'primary' : 'default'} onClick={() => setOnlyErrors((prev) => !prev)}>
                     {onlyErrors ? '只看错误（已开）' : '只看错误'}
                   </Button>
                   <Button icon={<ReloadOutlined />} loading={callLoading} onClick={() => void loadCalls()}>
@@ -480,22 +677,43 @@ export default function DeveloperCenterPage() {
                   pagination={false}
                   locale={{ emptyText: '还没有调用记录：先访问任意业务接口，再回来刷新' }}
                   columns={[
-                    { title: '时间', dataIndex: 'created_at', width: 190, render: fmt },
+                    { title: '时间', dataIndex: 'created_at', width: 185, render: fmt },
                     { title: '方法', dataIndex: 'method', width: 80 },
-                    { title: '路径', dataIndex: 'path', ellipsis: true },
+                    {
+                      title: '路径',
+                      dataIndex: 'path',
+                      ellipsis: true,
+                      render: (path: string, row: CallRow) => (
+                        <Tooltip title={row.endpoint_identity ?? '未匹配到已注册端点'}>
+                          <span>{path}</span>
+                        </Tooltip>
+                      ),
+                    },
                     {
                       title: '状态',
                       dataIndex: 'status_code',
-                      width: 90,
+                      width: 80,
                       render: (code: number) => <Tag color={code < 400 ? 'green' : 'red'}>{code}</Tag>,
                     },
                     {
                       title: '耗时',
                       dataIndex: 'duration_ms',
-                      width: 100,
+                      width: 95,
                       render: (ms: number) => `${ms.toFixed(1)} ms`,
                     },
-                    { title: 'correlation_id', dataIndex: 'correlation_id', width: 240, ellipsis: true },
+                    {
+                      title: '调用方',
+                      dataIndex: 'actor_type',
+                      width: 95,
+                      render: (value: string | null) => <Tag>{ACTOR_TEXT[value ?? 'anonymous'] ?? value}</Tag>,
+                    },
+                    {
+                      title: '类型',
+                      dataIndex: 'route_class',
+                      width: 90,
+                      render: (value: string | null) => <Tag>{value ?? 'other'}</Tag>,
+                    },
+                    { title: 'correlation_id', dataIndex: 'correlation_id', width: 220, ellipsis: true },
                   ]}
                 />
               </PanelCard>
@@ -512,24 +730,31 @@ export default function DeveloperCenterPage() {
                   loading={auditLoading}
                   dataSource={audits}
                   pagination={false}
-                  locale={{ emptyText: '还没有审计记录：修改限制或账号后会自动写入' }}
+                  locale={{ emptyText: '还没有审计记录：修改限制、账号或启停工具后会自动写入' }}
                   columns={[
-                    { title: '时间', dataIndex: 'created_at', width: 190, render: fmt },
-                    { title: '操作人', dataIndex: 'actor_name', width: 130 },
-                    { title: '动作', dataIndex: 'action', width: 150 },
+                    { title: '时间', dataIndex: 'created_at', width: 185, render: fmt },
+                    { title: '操作人', dataIndex: 'actor_name', width: 120 },
+                    {
+                      title: '类型',
+                      dataIndex: 'actor_type',
+                      width: 90,
+                      render: (value: string) => <Tag>{ACTOR_TEXT[value] ?? value}</Tag>,
+                    },
+                    { title: '动作', dataIndex: 'action', width: 170 },
                     { title: '对象', dataIndex: 'target_ref', ellipsis: true },
                     {
                       title: '风险',
                       dataIndex: 'risk',
-                      width: 90,
+                      width: 85,
                       render: (risk: string) => <Tag color={RISK_COLOR[risk] ?? 'default'}>{risk}</Tag>,
                     },
                     {
                       title: '结果',
                       dataIndex: 'result',
-                      width: 90,
+                      width: 85,
                       render: (result: string) => <Tag color={result === 'success' ? 'green' : 'red'}>{result}</Tag>,
                     },
+                    { title: '来源 IP', dataIndex: 'source_ip', width: 130, render: (v: string | null) => v ?? '—' },
                   ]}
                 />
               </PanelCard>
@@ -538,7 +763,7 @@ export default function DeveloperCenterPage() {
         ]}
       />
 
-      <Drawer width={620} open={detailOpen} onClose={() => setDetailOpen(false)} title="Endpoint 详情">
+      <Drawer width={640} open={detailOpen} onClose={() => setDetailOpen(false)} title="Endpoint 详情">
         {detail ? (
           <Descriptions column={1} size="small" bordered>
             <Descriptions.Item label="身份">{detail.endpoint_identity}</Descriptions.Item>
@@ -548,20 +773,24 @@ export default function DeveloperCenterPage() {
             <Descriptions.Item label="模块">{detail.module ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="文件">{detail.file_path ?? '—'}</Descriptions.Item>
             <Descriptions.Item label="函数">{detail.func_name ?? '—'}</Descriptions.Item>
-            <Descriptions.Item label="权限">
-              <Tag color={AUTH_COLOR[detail.auth_kind] ?? 'default'}>
-                {AUTH_TEXT[detail.auth_kind] ?? detail.auth_kind}
+            <Descriptions.Item label="权限等级">
+              <Tag color={LEVEL_COLOR[detail.permission_level] ?? 'default'}>
+                {LEVEL_TEXT[detail.permission_level] ?? detail.permission_level}
               </Tag>
-              来源 {detail.permission_source}
+              认证类型 {detail.auth_type ?? '—'} · 来源 {detail.permission_source}
             </Descriptions.Item>
-            <Descriptions.Item label="状态">{detail.status}</Descriptions.Item>
+            <Descriptions.Item label="发现来源">{detail.discovery_source ?? '—'}</Descriptions.Item>
+            <Descriptions.Item label="状态">
+              <Tag color={detail.is_active ? 'green' : 'default'}>{detail.is_active ? 'active' : 'removed'}</Tag>
+            </Descriptions.Item>
             <Descriptions.Item label="前端调用">
               {detail.has_frontend_page === null ? '未知' : detail.has_frontend_page ? '有' : '无'}
             </Descriptions.Item>
             <Descriptions.Item label="首次发现">{fmt(detail.first_seen_at)}</Descriptions.Item>
             <Descriptions.Item label="最近发现">{fmt(detail.last_seen_at)}</Descriptions.Item>
             <Descriptions.Item label="调用统计">
-              累计 {detail.calls.total} 次 · 24 小时 {detail.calls.last_24h} 次
+              累计 {detail.calls.total} 次 · 24 小时 {detail.calls.last_24h} 次 · 失败 {detail.calls.errors} 次 · 平均{' '}
+              {detail.calls.avg_duration_ms} ms
             </Descriptions.Item>
             <Descriptions.Item label="说明">{detail.note}</Descriptions.Item>
           </Descriptions>

@@ -6,7 +6,7 @@
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from backend.core.security import get_current_active_superuser, get_current_user
 from backend.db.base import get_db
 from backend.db.models import TestTools, Users
+from backend.developer_center.security import audit as audit_service
 from backend.services.runners import has_runner, list_runners
 
 router = APIRouter(prefix="/tools", tags=["tools"])
@@ -110,6 +111,7 @@ async def get_tool(
 async def update_tool(
     tool_ref: str,
     payload: ToolUpdate,
+    http_request: Request,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_active_superuser),
 ):
@@ -121,6 +123,12 @@ async def update_tool(
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="执行状态必须为 available 或 unavailable")
     if payload.authorization_requirement is not None and payload.authorization_requirement not in AUTH_REQUIREMENTS:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="授权要求必须为 none / task-approval / super-admin")
+    before = {
+        "enabled": bool(tool.enabled),
+        "execution_status": tool.execution_status,
+        "timeout_seconds": tool.timeout_seconds,
+        "authorization_requirement": tool.authorization_requirement,
+    }
     if payload.enabled is not None:
         tool.enabled = payload.enabled
     if payload.execution_status is not None:
@@ -133,4 +141,21 @@ async def update_tool(
     db.add(tool)
     db.commit()
     db.refresh(tool)
+    after = {
+        "enabled": bool(tool.enabled),
+        "execution_status": tool.execution_status,
+        "timeout_seconds": tool.timeout_seconds,
+        "authorization_requirement": tool.authorization_requirement,
+    }
+    # 工具启停属"会影响平台可执行能力"的管理操作：改与不改都留痕（未变化记 risk=low）
+    audit_service.write_audit(
+        action="tool.update",
+        target_type="test_tool",
+        target_ref=tool.tool_id or tool.id,
+        actor=current_user,
+        before=before,
+        after=after,
+        risk="high" if before["enabled"] != after["enabled"] else "medium",
+        request=http_request,
+    )
     return _tool_to_dict(tool)

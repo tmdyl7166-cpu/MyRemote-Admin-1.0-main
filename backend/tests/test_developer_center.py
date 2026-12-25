@@ -1,12 +1,13 @@
-"""开发管理中心 P1 真实接口测试（迁移 0020）。
+"""开发管理中心 P1 真实接口测试（迁移 0021）。
 
 覆盖的真实现象（全部走 HTTP 与真实数据库，不 mock 业务）：
-- 启动快照：143 条基线端点 + 5 条 developer-center 自身端点 = 148 条方法级记录，身份唯一且带 /api/v1 前缀；
+- 启动快照：143 条 P0 基线端点 + developer-center 自身 7 条 = 150 条方法级记录，身份唯一且带 /api/v1 前缀；
 - 身份规则：同一路径不同方法（GET/PATCH /api/v1/admin/limits）是两条记录，不按路径去重；
 - 幂等：重复注册不新增行；上次有本次没有的标 removed，再次出现恢复 active；
 - 只读接口权限：管理员可读，非 admin 403；总览数字与库内真实行数一致；
-- 调用观测：真实请求落 api_calls（correlation_id / 方法 / 路径 / 状态 / 耗时 / actor），不存请求体；
-- 管理审计：限制修改、账号创建/变更落 audit_log，密码字段被脱敏；
+- 手动扫描：管理员可触发、非管理员 403、只写快照且幂等、结果带 ok/duration_ms；
+- 调用观测：真实请求落 api_calls（correlation_id / 方法 / 路径 / 状态 / 耗时 / actor / route_class / endpoint_identity）；
+- 管理审计：限制修改、账号创建/变更、工具启停落 audit_log，密码字段被脱敏；
 - 观测/审计写失败时业务响应不变，失败计数可见（不静默）。
 """
 
@@ -27,8 +28,8 @@ def _active(db) -> int:
 
 def test_startup_snapshot_registers_method_level_endpoints(client, db):
     total = db.query(ApiEndpoints).count()
-    # 基线 143（P0 审计）+ 本批次 5 条只读接口
-    assert total == 148, f"expected 148 method-level endpoints, got {total}"
+    # 基线 143（P0 审计）+ 本中心 7 条（overview/endpoints/endpoints{}/modules/scan/calls/audit）
+    assert total == 150, f"expected 150 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"
@@ -120,12 +121,75 @@ def test_overview_is_admin_only_and_uses_real_rows(client, db, superuser, operat
     assert body["registry"]["endpoint_total"] > body["registry"]["unique_paths"]
     assert sum(body["registry"]["by_method"].values()) == body["registry"]["endpoint_total"]
     assert body["registry"]["last_snapshot_at"]
+    # 新增口径：活跃/失效、模块数、权限等级分布、请求索引
+    assert body["registry"]["active_total"] == body["registry"]["endpoint_total"]
+    assert body["registry"]["inactive_total"] == 0
+    assert body["registry"]["module_total"] == len(body["registry"]["by_module"])
+    assert sum(body["registry"]["by_permission_level"].values()) == body["registry"]["endpoint_total"]
+    assert body["registry"]["request_index_size"] > 0
+    assert body["registry"]["scan_running"] is False
+    # 调用口径：只有 route_class=api 计入请求数与错误数
+    assert "route_class=api" in body["calls"]["note"]
+    assert "by_actor_type" in body["calls"]
 
     # P1 只做真实数据：没有 Provider / 成功率这类无数据源指标
     assert "providers" in body["capabilities"]["not_implemented"]
     assert "providers" not in body["capabilities"]["implemented"]
     assert "provider_health" not in body["registry"]
     assert body["observability"]["call_writes_enabled"] is True
+
+
+def test_modules_endpoint_groups_by_python_module(client, superuser, operator, db):
+    # 无 token 必须 401/403，不能匿名读管理数据
+    denied = client.get("/api/v1/developer-center/modules")
+    assert denied.status_code in (401, 403)
+    assert client.get("/api/v1/developer-center/modules", headers=auth_headers(operator)).status_code == 403
+
+    res = client.get("/api/v1/developer-center/modules", headers=auth_headers(superuser))
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["total_modules"] == len(body["items"])
+    assert body["total_modules"] > 0
+    assert sum(item["endpoint_total"] for item in body["items"]) == db.query(ApiEndpoints).count()
+    for item in body["items"]:
+        assert sum(item["by_method"].values()) == item["endpoint_total"]
+        assert sum(item["by_permission_level"].values()) == item["endpoint_total"]
+        assert item["unique_paths"] <= item["endpoint_total"]
+
+    admin_module = next(i for i in body["items"] if i["module"] == "backend.api.v1.admin")
+    assert admin_module["endpoint_total"] >= 2
+
+
+def test_manual_scan_is_admin_only_and_idempotent(client, superuser, operator, db):
+    denied = client.post("/api/v1/developer-center/endpoints/scan", headers=auth_headers(operator))
+    assert denied.status_code == 403, denied.text
+
+    before_total = db.query(ApiEndpoints).count()
+    res = client.post("/api/v1/developer-center/endpoints/scan", headers=auth_headers(superuser))
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["ok"] is True
+    assert body["source"] == "manual_scan"
+    assert body["duration_ms"] >= 0
+    assert body["removed"] == 0, "自动扫描自己的路由不应把已有端点标失效"
+    assert body["active"] == before_total
+
+    db.expire_all()
+    assert db.query(ApiEndpoints).count() == before_total, "重复扫描不能新增重复行"
+
+    # 扫描是管理操作，必须留审计（带 correlation_id 与来源 IP 由 request 自动补齐）
+    db.expire_all()
+    scan_audit = (
+        db.query(AuditLog)
+        .filter(AuditLog.action == "developer_center.scan")
+        .order_by(AuditLog.created_at.desc())
+        .first()
+    )
+    assert scan_audit is not None
+    assert scan_audit.actor_id == superuser.id
+    assert scan_audit.result == "success"
+    assert scan_audit.correlation_id
+    assert scan_audit.source_ip
 
 
 def test_endpoint_list_and_detail(client, superuser, db):
@@ -135,6 +199,10 @@ def test_endpoint_list_and_detail(client, superuser, db):
     assert body["total"] == db.query(ApiEndpoints).count()
     assert len(body["items"]) == 5
     assert all(item["endpoint_identity"] for item in body["items"])
+    # 新列必须出现在返回体里，前端才能展示
+    first = body["items"][0]
+    for key in ("permission_level", "auth_type", "discovery_source", "is_active"):
+        assert key in first
 
     filtered = client.get(
         "/api/v1/developer-center/endpoints?method=PATCH&module=backend.api.v1.admin",
@@ -143,16 +211,82 @@ def test_endpoint_list_and_detail(client, superuser, db):
     assert filtered.status_code == 200
     assert filtered.json()["total"] >= 2
 
+    by_level = client.get(
+        "/api/v1/developer-center/endpoints?permission_level=SUPERUSER&limit=500",
+        headers=auth_headers(superuser),
+    )
+    assert by_level.status_code == 200
+    level_rows = by_level.json()["items"]
+    assert level_rows and all(row["permission_level"] == "SUPERUSER" for row in level_rows)
+
+    removed = client.get("/api/v1/developer-center/endpoints?status=removed", headers=auth_headers(superuser))
+    assert removed.status_code == 200
+    assert removed.json()["total"] == 0
+
     identity = "PATCH /api/v1/admin/limits"
     detail = client.get(f"/api/v1/developer-center/endpoints/{quote(identity, safe='')}", headers=auth_headers(superuser))
     assert detail.status_code == 200, detail.text
     payload = detail.json()
     assert payload["method"] == "PATCH"
     assert payload["path"] == "/api/v1/admin/limits"
+    assert payload["permission_level"] in ("SUPERUSER", "ADMIN", "AUTHENTICATED", "DEVICE_TOKEN", "PUBLIC", "UNKNOWN")
+    assert "avg_duration_ms" in payload["calls"]
     assert "不代表对该接口授予调用权限" in payload["note"]
 
     missing = client.get("/api/v1/developer-center/endpoints/GET%20%2Fapi%2Fv1%2Fnope", headers=auth_headers(superuser))
     assert missing.status_code == 404
+
+
+def test_new_route_is_discovered_and_removed_route_marked_inactive(db):
+    """真实动态路由：挂到运行中的 app 上能被发现；摘掉后能被标记失效（不是靠写死清单）。"""
+    from backend.developer_center.registry.api_registry import collect_routes
+    from backend.main import app
+
+    def _temp_probe():
+        return {"ok": True}
+
+    # 先做一次基线快照，让"新增 1 条"是可判定的（不依赖前面用例是否跑过）
+    snapshot(db, collect_routes(app, use_cache=False))
+    before_total = db.query(ApiEndpoints).count()
+
+    app.add_api_route("/api/v1/pytest-temp-probe", _temp_probe, methods=["GET"])
+    try:
+        records = collect_routes(app, use_cache=False)
+        identities = {record.identity for record in records}
+        assert "GET /api/v1/pytest-temp-probe" in identities
+
+        added = snapshot(db, records)
+        assert added["inserted"] == 1
+        assert db.query(ApiEndpoints).count() == before_total + 1
+        row = (
+            db.query(ApiEndpoints)
+            .filter(ApiEndpoints.endpoint_identity == "GET /api/v1/pytest-temp-probe")
+            .one()
+        )
+        assert row.is_active is True and row.status == "active"
+        assert row.module == "backend.tests.test_developer_center"
+    finally:
+        # 摘掉临时路由，再扫一次：必须标 removed，不能继续算活跃
+        app.router.routes = [
+            route for route in app.router.routes if getattr(route, "path", None) != "/api/v1/pytest-temp-probe"
+        ]
+        after_removal = snapshot(db, collect_routes(app, use_cache=False))
+        assert after_removal["removed"] == 1
+        row = (
+            db.query(ApiEndpoints)
+            .filter(ApiEndpoints.endpoint_identity == "GET /api/v1/pytest-temp-probe")
+            .one()
+        )
+        assert row.is_active is False and row.status == "removed"
+        # 物理清理这一行 + 把真实路由恢复到活跃，避免污染其它用例
+        db.delete(row)
+        db.commit()
+        snapshot(db, collect_routes(app, use_cache=False))
+        db.expire_all()
+        assert (
+            db.query(ApiEndpoints).filter(ApiEndpoints.endpoint_identity == "GET /api/v1/pytest-temp-probe").count()
+            == 0
+        )
 
 
 def test_request_observability_records_metadata_without_body(client, superuser, db):
@@ -175,6 +309,11 @@ def test_request_observability_records_metadata_without_body(client, superuser, 
     assert row.ok is True
     assert row.duration_ms >= 0
     assert row.actor_id == superuser.id
+    # 新列：调用方类型、路由分类、端点关联（真实请求必须能落到已注册端点）
+    assert row.actor_type == "user"
+    assert row.route_class == "api"
+    assert row.endpoint_identity == "GET /api/v1/admin/limits"
+    assert row.endpoint_id is not None
     # 只存元数据：模型里根本没有请求体/请求头字段
     assert not hasattr(ApiCalls, "request_body")
     assert not hasattr(ApiCalls, "headers")
@@ -183,6 +322,28 @@ def test_request_observability_records_metadata_without_body(client, superuser, 
     client.get("/api/v1/developer-center/overview", headers=auth_headers(superuser))
     db.expire_all()
     assert db.query(ApiCalls).filter(ApiCalls.path.like("/api/v1/developer-center%")).count() == 0
+
+
+def test_observability_classifies_actor_and_route(client, superuser, db):
+    # 匿名请求：无 token 访问受保护接口 → 401，actor_type=anonymous，ok=False
+    anon_correlation = "pytest-corr-anon"
+    res = client.get("/api/v1/admin/limits", headers={"X-Request-ID": anon_correlation})
+    assert res.status_code in (401, 403), res.text
+    assert call_log.flush(5.0)
+    db.expire_all()
+    anon = db.query(ApiCalls).filter(ApiCalls.correlation_id == anon_correlation).one()
+    assert anon.actor_type == "anonymous"
+    assert anon.ok is False
+    assert anon.status_code in (401, 403)
+
+    # 健康检查：单独分类，不混进业务口径
+    health_correlation = "pytest-corr-health"
+    client.get("/api/v1/health", headers={"X-Request-ID": health_correlation})
+    assert call_log.flush(5.0)
+    db.expire_all()
+    health = db.query(ApiCalls).filter(ApiCalls.correlation_id == health_correlation).first()
+    if health is not None:  # /api/v1/health 若走 SKIP_EXACT 则不记录，两种都合法
+        assert health.route_class == "health"
 
 
 def test_audit_log_written_for_limits_and_user_changes(client, superuser, db):
@@ -219,8 +380,10 @@ def test_audit_log_written_for_limits_and_user_changes(client, superuser, db):
     )
     assert limits_row is not None
     assert limits_row.actor_name == superuser.username
+    assert limits_row.actor_type == "user"
     assert limits_row.risk == "high"
     assert limits_row.result == "success"
+    assert limits_row.source_ip
     assert "maintenance.read_only" in (limits_row.after_json or {})
 
     user_row = (
@@ -235,14 +398,84 @@ def test_audit_log_written_for_limits_and_user_changes(client, superuser, db):
     assert "password" not in str(user_row.after_json).lower()
 
 
+def test_audit_log_written_for_tool_toggle(client, superuser, db):
+    """工具启停审计：用**专用临时工具**，不碰真实工具登记（否则会污染其它用例的策略检查）。"""
+    from backend.db.models import TestTools
+
+    tool_id = "pytest-audit-tool"
+    tool = db.query(TestTools).filter(TestTools.tool_id == tool_id).first()
+    created_here = tool is None
+    if tool is None:
+        tool = TestTools(
+            tool_id=tool_id,
+            name="pytest 审计工具",
+            category="probe",
+            version="0.0.1",
+            plugin_key=tool_id,
+            enabled=True,
+            execution_status="unavailable",
+            authorization_requirement="none",
+            risk_level="low",
+        )
+        db.add(tool)
+        db.commit()
+        db.refresh(tool)
+
+    ref = tool.tool_id
+    before_enabled = bool(tool.enabled)
+    try:
+        res = client.put(
+            f"/api/v1/tools/{ref}",
+            json={"enabled": not before_enabled},
+            headers=auth_headers(superuser),
+        )
+        assert res.status_code == 200, res.text
+        assert res.json()["enabled"] is (not before_enabled)
+
+        db.expire_all()
+        row = (
+            db.query(AuditLog)
+            .filter(AuditLog.action == "tool.update", AuditLog.target_ref == ref)
+            .order_by(AuditLog.created_at.desc())
+            .first()
+        )
+        assert row is not None
+        assert row.actor_type == "user"
+        assert row.actor_id == superuser.id
+        assert row.before_json["enabled"] is before_enabled
+        assert row.after_json["enabled"] is (not before_enabled)
+        assert row.before_json["authorization_requirement"] == "none", "非凭据字段不能被脱敏误伤"
+        assert row.risk == "high"  # 启停能力变化按高风险登记
+        assert row.correlation_id and row.source_ip
+    finally:
+        # 还原并清理：临时工具不留痕，真实工具状态不受影响
+        client.put(f"/api/v1/tools/{ref}", json={"enabled": before_enabled}, headers=auth_headers(superuser))
+        if created_here:
+            db.query(TestTools).filter(TestTools.tool_id == tool_id).delete()
+            db.commit()
+
+
 def test_sanitize_redacts_sensitive_values():
     cleaned = audit_service.sanitize(
-        {"username": "a", "password": "plain", "nested": {"api_key": "k", "token": "t"}, "long": "x" * 400}
+        {
+            "username": "a",
+            "password": "plain",
+            "password_hash": "h",
+            "nested": {"api_key": "k", "token": "t", "X-Api-Key": "k2"},
+            "long": "x" * 400,
+            "authorization_requirement": "none",
+            "plugin_key": "pytest-tool",
+        }
     )
     assert cleaned["password"] == "[REDACTED]"
+    assert cleaned["password_hash"] == "[REDACTED]"
     assert cleaned["nested"]["api_key"] == "[REDACTED]"
     assert cleaned["nested"]["token"] == "[REDACTED]"
+    assert cleaned["nested"]["X-Api-Key"] == "[REDACTED]"
     assert cleaned["username"] == "a"
+    # 不是凭据的业务字段不能被误伤（值只是枚举），否则审计失去可读性
+    assert cleaned["authorization_requirement"] == "none"
+    assert cleaned["plugin_key"] == "pytest-tool"
     assert cleaned["long"].endswith("…") and len(cleaned["long"]) <= 201
 
 

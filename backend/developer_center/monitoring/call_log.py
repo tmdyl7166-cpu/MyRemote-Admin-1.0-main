@@ -26,7 +26,7 @@ from starlette.requests import Request
 from backend.core.config import settings
 from backend.core.security import decode_token
 from backend.db.base import SessionLocal
-from backend.db.models import ApiCalls
+from backend.db.models import ApiCalls, ApiEndpoints
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +51,23 @@ _lock = threading.Lock()
 _writer_thread: Optional[threading.Thread] = None
 _stats: Dict[str, int] = {"written": 0, "failed": 0, "dropped": 0}
 _pending = 0  # 已入队或已出队但尚未确认落库的条数，供 flush() 判断
+
+
+STATIC_PREFIXES = ("/assets/", "/static/", "/favicon", "/docs", "/redoc", "/openapi.json")
+HEALTH_PATHS = {"/health", "/api/v1/health", "/api/v1/status"}
+
+
+def classify_path(path: str) -> str:
+    """路由分类：api / health / static。
+
+    健康检查与静态资源单独分类，避免把探活和静态文件混进业务调用统计（也不参与错误率）。
+    """
+    clean = (path or "").split("?")[0]
+    if clean in HEALTH_PATHS:
+        return "health"
+    if any(clean.startswith(prefix) for prefix in STATIC_PREFIXES):
+        return "static"
+    return "api"
 
 
 def should_record(method: str, path: str) -> bool:
@@ -81,6 +98,15 @@ def actor_from_request(request: Request) -> Optional[str]:
     return str(subject) if subject else None
 
 
+def actor_type_of(request: Request, actor_id: Optional[str]) -> str:
+    """操作者类型：user（JWT 用户）/ device（设备令牌）/ anonymous。"""
+    if actor_id:
+        return "user"
+    if (request.headers.get("x-device-token") or "").strip():
+        return "device"
+    return "anonymous"
+
+
 def header_int(request: Request, name: str) -> Optional[int]:
     raw = request.headers.get(name)
     if not raw:
@@ -91,10 +117,42 @@ def header_int(request: Request, name: str) -> Optional[int]:
         return None
 
 
+_endpoint_id_cache: Dict[str, Optional[str]] = {}
+
+
+def _resolve_endpoint_ids(batch: List[Dict[str, Any]]) -> None:
+    """为本批记录补齐 `endpoint_id`：按 identity 查一次库并缓存，查不到就留 NULL（不伪造关联）。"""
+    identities = {item.get("endpoint_identity") for item in batch if item.get("endpoint_identity")}
+    missing = [identity for identity in identities if identity not in _endpoint_id_cache]
+    if missing:
+        db = None
+        try:
+            db = SessionLocal()
+            rows = (
+                db.query(ApiEndpoints.endpoint_identity, ApiEndpoints.id)
+                .filter(ApiEndpoints.endpoint_identity.in_(missing))
+                .all()
+            )
+            found = {row[0]: row[1] for row in rows}
+            for identity in missing:
+                _endpoint_id_cache[identity] = found.get(identity)
+        except Exception as exc:  # noqa: BLE001 - 关联失败不影响落库
+            logger.warning("[observability] endpoint id resolve failed: %s: %s", type(exc).__name__, exc)
+            return
+        finally:
+            if db is not None:
+                db.close()
+    for item in batch:
+        identity = item.get("endpoint_identity")
+        if identity:
+            item["endpoint_id"] = _endpoint_id_cache.get(identity)
+
+
 def _write_batch(batch: List[Dict[str, Any]]) -> None:
     global _pending
     db = None
     try:
+        _resolve_endpoint_ids(batch)
         db = SessionLocal()
         db.bulk_insert_mappings(ApiCalls, batch)
         db.commit()
@@ -149,6 +207,9 @@ def enqueue(
     status_code: int,
     duration_ms: float,
     actor_id: Optional[str] = None,
+    actor_type: Optional[str] = None,
+    endpoint_identity: Optional[str] = None,
+    route_class: Optional[str] = None,
     client_ip: Optional[str] = None,
     req_bytes: Optional[int] = None,
     resp_bytes: Optional[int] = None,
@@ -167,6 +228,9 @@ def enqueue(
             "ok": 200 <= int(status_code) < 400,
             "duration_ms": round(float(duration_ms), 2),
             "actor_id": actor_id,
+            "actor_type": actor_type or ("user" if actor_id else "anonymous"),
+            "endpoint_identity": endpoint_identity,
+            "route_class": route_class or classify_path(path),
             "client_ip": client_ip,
             "req_bytes": req_bytes,
             "resp_bytes": resp_bytes,

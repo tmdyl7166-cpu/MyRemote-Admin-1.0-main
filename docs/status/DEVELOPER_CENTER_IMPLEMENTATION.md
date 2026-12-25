@@ -593,11 +593,13 @@ POST /api/v1/developer-center/calls
 | ② | 部署管理权限 | **只允许**：`migration verify`、`migration upgrade`、受控服务健康检查、重启白名单中的项目服务、查看部署日志、查看部署状态、必要的备份与恢复检查。**不允许**：Web 页面任意改 `.env`、任意 Shell 命令执行、任意进程启停、任意目录文件读写、任意服务管理器操作。`.env` 继续由本机部署人员通过受控方式维护；未来如需在线配置管理，必须走独立且带权限与审计的配置机制，而不是暴露 `.env` 编辑器 | **P1 没有做任何部署写操作**：只有迁移 `0020` 本身（人工在终端执行 verify/upgrade），页面里的"部署管理"列为未实现，没有重启/Shell/.env 入口 |
 | ③ | UDA-Manager | **本轮只登记为"外部未接入"**，不做 P7 只读对接。当前后端 0 处真实引用，不能因为目录存在就当作已集成能力。本轮只记录：项目名称、外部项目路径/地址、当前集成状态、已知能力说明、依赖关系、后续集成条件；等拿到认证方式、API 字段清单、访问权限与实际接口后再单独评估只读对接 | 已在总览页"未实现能力"里显式列出"外部项目（UDA-Manager 等）"，并在 §3 保留"模块暂无 / 后端 0 引用"的事实，没有建任何对接代码 |
 
-**端点身份口径（你指出的关键细节，已按此实现）**：API Endpoint **不按 URL 路径去重**，身份是 `endpoint_identity = HTTP_METHOD + " " + NORMALIZED_PATH`（`{id}`、`{xxx:path}` 统一归一为 `{}`）。因此 `GET /api/users`、`POST /api/users`、`DELETE /api/users/{}` 是三条不同记录。统计三口径分开给：方法级 148 / 唯一路径 124 / 唯一方法+路径 148（本轮新增 5 条 developer-center 路由，故比 P0 基线 143 / 119 各多 5）。**注册只代表"接口存在 + 元数据"，不授予任何调用权限**，这条也写在接口详情的 `note` 字段里。
+**端点身份口径（你指出的关键细节，已按此实现）**：API Endpoint **不按 URL 路径去重**，身份是 `endpoint_identity = HTTP_METHOD + " " + NORMALIZED_PATH`（`{id}`、`{xxx:path}` 统一归一为 `{}`）。因此 `GET /api/users`、`POST /api/users`、`DELETE /api/users/{}` 是三条不同记录。统计三口径分开给：方法级 **150** / 唯一路径 **126** / 唯一方法+路径 **150**（P0 基线 143 / 119，加上 developer-center 自身 7 条路由：overview、endpoints、endpoints/{}、modules、scan、calls、audit）。**注册只代表"接口存在 + 元数据"，不授予任何调用权限**，这条也写在接口详情的 `note` 字段里。
 
 ---
 
-## 15. P1 实施结果（六个可验收小批次，全部已跑）
+## 15. P1 实施结果（P1-01 … P1-08 八批次，全部已跑）
+
+> 第一轮按"六批次（P1-A…P1-F）"先打通底座；第二轮按你后来给的 **P1-01…P1-08 八批次**口径做对齐与加固（迁移 `0021` 增量列、`rescan`、请求匹配索引、`actor_type`/`source_ip`、工具启停审计、`/modules`、`POST /endpoints/scan`、前端模块统计与手动扫描）。两轮都是**先检查、再修改、再验证**，下面分开记账，避免把第一轮的结论当成第二轮的实测。
 
 ### 15.1 批次与验收
 
@@ -625,28 +627,60 @@ POST /api/v1/developer-center/calls
 
 ### 15.3 真实库实测数字（可复跑）
 
+第二轮（迁移 head `0021_developer_center_alignment`，2026-12-25 实测）：
+
 | 指标 | 数值 |
 |---|---|
-| 方法级 API Endpoint | **148** |
-| 唯一路径 | **124** |
-| 唯一 `METHOD + NORMALIZED_PATH` | **148** |
-| 权限分类（快照） | 登录用户 94 / 超级管理员 17 / 管理员 26 / 公开 8 / 设备令牌 3 / 未确定 0 |
+| 方法级 API Endpoint | **150** |
+| 唯一路径 | **126** |
+| 唯一 `METHOD + NORMALIZED_PATH` | **150**（`duplicate_identities = 0`、`bad_identity = 0`） |
+| 模块数（Python 模块粒度） | **22** |
+| 权限等级分布（`permission_level`） | 超级管理员 17 / 管理员 28 / 已认证用户 94 / 设备令牌 3 / 公开 8 / UNKNOWN 0（合计 150，无 NULL） |
+| 认证类型分布（`auth_type`） | jwt 139 / device_token 3 / none 8 |
+| 失效 / 未生效端点 | 0 |
+| `api_calls` | 125 行（新代码之后写入的行 100% 带 `route_class`、`actor_type`，能匹配到模板的带 `endpoint_identity`） |
+| `audit_log` | 5 行（`limits.update`、`limits.reset`、`user.create`、`user.update`、`tool.update`、`developer_center.scan`） |
+| 重启幂等（连续 3 次真实重启） | 三次都是 `discovered=150 identities=150 paths=126 inserted=0 updated=0 changed=0 removed=0 active=150` |
+
+> 说明：`api_calls` 里 0021 之前写入的旧行没有 `route_class`/`actor_type`（迁移不回填历史访问日志，避免编造）。所以"125 行 / 已关联 5 条"是**历史 + 新数据混合**的真实状态，不是错误。
+
+第一轮（迁移 head `0020`）留档：
+
+| 指标 | 数值 |
+|---|---|
+| 方法级 API Endpoint | 148 |
+| 唯一路径 | 124 |
+| 唯一 `METHOD + NORMALIZED_PATH` | 148 |
+| 权限分类（快照，`auth_kind`） | 登录用户 94 / 超级管理员 17 / 管理员 26 / 公开 8 / 设备令牌 3 / 未确定 0 |
 | 权限证据来源 | depends 125 / mixed 17 / none 6 / unknown 0 |
 | 前端覆盖率（有前端调用方的端点） | 52 True / 96 False / 0 None |
 | 快照重复执行（幂等） | inserted 0 / updated 0 / refreshed 148 / changed 0 / removed 0 / active 148 |
 
-> "未确定 0"是指静态分析都能给出分类；`UNKNOWN` 通道已实现（判不出就走 `unknown`，不猜），只是本轮 148 条都能判出。
+> "未确定 0"是指静态分析都能给出分类；`UNKNOWN` 通道已实现（判不出就走 `UNKNOWN`，不猜），只是本轮 150 条都能判出。
 
 ### 15.4 验证证据
 
+第二轮（本轮）证据：
+
 | 验证 | 命令 | 结果 |
 |---|---|---|
-| 后端全量测试 | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **289 passed / 14 warnings / 274.24s** |
-| 前端单测 | `cd frontend; npx vitest run --pool=threads --maxWorkers=2` | **44 passed / 7 files / 144.76s** |
-| 类型检查 / 构建 | `npx tsc --noEmit` / `npm run build` | tsc exit 0；build exit 0，`✓ built in 43.75s` |
-| 真机验收（真实 uvicorn） | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py` | **PASS**，7 项 checks 全 true，含 `x_request_id_echoed`、`call_rows_present`、`audit_rows_present` |
-| 迁移升降级 | `.\backend\venv\Scripts\python.exe scripts\audit\_p1_migration_check.py`（副本库） | downgrade→upgrade 均成功，表结构重建 |
-| 页面真机截图 | Playwright 登录 `dev-admin` 后访问 `/developer-center` | 总览、接口清单两张截图归档 `docs/acceptance/` |
+| 后端全量测试 | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **295 passed / 14 warnings / 300.88s**（`test_developer_center.py` 从 9 条扩到 14 条，新增迁移 `0021` 升降级 1 条） |
+| 前端单测 | `cd frontend; npx vitest run --pool=threads --maxWorkers=2` | **46 passed / 7 files / 132.42s** |
+| 类型检查 / 构建 | `npx tsc --noEmit` / `npm run build` | tsc exit 0；build exit 0，`✓ built in 27.64s` |
+| 迁移升降级（副本库） | `scripts\audit\_p1_alignment_check.py` | 0020→0021 加列 → 回填分布 → 重复 upgrade 不报错 → downgrade 回 0020 新列消失、旧列保留 → 再 upgrade 恢复；行数 148/120/1 不变 |
+| 迁移（真实库） | `-m backend.db.migrate upgrade` / `verify` | head `0021_developer_center_alignment`；备份 `test_database.db.bak-20261225100657`；`verify` 通过 |
+| 真机验收 | `scripts\audit\p1_acceptance.py` | **PASS，30 项 checks 全 true**；证据 `docs/status/developer-center-p1-acceptance.json` |
+| 重启幂等 | 连续重启真实 uvicorn 3 次，采集 `api endpoint snapshot` 行 | 三次 `inserted=0 removed=0 active=150`（`p1b_startup_history.log`） |
+| 动态路由发现/失效 | `backend/tests/test_developer_center.py::test_new_route_is_discovered_and_removed_route_marked_inactive` | 挂上临时路由 → 发现 1 条、`is_active=True`；摘掉 → `removed=1`、`is_active=False`；清理后行数复原 |
+| 页面真机截图 | Playwright 登录后访问 `/developer-center` | 总览、接口清单、模块统计、审计/调用页截图归档 `docs/acceptance/` |
+
+第一轮留档证据：
+
+| 验证 | 命令 | 结果 |
+|---|---|---|
+| 后端全量测试 | `pytest backend\tests -q` | 289 passed / 274.24s |
+| 前端单测 / 构建 | vitest / build | 44 passed；`built in 43.75s` |
+| 真机验收（v1） | `scripts\audit\p1_acceptance.py` | PASS（7 checks） |
 
 ### 15.5 明确未做的（不得当成已完成）
 
@@ -655,6 +689,21 @@ POST /api/v1/developer-center/calls
 3. 工具管理、工作流、实时监控整合、安全防御中心、网络与服务中心、系统配置只读视图、自动化测试、运行诊断、外部项目（UDA-Manager）→ 各归其阶段，页面上显式列为未实现。
 4. 调用观测的取舍：进程被强杀时最多丢失最后一批（≤200 条或 ≤0.5s）未落库记录。这是异步批量写库的代价，已在此处登记，未隐藏。
 5. `has_frontend_page` 依赖扫描本机 `frontend/src`；纯后端部署时该列会是 False/空，不能当作"未接入"结论。
+
+### 15.6 八批次逐条对账（P1-01 … P1-08）
+
+| 批次 | 本轮做了什么（真实代码/命令） | 验收判据 | 结果 |
+|---|---|---|---|
+| P1-01 项目复核与实施前保护 | `git rev-parse` / `git status --porcelain` 复核分支与改动面；`migrate head` 确认在 `0020`；`openapi()['paths']`=124 与库内一致；全仓 grep 确认不存在第二套 api registry / audit 实现；P0 脚本可复跑 | 基线可复现、无重复实现 | **PASS**（详见 §1、§11） |
+| P1-02 数据库基础设施 | 新增 `0021_developer_center_alignment`：`api_endpoints` +`auth_type`/`permission_level`/`discovery_source`/`is_active`/`metadata_json`；`api_calls` +`actor_type`/`route_class`/`endpoint_id`/`endpoint_identity`；`audit_log` +`actor_type`/`source_ip`。**不重写 0020、不删旧列**（`metadata` 是 SQLAlchemy 保留名 → 列名 `metadata_json`） | 三表新列真实存在、旧列保留、可升降级、重复执行安全 | **PASS**：副本库升降级实测 + 真实库 `upgrade`/`verify` 通过；`test_0021_adds_columns_and_downgrades_cleanly` 固化 |
+| P1-03 API 发现与幂等同步 | `api_registry`：新增 `rescan()`（强制重算、返回 `ok/source/duration_ms/error`，失败不假装成功）、`build_request_index()/match_request()/request_index_size()`（启动建索引、请求期不解析 AST）；`snapshot()` 写新列与 `is_active` | 发现数 == 真实注册数、identity 唯一、重启幂等、增删路由可识别 | **PASS**：150/126/150；`identity_unique`、`bad_identity=0`；3 次重启全 `inserted=0`；临时路由增删测试通过 |
+| P1-04 请求观测 | 中间件先取/生成 `correlation_id` 并注入 `request.state`（**即使 developer-center 自身不落库，也有 correlation_id 供审计使用**）；记录 `route_class`、`actor_type`、`endpoint_identity` | 真实请求可查、匿名/用户可区分、敏感头不落库、业务响应不变 | **PASS**：真机 `GET /api/v1/admin/limits` 行 `actor_type=user/route_class=api/endpoint_identity=GET /api/v1/admin/limits`；匿名 401 行 `actor_type=anonymous`；developer-center 自身 0 行 |
+| P1-05 审计真实接入 | 审计服务扩展 `actor_type`/`source_ip`/`request=`（自动补 correlation_id 与直连 IP，不解析 X-Forwarded-For）；新增工具启停接入点 `PUT /tools/{ref}`（before/after 四项，启停变化记 `risk=high`）；脱敏改为"整名/后缀/前缀"判定，修掉 `authorization_requirement` 被误脱敏 | 真实操作留痕、前后值可读、敏感字段脱敏、失败仍记 | **PASS**：`limits.update`/`user.create`/`user.update`/`tool.update`/`developer_center.scan` 均落库且带 `source_ip` + `correlation_id`；单元测试断言"非凭据字段不被误伤" |
+| P1-06 Developer Center 后端 | 新增 `GET /modules`、`POST /endpoints/scan`（仅管理员、进程内锁防并发、写审计、失败返回 500 而非假成功）；`overview` 增 `active/inactive/module_total/by_permission_level/request_index_size/scan_running/最近失败/慢请求/健康检查/按调用方`；`/endpoints`、`/calls`、`/audit` 返回新字段并支持新过滤 | 数字来自数据库、权限正确、扫描幂等 | **PASS**：真机验收 `modules_sum_equals_total`、`modules_count_matches`、`scan_ok_twice`、`scan_idempotent`、`scan_and_modules_forbidden_for_observer`(403/403) 全 true |
+| P1-07 前端页面 | `developerCenter.ts` 补 `ModuleRow`/`ScanResult`/新字段与 `listDeveloperModules`/`scanDeveloperEndpoints`；`DeveloperCenterPage.tsx` 加"重新扫描"（Popconfirm + 结果行）、模块统计 Tab、权限等级列、调用记录"类型/调用方/端点提示"、审计"类型/来源 IP"、失效/活跃区分 | 页面能进、数据真实、无假按钮 | **PASS**：vitest 5 条（含扫描走 `POST` 且页面显示真实结果）；tsc 0；build 27.64s；截图归档 |
+| P1-08 全量验收与文档 | 后端 295 passed、前端 46 passed、tsc/build、迁移 verify、真机验收 30 checks、3 次重启幂等、动态路由增删；文档/矩阵/状态/版本/路线/差距同步 | 全部有执行输出 | **PASS** |
+
+> 已知偏差（必须留痕）：① `api_calls` 中 0021 之前的历史行没有 `route_class`/`actor_type`——迁移不回填历史访问日志；② 调用观测仍是异步批量写，进程被强杀最多丢最后一批（≤200 条或 ≤0.5s）；③ 审计写失败目前是"计数 + ERROR 日志 + 总览暴露"，**没有独立告警通道**，这条仍列为缺口；④ 字段名与你的清单存在命名差异（`method`/`path`/`func_name`/`summary`/`metadata_json` 对应 `http_method`/`original_path`/`endpoint_name`/`endpoint_summary`/`metadata`），采取"语义对齐 + 新增列"而非整体改名，如要求逐字一致需再加一次重命名迁移。
 
 ---
 
@@ -685,7 +734,13 @@ P1 阶段新增的命令与证据（表内结果均为执行输出，非推算�
 
 日志：`p1_pytest.log`、`p1_fe_tsc.log`、`p1_fe_vitest.log`、`p1_fe_build.log`、`p1_uvicorn.out.log`、`p1_uvicorn.err.log`、`p1_vite.out.log`（仓库根，临时文件）。
 
-证据文件：`docs/status/developer-center-p1-acceptance.json`（真机 7 项 checks + 前后对照）、`docs/acceptance/developer-center-p1-overview-20261225.png`（总览页真实渲染：148 端点 / 124 路径 / 24h 请求 120 次 / 24h 审计 1 条）、`docs/acceptance/developer-center-p1-endpoints-20261225.png`（接口清单 148 行，方法/路径/函数/权限/状态/前端覆盖六列）。
+证据文件：`docs/status/developer-center-p1-acceptance.json`（真机 **30 项 checks 全 true**，含 DB 实查与启动日志解析）、
+`docs/acceptance/developer-center-p1-overview-20261225.png`（第二轮总览：**150 端点 / 126 唯一路径 / 24h 请求与审计真实值**）、
+`docs/acceptance/developer-center-p1-endpoints-20261225.png`（接口清单：方法 / 路径 / 函数 / 权限等级 / 认证类型 / 状态 / 前端覆盖）、
+`docs/acceptance/developer-center-p1-modules-20261225.png`（模块统计 Tab）、
+`docs/acceptance/developer-center-p1-scan-20261225.png`（手动扫描结果行：`扫描完成：发现 150 条（唯一 identity 150 / 路径 126），新增 0，失效 0，耗时 161.0 ms`）。
+
+> 截图中的 `api_calls` / `audit_log` 行数是**活数**（随真实请求持续增长），`api_calls` 125 行、`audit_log` 5 行是验收脚本执行时点的快照值，以 JSON 里的 `captured_at` 为准；第二轮补拍截图时为 184 行 / 6 行。
 
 P1 复跑命令：
 
@@ -715,6 +770,7 @@ $env:PYTHONPATH="."
 |---|---|---|---|
 | 2026-12-25 | P0 | 建立本唯一进度文档；合并并删除原审计/设计两份文档；完成全仓只读审计（143 端点 / 119 路径 / 38 表 / 27 页面 / 68 前端调用 / 监控 20 REST） | 审计脚本真实执行；`openapi()` 条数一致；监控 48 passed；未修改任何业务代码 |
 | 2026-12-25 | P1 | 落地数据底座与只读管理入口：迁移 `0020`（`api_endpoints`/`api_calls`/`audit_log`）、启动快照注册、请求观测中间件、4 个审计接入点、5 条只读 API、`/developer-center` 页面 + 导航 + 路由 | 后端 289 passed；`migrate verify` 通过 + 副本库升降级实测；快照 148/124/148 且幂等；真机验收 PASS（7 checks）；前端 44 passed / tsc 0 / build 43.75s；两张页面截图归档 |
+| 2026-12-25 | P1 第二轮（八批次对齐） | 迁移 `0021` 增量列（`auth_type`/`permission_level`/`discovery_source`/`is_active`/`metadata_json`、`actor_type`/`route_class`/`endpoint_id`/`endpoint_identity`、`actor_type`/`source_ip`）；`rescan` + 请求匹配索引；`actor_type`/`route_class`/端点关联；审计支持 `request=` 自动补 correlation_id 与 source_ip、新增工具启停审计；修掉脱敏误伤；新增 `GET /modules`、`POST /endpoints/scan`；前端模块统计 + 手动扫描 + 新列展示 | 后端 **295 passed / 300.88s**；前端 **46 passed / 132.42s**；tsc 0；build 27.64s；真机验收 **PASS（30 checks）**；连续 3 次重启全 `inserted=0 removed=0 active=150`；临时路由增删测试通过；截图归档 |
 
 ### 编号操作记录（P1）
 
@@ -730,4 +786,12 @@ $env:PYTHONPATH="."
 | P1-08 | 真机验收脚本 | `scripts/audit/p1_acceptance.py` → `PASS`，证据 `docs/status/developer-center-p1-acceptance.json` |
 | P1-09 | 页面真机截图（重拍） | 首次误拍到 `/dashboard` 与红方设备中心，已重拍并逐张核对；`docs/acceptance/` 两张 |
 | P1-10 | 文档联动 | 本文档 §0/§2/§14/§15/§16/变更记录；矩阵、当前状态、版本、路线、差距五份同步 |
+| P1-11 | 迁移 `0021_developer_center_alignment`（增量列，不重写 0020） | 副本库 `_p1_alignment_check.py`：加列 → 回填 → 重复 upgrade → downgrade 回 0020 → 再 upgrade，行数不变；真实库 `migrate upgrade`/`verify` 通过，备份 `test_database.db.bak-20261225100657` |
+| P1-12 | 注册/观测加固：`rescan`、请求匹配索引、`auth_type`/`permission_level`、`route_class`、`actor_type`、`endpoint_identity` | 启动日志 `request_index=150`；真机请求行 `actor_type=user / route_class=api / endpoint_identity=GET /api/v1/admin/limits` |
+| P1-13 | 审计扩展：`request=` 自动补 correlation_id/source_ip + `PUT /tools/{ref}` 接入 | `tool.update` 记录带 before/after 四项、`source_ip=127.0.0.1`、`risk` 按启停变化为 high |
+| P1-14 | 修脱敏误伤：`authorization_requirement` 不再被当成凭据 | 单测 `test_sanitize_redacts_sensitive_values` 同时断言"该脱的脱、不该脱的不脱" |
+| P1-15 | 后端接口补全：`GET /modules`、`POST /endpoints/scan`、`overview`/`endpoints`/`calls`/`audit` 新字段 | 真机 403（observer）/ 200（admin）；两次扫描 `inserted=0 removed=0`；模块汇总 == 端点总数 |
+| P1-16 | 前端补全：模块统计 Tab、手动扫描（Popconfirm + 结果行）、权限等级/调用方/来源 IP 展示 | vitest 5 条通过（含扫描走 POST）；tsc 0；build 27.64s；截图归档 |
+| P1-17 | 修测试污染：工具启停审计改用专用临时工具并还原 | 全量后端由"31 failed"回到 **295 passed**（原因留档：旧写法直接翻转真实工具 `enabled`，让后续策略检查 `tool_registered` 全部 deny） |
+| P1-18 | 全量验收 + 文档联动 | 后端 295 passed / 前端 46 passed / tsc 0 / build 27.64s / 真机 30 checks PASS / 3 次重启幂等 / 动态路由增删；本文档 §14/§15/变更记录更新 |
 

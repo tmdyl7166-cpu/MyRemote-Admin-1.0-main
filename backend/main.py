@@ -47,7 +47,13 @@ from backend.api.v1.egress import router as egress_router
 from backend.api.v1.redteam import router as redteam_router
 from backend.api.v1.developer_center import router as developer_center_router
 from backend.developer_center.monitoring import call_log
-from backend.developer_center.registry.api_registry import snapshot_app
+from backend.developer_center.registry.api_registry import (
+    build_request_index,
+    collect_routes,
+    match_request,
+    request_index_size,
+    snapshot_app,
+)
 from backend.services import platform_limits
 
 # 启动时校验通过的数据库结构版本（健康检查返回，便于确认实际运行版本）
@@ -83,11 +89,14 @@ async def lifespan(app: FastAPI):
         db = SessionLocal()
         try:
             stats = snapshot_app(db, app)
+            # 用同一批记录建"请求 → 端点模板"索引：请求期只做一次正则匹配，不解析 AST
+            build_request_index(collect_routes(app))
             print(
                 "[startup] api endpoint snapshot: "
                 f"discovered={stats['discovered']} identities={stats['unique_identities']} "
                 f"paths={stats['unique_paths']} inserted={stats['inserted']} updated={stats['updated']} "
-                f"changed={stats['changed']} removed={stats['removed']} active={stats['active']}"
+                f"changed={stats['changed']} removed={stats['removed']} active={stats['active']} "
+                f"request_index={request_index_size()}"
             )
         except Exception as exc:  # noqa: BLE001 - 注册失败不阻塞启动，但必须在日志里可见
             print(f"[startup] api endpoint snapshot failed: {exc.__class__.__name__}: {exc}")
@@ -218,15 +227,18 @@ async def observability_middleware(request, call_next):
 
     - 只记录元数据（方法 / 路径 / 状态 / 耗时 / 来源）；**不读请求体，不落 Authorization 与 Cookie**；
     - 记录失败只计数 + ERROR 日志，异常时 `finally` 里照样写一条，绝不改变业务响应；
-    - 观测接口自身（/api/v1/developer-center）不记录，避免自我放大。
+    - 观测接口自身（/api/v1/developer-center）不落库，避免自我放大；
+      但 correlation_id 仍然生成并注入 `request.state`，这样这些请求里写的审计也有关联 ID。
     """
     path = request.url.path
     method = request.method.upper()
-    if not call_log.should_record(method, path):
-        return await call_next(request)
-
     correlation_id = call_log.correlation_id_for(request)
     request.state.correlation_id = correlation_id
+    if not call_log.should_record(method, path):
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = correlation_id
+        return response
+
     start = time.perf_counter()
     status_code = 500
     error_type = None
@@ -243,13 +255,17 @@ async def observability_middleware(request, call_next):
         raise
     finally:
         duration_ms = (time.perf_counter() - start) * 1000
+        actor_id = call_log.actor_from_request(request)
         call_log.enqueue(
             correlation_id=correlation_id,
             method=method,
             path=path,
             status_code=status_code,
             duration_ms=duration_ms,
-            actor_id=call_log.actor_from_request(request),
+            actor_id=actor_id,
+            actor_type=call_log.actor_type_of(request, actor_id),
+            endpoint_identity=match_request(method, path),
+            route_class=call_log.classify_path(path),
             client_ip=request.client.host if request.client else None,
             req_bytes=call_log.header_int(request, "content-length"),
             resp_bytes=resp_bytes,

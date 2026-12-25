@@ -1,18 +1,37 @@
-// 开发管理中心（P1）只读接口封装。全部数据来自后端数据库真实记录，不含任何假数据。
+// 开发管理中心（P1）接口封装。全部数据来自后端数据库真实记录，不含任何假数据。
+// 边界：只有查询 + 受控「重新扫描」；不存在 Provider 管理 / 工具执行 / 部署操作等按钮式调用。
 import { apiRequest } from './http'
 
 export interface CenterRegistry {
   endpoint_total: number
   unique_paths: number
+  module_total: number
+  active_total: number
+  inactive_total: number
   removed_total: number
   by_method: Record<string, number>
   by_module: Array<{ module: string; count: number }>
   by_auth: Record<string, number>
+  by_permission_level: Record<string, number>
   unknown_auth: number
   without_frontend: number
   last_snapshot_at: string | null
-  recently_added: Array<{ endpoint_identity: string; path: string; module: string; auth_kind: string; first_seen_at: string | null }>
-  recently_removed: Array<{ endpoint_identity: string; path: string; module: string; updated_at: string | null }>
+  request_index_size: number
+  scan_running: boolean
+  recently_added: Array<{
+    endpoint_identity: string
+    path: string
+    module: string | null
+    auth_kind: string
+    permission_level: string
+    first_seen_at: string | null
+  }>
+  recently_removed: Array<{
+    endpoint_identity: string
+    path: string
+    module: string | null
+    updated_at: string | null
+  }>
 }
 
 export interface CenterCallsSummary {
@@ -21,7 +40,11 @@ export interface CenterCallsSummary {
   avg_duration_ms_24h: number
   slow_24h: number
   slow_threshold_ms: number
+  health_24h: number
   total: number
+  by_actor_type: Record<string, number>
+  linked_to_endpoint_24h: number
+  note: string
 }
 
 export interface CenterAuditSummary {
@@ -33,6 +56,7 @@ export interface CenterAuditSummary {
     target_type: string
     target_ref: string | null
     actor_name: string | null
+    actor_type: string
     result: string
     risk: string
     created_at: string | null
@@ -54,6 +78,7 @@ export interface CenterOverview {
 }
 
 export interface EndpointRow {
+  id: number
   endpoint_identity: string
   method: string
   path: string
@@ -63,28 +88,46 @@ export interface EndpointRow {
   func_name: string | null
   summary: string | null
   auth_kind: string
+  auth_type: string | null
+  permission_level: string
   permission_source: string
+  discovery_source: string | null
   has_frontend_page: boolean | null
   status: string
+  is_active: boolean
   first_seen_at: string | null
   last_seen_at: string | null
 }
 
 export interface EndpointDetail extends EndpointRow {
   tags: string[]
-  calls: { total: number; last_24h: number }
+  metadata: Record<string, unknown> | null
+  calls: { total: number; last_24h: number; errors: number; avg_duration_ms: number }
   note: string
+}
+
+export interface ModuleRow {
+  module: string
+  endpoint_total: number
+  unique_paths: number
+  by_method: Record<string, number>
+  by_permission_level: Record<string, number>
 }
 
 export interface CallRow {
   call_id: string
   correlation_id: string
+  endpoint_identity: string | null
+  endpoint_id: number | null
   method: string
   path: string
+  route_class: string | null
   status_code: number
   ok: boolean
+  success: boolean
   duration_ms: number
   actor_id: string | null
+  actor_type: string | null
   client_ip: string | null
   req_bytes: number | null
   resp_bytes: number | null
@@ -96,6 +139,7 @@ export interface AuditRow {
   audit_id: string
   actor_id: string | null
   actor_name: string | null
+  actor_type: string
   action: string
   target_type: string
   target_ref: string | null
@@ -103,8 +147,26 @@ export interface AuditRow {
   after: Record<string, unknown> | null
   result: string
   risk: string
+  source_ip: string | null
   correlation_id: string | null
   created_at: string | null
+}
+
+export interface ScanResult {
+  ok: boolean
+  source: string
+  duration_ms: number
+  scanned_at?: string
+  discovered?: number
+  unique_identities?: number
+  unique_paths?: number
+  inserted?: number
+  updated?: number
+  refreshed?: number
+  changed?: number
+  removed?: number
+  active?: number
+  error?: string
 }
 
 export interface Paged<T> {
@@ -129,18 +191,24 @@ export function listDeveloperEndpoints(params: {
   method?: string
   module?: string
   authKind?: string
+  permissionLevel?: string
   status?: string
   q?: string
+  orderBy?: string
+  order?: string
   limit?: number
   offset?: number
-}): Promise<Paged<EndpointRow>> {
-  return apiRequest<Paged<EndpointRow>>(
+}): Promise<Paged<EndpointRow> & { note: string }> {
+  return apiRequest<Paged<EndpointRow> & { note: string }>(
     `/developer-center/endpoints${qs({
       method: params.method,
       module: params.module,
       auth_kind: params.authKind,
+      permission_level: params.permissionLevel,
       status: params.status,
       q: params.q,
+      order_by: params.orderBy,
+      order: params.order,
       limit: params.limit,
       offset: params.offset,
     })}`,
@@ -151,18 +219,35 @@ export function getDeveloperEndpoint(identity: string): Promise<EndpointDetail> 
   return apiRequest<EndpointDetail>(`/developer-center/endpoints/${encodeURIComponent(identity)}`)
 }
 
+export function listDeveloperModules(includeInactive = false): Promise<{
+  total_modules: number
+  include_inactive: boolean
+  items: ModuleRow[]
+  note: string
+}> {
+  return apiRequest(`/developer-center/modules${qs({ include_inactive: includeInactive })}`)
+}
+
+export function scanDeveloperEndpoints(): Promise<ScanResult> {
+  return apiRequest<ScanResult>('/developer-center/endpoints/scan', { method: 'POST' })
+}
+
 export function listDeveloperCalls(params: {
   method?: string
   onlyErrors?: boolean
   path?: string
+  routeClass?: string
+  actorType?: string
   limit?: number
   offset?: number
-}): Promise<Paged<CallRow> & { privacy_note: string }> {
-  return apiRequest<Paged<CallRow> & { privacy_note: string }>(
+}): Promise<Paged<CallRow> & { privacy_note: string; queue: Record<string, number> }> {
+  return apiRequest<Paged<CallRow> & { privacy_note: string; queue: Record<string, number> }>(
     `/developer-center/calls${qs({
       method: params.method,
       only_errors: params.onlyErrors ? 'true' : undefined,
       path: params.path,
+      route_class: params.routeClass,
+      actor_type: params.actorType,
       limit: params.limit,
       offset: params.offset,
     })}`,
@@ -172,13 +257,15 @@ export function listDeveloperCalls(params: {
 export function listDeveloperAudit(params: {
   action?: string
   result?: string
+  actorType?: string
   limit?: number
   offset?: number
-}): Promise<Paged<AuditRow> & { retention_note: string }> {
-  return apiRequest<Paged<AuditRow> & { retention_note: string }>(
+}): Promise<Paged<AuditRow> & { retention_note: string; write_failures: number }> {
+  return apiRequest<Paged<AuditRow> & { retention_note: string; write_failures: number }>(
     `/developer-center/audit${qs({
       action: params.action,
       result: params.result,
+      actor_type: params.actorType,
       limit: params.limit,
       offset: params.offset,
     })}`,

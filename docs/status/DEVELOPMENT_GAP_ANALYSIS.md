@@ -565,3 +565,14 @@
 | 仍缺（按影响排序） | ① Provider 接入（OpenAI 兼容 + 本机 LLM.CC）与模型管理；② 工具管理 / 工作流 / 实时监控整合 / 防御中心 / 网络与服务中心 / 系统配置只读视图 / 自动化测试 / 运行诊断 / 部署管理 / 外部项目（10 项）；③ 审计写入失败的独立告警通道；④ 6 个前端占位页；⑤ 主 API 仍无限流、无登录失败锁定 | 下一步按拍板口径进 P2（Provider 生命周期），不跳阶段 |
 | 基线数字 | 后端 **289 passed**（274.24s）；前端 **44 passed / 7 files**（144.76s）、`tsc --noEmit` exit 0、`npm run build` 43.75s；head `0020`；**41 张表**；**148 方法级端点 / 124 唯一路径**；矩阵 59 项 47.6%（九大子系统行未变，故总体未变） | 数字全部来自本轮真实执行；矩阵由官方 `progress.parse_matrix(Path(...))` 复算，0 告警 |
 
+### 12.15 第十三批次后的差距变化（2026-12-25，开发管理中心 P1 第二轮：八批次对齐）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 迁移 | `0021_developer_center_alignment`（down_revision `0020`）只做增量加列 + 回填：`api_endpoints` 24 列、`api_calls` 18 列、`audit_log` 15 列；真库 `upgrade` + `verify` 通过（前备份 `test_database.db.bak-20261225100657`），副本库实测 0020→0021 加列回填→重复 upgrade→downgrade 回 0020（新列消失、旧列保留）→再 upgrade 恢复 | 上一轮"字段与设计清单有差异"的缺口补齐；`0020` 未重写，历史迁移链保持线性 |
+| 端点注册 | 启动快照 **150 方法级 / 126 唯一路径 / 150 identity**（developer-center 自身由 5 条增到 7 条，即 +2）；权限等级 SUPERUSER 17 / ADMIN 28 / AUTHENTICATED 94 / DEVICE_TOKEN 3 / PUBLIC 8 / UNKNOWN 0；新增请求匹配索引（`request_index=150`）与 `rescan()`；临时路由增删实测可发现、可标失效；连续 3 次重启 `inserted=0 updated=0 removed=0 active=150` | 从"启动时算完就够用"到"请求期按索引匹配 + 可手动重扫"；扫描不授予任何调用权限 |
+| 调用观测 | `classify_path` 把静态资源/健康检查单列（`route_class`），`actor_type_of` 区分 user/device/anonymous，`endpoint_identity`/`endpoint_id` 关联到具体端点；中间件先把 `correlation_id` 写入 `request.state`，使 developer-center 自身虽不落库但内部审计仍有关联 ID | 上一轮"调用记录无法归属到端点/调用方类型"的缺口补齐；进程被强杀最多丢最后一批（≤200 条或 ≤0.5s）的取舍仍在 |
+| 管理审计 | `write_audit(request=...)` 自动补 `correlation_id` + 直连 `source_ip`（不解析 `X-Forwarded-For`）；新增 `PUT /tools/{ref}` 启停审计（前后 4 项 + 启停变化 risk=high）；脱敏从"子串匹配"改为"整名/后缀/前缀"判定，修掉 `authorization_requirement` 被误 `[REDACTED]` 的问题 | 审计覆盖从 4 类增到 5 类 + 扫描自审计；"独立告警通道"仍缺（只有计数 + ERROR 日志 + 总览/接口暴露） |
+| Developer Center | 后端 7 条（新增 `GET /modules`、`POST /endpoints/scan`，前者按 Python 模块聚合含 by_method/by_permission_level，后者带 `get_current_admin_user` + `threading.Lock` + 自审计 + 失败 500）；`overview` 补 `active_total`/`inactive_total`/`module_total`/`by_permission_level`/`request_index_size`/`scan_running`/`slow_24h`/`health_24h`/`by_actor_type`/`linked_to_endpoint_24h`；前端 `/developer-center` 变 5 Tab + 手动扫描 Popconfirm + 权限等级/认证类型/状态/调用方类型列 | 前端从"只能看"到"能触发受控重扫并看到结果"；仍无 Provider/工具执行/工作流执行等按钮 |
+| 基线数字 | 后端 **295 passed**（300.88s）；前端 **46 passed / 7 files**（132.42s）、`tsc --noEmit` exit 0、`npm run build` 27.64s；head **`0021`**；41 张表；**150 方法级端点 / 126 唯一路径**；真机验收 30 checks PASS；矩阵 59 项 47.6%（0 告警） | 数字全部来自本轮真实执行；曾出现 31 failed（工具启停测试污染真实 `attack_tools.enabled`），已改为专用临时工具并还原，复跑全绿 |
+

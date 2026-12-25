@@ -1,256 +1,246 @@
 {
-  "collected_at": "2026-12-25T01:19:39.419995+00:00",
+  "collected_at": "2026-12-25T02:18:57.145626+00:00",
   "base_url": "http://127.0.0.1:8011",
   "actor": "dev-admin",
+  "observer": "dev-observer",
   "steps": [
     {
       "step": "health",
-      "status": 200,
-      "body": {
-        "status": "ok",
-        "database": "ok",
-        "schema_revision": "0020_developer_center_core"
-      }
+      "status": 200
     },
     {
       "step": "overview",
       "status": 200,
-      "body": {
-        "generated_at": "2026-12-25T01:19:40.055984+00:00",
-        "registry": {
-          "endpoint_total": 148,
-          "unique_paths": 124,
-          "removed_total": 0,
-          "by_method": {
-            "DELETE": 3,
-            "GET": 80,
-            "PATCH": 3,
-            "POST": 56,
-            "PUT": 6
+      "registry": {
+        "endpoint_total": 150,
+        "unique_paths": 126,
+        "module_total": 22,
+        "active_total": 150,
+        "inactive_total": 0,
+        "removed_total": 0,
+        "by_method": {
+          "DELETE": 3,
+          "GET": 81,
+          "PATCH": 3,
+          "POST": 57,
+          "PUT": 6
+        },
+        "by_module": [
+          {
+            "module": "backend.api.v1.tasks",
+            "count": 20
           },
-          "by_module": [
-            {
-              "module": "backend.api.v1.tasks",
-              "count": 20
-            },
-            {
-              "module": "backend.api.v1.redteam",
-              "count": 15
-            },
-            {
-              "module": "backend.api.v1.environments",
-              "count": 14
-            },
-            {
-              "module": "backend.api.v1.admin",
-              "count": 9
-            },
-            {
-              "module": "backend.api.v1.projects",
-              "count": 8
-            },
-            {
-              "module": "backend.api.v1.egress",
-              "count": 8
-            },
-            {
-              "module": "backend.api.v1.credentials",
-              "count": 7
-            },
-            {
-              "module": "backend.api.v1.operation_modes",
-              "count": 6
-            },
-            {
-              "module": "backend.api.v1.crawler",
-              "count": 6
-            },
-            {
-              "module": "backend.api.v1.content_match",
-              "count": 6
-            },
-            {
-              "module": "backend.api.v1.analysis",
-              "count": 6
-            },
-            {
-              "module": "backend.api.v1.tool_intake",
-              "count": 5
-            },
-            {
-              "module": "backend.api.v1.scenarios",
-              "count": 5
-            },
-            {
-              "module": "backend.api.v1.developer_center",
-              "count": 5
-            },
-            {
-              "module": "backend.api.v1.tools",
-              "count": 4
-            },
-            {
-              "module": "backend.api.v1.reports",
-              "count": 4
-            },
-            {
-              "module": "backend.api.v1.evidence",
-              "count": 4
-            },
-            {
-              "module": "backend.api.v1.capabilities",
-              "count": 4
-            },
-            {
-              "module": "backend.api.v1.auth",
-              "count": 4
-            },
-            {
-              "module": "backend.main",
-              "count": 3
-            },
-            {
-              "module": "backend.api.v1.attack_tools",
-              "count": 3
-            },
-            {
-              "module": "backend.api.v1.events",
-              "count": 2
-            }
-          ],
-          "by_auth": {
-            "admin": 26,
-            "device_token": 3,
-            "public": 8,
-            "superuser": 17,
-            "user": 94
+          {
+            "module": "backend.api.v1.redteam",
+            "count": 15
           },
-          "unknown_auth": 0,
-          "without_frontend": 94,
-          "last_snapshot_at": "2026-12-25T01:19:21.395143",
-          "recently_added": [
-            {
-              "endpoint_identity": "GET /api/v1/admin/dashboard",
-              "path": "/api/v1/admin/dashboard",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "user",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "GET /api/v1/admin/limits",
-              "path": "/api/v1/admin/limits",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "PATCH /api/v1/admin/limits",
-              "path": "/api/v1/admin/limits",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "POST /api/v1/admin/limits/reset",
-              "path": "/api/v1/admin/limits/reset",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "GET /api/v1/admin/permissions",
-              "path": "/api/v1/admin/permissions",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "GET /api/v1/admin/system",
-              "path": "/api/v1/admin/system",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "user",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "GET /api/v1/admin/users",
-              "path": "/api/v1/admin/users",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "POST /api/v1/admin/users",
-              "path": "/api/v1/admin/users",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "PATCH /api/v1/admin/users/{}",
-              "path": "/api/v1/admin/users/{username}",
-              "module": "backend.api.v1.admin",
-              "auth_kind": "superuser",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            },
-            {
-              "endpoint_identity": "GET /api/v1/analysis/inputs",
-              "path": "/api/v1/analysis/inputs",
-              "module": "backend.api.v1.analysis",
-              "auth_kind": "user",
-              "first_seen_at": "2026-12-25T01:09:27.222757"
-            }
-          ],
-          "recently_removed": []
+          {
+            "module": "backend.api.v1.environments",
+            "count": 14
+          },
+          {
+            "module": "backend.api.v1.admin",
+            "count": 9
+          },
+          {
+            "module": "backend.api.v1.projects",
+            "count": 8
+          },
+          {
+            "module": "backend.api.v1.egress",
+            "count": 8
+          },
+          {
+            "module": "backend.api.v1.developer_center",
+            "count": 7
+          },
+          {
+            "module": "backend.api.v1.credentials",
+            "count": 7
+          },
+          {
+            "module": "backend.api.v1.operation_modes",
+            "count": 6
+          },
+          {
+            "module": "backend.api.v1.crawler",
+            "count": 6
+          },
+          {
+            "module": "backend.api.v1.content_match",
+            "count": 6
+          },
+          {
+            "module": "backend.api.v1.analysis",
+            "count": 6
+          },
+          {
+            "module": "backend.api.v1.tool_intake",
+            "count": 5
+          },
+          {
+            "module": "backend.api.v1.scenarios",
+            "count": 5
+          },
+          {
+            "module": "backend.api.v1.tools",
+            "count": 4
+          },
+          {
+            "module": "backend.api.v1.reports",
+            "count": 4
+          },
+          {
+            "module": "backend.api.v1.evidence",
+            "count": 4
+          },
+          {
+            "module": "backend.api.v1.capabilities",
+            "count": 4
+          },
+          {
+            "module": "backend.api.v1.auth",
+            "count": 4
+          },
+          {
+            "module": "backend.main",
+            "count": 3
+          },
+          {
+            "module": "backend.api.v1.attack_tools",
+            "count": 3
+          },
+          {
+            "module": "backend.api.v1.events",
+            "count": 2
+          }
+        ],
+        "by_auth": {
+          "admin": 28,
+          "device_token": 3,
+          "public": 8,
+          "superuser": 17,
+          "user": 94
         },
-        "calls": {
-          "recent_24h": 0,
-          "errors_24h": 0,
-          "avg_duration_ms_24h": 0.0,
-          "slow_24h": 0,
-          "slow_threshold_ms": 1000,
-          "total": 0
+        "by_permission_level": {
+          "ADMIN": 28,
+          "AUTHENTICATED": 94,
+          "DEVICE_TOKEN": 3,
+          "PUBLIC": 8,
+          "SUPERUSER": 17
         },
-        "audit": {
-          "recent_24h": 0,
-          "total": 0,
-          "last": []
+        "unknown_auth": 0,
+        "without_frontend": 95,
+        "last_snapshot_at": "2026-12-25T02:18:40.099109",
+        "request_index_size": 150,
+        "scan_running": false,
+        "recently_added": [
+          {
+            "endpoint_identity": "POST /api/v1/developer-center/endpoints/scan",
+            "path": "/api/v1/developer-center/endpoints/scan",
+            "module": "backend.api.v1.developer_center",
+            "auth_kind": "admin",
+            "permission_level": "ADMIN",
+            "first_seen_at": "2026-12-25T02:17:09.105289"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/developer-center/modules",
+            "path": "/api/v1/developer-center/modules",
+            "module": "backend.api.v1.developer_center",
+            "auth_kind": "admin",
+            "permission_level": "ADMIN",
+            "first_seen_at": "2026-12-25T02:17:09.105289"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/admin/dashboard",
+            "path": "/api/v1/admin/dashboard",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "user",
+            "permission_level": "AUTHENTICATED",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/admin/limits",
+            "path": "/api/v1/admin/limits",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "PATCH /api/v1/admin/limits",
+            "path": "/api/v1/admin/limits",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "POST /api/v1/admin/limits/reset",
+            "path": "/api/v1/admin/limits/reset",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/admin/permissions",
+            "path": "/api/v1/admin/permissions",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/admin/system",
+            "path": "/api/v1/admin/system",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "user",
+            "permission_level": "AUTHENTICATED",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "GET /api/v1/admin/users",
+            "path": "/api/v1/admin/users",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          },
+          {
+            "endpoint_identity": "POST /api/v1/admin/users",
+            "path": "/api/v1/admin/users",
+            "module": "backend.api.v1.admin",
+            "auth_kind": "superuser",
+            "permission_level": "SUPERUSER",
+            "first_seen_at": "2026-12-25T01:09:27.222757"
+          }
+        ],
+        "recently_removed": []
+      },
+      "calls": {
+        "recent_24h": 120,
+        "errors_24h": 3,
+        "avg_duration_ms_24h": 55.93,
+        "slow_24h": 0,
+        "slow_threshold_ms": 1000,
+        "health_24h": 0,
+        "total": 120,
+        "by_actor_type": {
+          "anonymous": 2,
+          "user": 118
         },
-        "observability": {
-          "call_writes_enabled": true,
-          "call_write_failures": 0,
-          "audit_write_failures": 0,
-          "note": "写入失败只计数并记录 ERROR 日志，不会改变业务响应；失败数在此暴露，不静默丢弃。"
-        },
-        "capabilities": {
-          "implemented": [
-            "overview",
-            "endpoints",
-            "calls",
-            "audit"
-          ],
-          "not_implemented": [
-            "providers",
-            "tools",
-            "workflows",
-            "monitoring",
-            "security_center",
-            "network_services",
-            "system_config",
-            "automation_tests",
-            "runtime_diagnostics",
-            "deploy_management",
-            "external_projects"
-          ],
-          "note": "P1 只读阶段：仅端点/调用/审计有真实数据源；Provider、工具、工作流、部署操作尚未实现。"
-        }
+        "linked_to_endpoint_24h": 0,
+        "note": "统计口径：route_class=api 才计入请求数与错误率；health/static 单列，不与业务混算。"
       }
     },
     {
       "step": "endpoints(limit=3)",
       "status": 200,
-      "total": 148,
-      "items": [
+      "total": 150,
+      "sample": [
         {
+          "id": "c4e64f88-4352-46ed-9ebd-5344c3b26120",
           "endpoint_identity": "GET /api/v1/admin/dashboard",
           "method": "GET",
           "path": "/api/v1/admin/dashboard",
@@ -260,13 +250,18 @@
           "func_name": "admin_dashboard",
           "summary": "管理员首页聚合（观察用户也可读取，只读）。",
           "auth_kind": "user",
+          "auth_type": "jwt",
+          "permission_level": "AUTHENTICATED",
           "permission_source": "depends",
+          "discovery_source": "startup_scan",
           "has_frontend_page": true,
           "status": "active",
+          "is_active": true,
           "first_seen_at": "2026-12-25T01:09:27.222757",
-          "last_seen_at": "2026-12-25T01:19:21.395143"
+          "last_seen_at": "2026-12-25T02:18:40.099109"
         },
         {
+          "id": "9df85563-f331-4951-ab73-ccf23f3a2225",
           "endpoint_identity": "GET /api/v1/admin/limits",
           "method": "GET",
           "path": "/api/v1/admin/limits",
@@ -276,13 +271,18 @@
           "func_name": "get_limits",
           "summary": "限制清单：当前值、默认值、来源（db/default）、最后修改人。",
           "auth_kind": "superuser",
+          "auth_type": "jwt",
+          "permission_level": "SUPERUSER",
           "permission_source": "mixed",
+          "discovery_source": "startup_scan",
           "has_frontend_page": false,
           "status": "active",
+          "is_active": true,
           "first_seen_at": "2026-12-25T01:09:27.222757",
-          "last_seen_at": "2026-12-25T01:19:21.395143"
+          "last_seen_at": "2026-12-25T02:18:40.099109"
         },
         {
+          "id": "44115043-dc30-4e2d-9868-08c8c401bcd5",
           "endpoint_identity": "PATCH /api/v1/admin/limits",
           "method": "PATCH",
           "path": "/api/v1/admin/limits",
@@ -292,116 +292,356 @@
           "func_name": "update_limits",
           "summary": "设置限制：写进去立即生效（下一次请求就按新值判定）。",
           "auth_kind": "superuser",
+          "auth_type": "jwt",
+          "permission_level": "SUPERUSER",
           "permission_source": "mixed",
+          "discovery_source": "startup_scan",
           "has_frontend_page": true,
           "status": "active",
+          "is_active": true,
           "first_seen_at": "2026-12-25T01:09:27.222757",
-          "last_seen_at": "2026-12-25T01:19:21.395143"
+          "last_seen_at": "2026-12-25T02:18:40.099109"
         }
       ]
     },
     {
+      "step": "modules",
+      "status": 200,
+      "total_modules": 22,
+      "sum_endpoints": 150
+    },
+    {
+      "step": "scan x2",
+      "status": [
+        200,
+        200
+      ],
+      "first": {
+        "discovered": 150,
+        "unique_identities": 150,
+        "unique_paths": 126,
+        "inserted": 0,
+        "updated": 0,
+        "refreshed": 150,
+        "changed": 0,
+        "removed": 0,
+        "active": 150,
+        "discovery_source": "manual_scan",
+        "ok": true,
+        "source": "manual_scan",
+        "duration_ms": 155.03,
+        "scanned_at": "2026-12-25T02:18:58.203643+00:00"
+      },
+      "second": {
+        "discovered": 150,
+        "unique_identities": 150,
+        "unique_paths": 126,
+        "inserted": 0,
+        "updated": 0,
+        "refreshed": 150,
+        "changed": 0,
+        "removed": 0,
+        "active": 150,
+        "discovery_source": "manual_scan",
+        "ok": true,
+        "source": "manual_scan",
+        "duration_ms": 235.16,
+        "scanned_at": "2026-12-25T02:18:58.471587+00:00"
+      }
+    },
+    {
       "step": "admin.get_limits",
       "status": 200,
-      "x_request_id": "p1-acceptance-read"
+      "x_request_id": "p1b-accept-read"
+    },
+    {
+      "step": "admin.get_limits(anon)",
+      "status": 401
     },
     {
       "step": "admin.patch_limits(same-value)",
       "status": 200
     },
     {
+      "step": "tools.put(same-value)",
+      "status": 200,
+      "tool_ref": "TOOL-AUTHZ-001"
+    },
+    {
       "step": "calls(limit=5)",
       "status": 200,
-      "body": {
-        "total": 2,
-        "limit": 5,
-        "offset": 0,
-        "items": [
-          {
-            "call_id": "CALL-8864F24B2EF841FF",
-            "correlation_id": "930c9c98cd4a42cf8005be73e6bc8f3a",
-            "method": "PATCH",
-            "path": "/api/v1/admin/limits",
-            "status_code": 200,
-            "ok": true,
-            "duration_ms": 45.51,
-            "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
-            "client_ip": "127.0.0.1",
-            "req_bytes": 42,
-            "resp_bytes": 1639,
-            "error_type": null,
-            "created_at": "2026-12-25T01:19:40.157382"
-          },
-          {
-            "call_id": "CALL-BED0CEB644A34AA1",
-            "correlation_id": "p1-acceptance-read",
-            "method": "GET",
-            "path": "/api/v1/admin/limits",
-            "status_code": 200,
-            "ok": true,
-            "duration_ms": 8.21,
-            "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
-            "client_ip": "127.0.0.1",
-            "req_bytes": null,
-            "resp_bytes": 1395,
-            "error_type": null,
-            "created_at": "2026-12-25T01:19:40.085150"
-          }
-        ],
-        "privacy_note": "只记录方法与状态与耗时等元数据；不记录请求体、Authorization、Cookie 或任何密钥。"
+      "queue": {
+        "written": 5,
+        "failed": 0,
+        "dropped": 0,
+        "queued": 0
       }
     },
     {
       "step": "audit(limit=5)",
-      "status": 200,
-      "body": {
-        "total": 1,
-        "limit": 5,
-        "offset": 0,
-        "items": [
-          {
-            "audit_id": "AUD-97BCE8D62E294ADA",
-            "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
-            "actor_name": "dev-admin",
-            "action": "limits.update",
-            "target_type": "platform_limits",
-            "target_ref": "maintenance.read_only",
-            "before": {
-              "maintenance.read_only": false
-            },
-            "after": {
-              "maintenance.read_only": false
-            },
-            "result": "success",
-            "risk": "high",
-            "correlation_id": "930c9c98cd4a42cf8005be73e6bc8f3a",
-            "created_at": "2026-12-25T01:19:40.138472"
-          }
-        ],
-        "retention_note": "审计记录只追加；普通管理员无修改/删除接口，保留策略由部署侧统一执行。"
-      }
-    },
-    {
-      "step": "overview(after)",
-      "status": 200,
-      "counters": {
-        "registry": 148,
-        "unique_paths": 124,
-        "calls_total": 2,
-        "audit_total": 1,
-        "call_write_failures": 0,
-        "audit_write_failures": 0
-      }
+      "status": 200
     }
   ],
-  "checks": {
-    "endpoint_total_is_148": true,
-    "unique_paths_is_124": true,
-    "no_unknown_auth": true,
-    "x_request_id_echoed": true,
-    "call_rows_present": true,
-    "audit_rows_present": true,
-    "no_write_failures": true
+  "db_facts": {
+    "migration_head": "0021_developer_center_alignment",
+    "endpoint_cols": [
+      "auth_kind",
+      "auth_type",
+      "created_at",
+      "discovery_source",
+      "endpoint_identity",
+      "file_path",
+      "first_seen_at",
+      "func_name",
+      "has_frontend_page",
+      "id",
+      "is_active",
+      "last_seen_at",
+      "metadata_json",
+      "method",
+      "module",
+      "normalized_path",
+      "path",
+      "permission_level",
+      "permission_source",
+      "route_hash",
+      "status",
+      "summary",
+      "tags",
+      "updated_at"
+    ],
+    "call_cols": [
+      "actor_id",
+      "actor_type",
+      "call_id",
+      "client_ip",
+      "correlation_id",
+      "created_at",
+      "duration_ms",
+      "endpoint_id",
+      "endpoint_identity",
+      "error_type",
+      "id",
+      "method",
+      "ok",
+      "path",
+      "req_bytes",
+      "resp_bytes",
+      "route_class",
+      "status_code"
+    ],
+    "audit_cols": [
+      "action",
+      "actor_id",
+      "actor_name",
+      "actor_type",
+      "after_json",
+      "audit_id",
+      "before_json",
+      "correlation_id",
+      "created_at",
+      "id",
+      "result",
+      "risk",
+      "source_ip",
+      "target_ref",
+      "target_type"
+    ],
+    "endpoints_total": 150,
+    "endpoints_active": 150,
+    "endpoints_inactive": 0,
+    "unique_paths": 126,
+    "modules": 22,
+    "duplicate_identities": 0,
+    "bad_identity": 0,
+    "null_permission_level": 0,
+    "permission_levels": [
+      {
+        "level": "ADMIN",
+        "count": 28
+      },
+      {
+        "level": "AUTHENTICATED",
+        "count": 94
+      },
+      {
+        "level": "DEVICE_TOKEN",
+        "count": 3
+      },
+      {
+        "level": "PUBLIC",
+        "count": 8
+      },
+      {
+        "level": "SUPERUSER",
+        "count": 17
+      }
+    ],
+    "calls_total": 125,
+    "calls_linked": 5,
+    "audit_total": 5
   },
+  "observed": {
+    "read_call_row": {
+      "method": "GET",
+      "path": "/api/v1/admin/limits",
+      "status_code": 200,
+      "ok": true,
+      "duration_ms": 6.31,
+      "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
+      "actor_type": "user",
+      "route_class": "api",
+      "endpoint_identity": "GET /api/v1/admin/limits",
+      "endpoint_id": "9df85563-f331-4951-ab73-ccf23f3a2225"
+    },
+    "anon_call_row": {
+      "method": "GET",
+      "path": "/api/v1/admin/limits",
+      "status_code": 401,
+      "ok": false,
+      "duration_ms": 4.76,
+      "actor_id": null,
+      "actor_type": "anonymous",
+      "route_class": "api",
+      "endpoint_identity": "GET /api/v1/admin/limits",
+      "endpoint_id": "9df85563-f331-4951-ab73-ccf23f3a2225"
+    },
+    "dc_call_row": null,
+    "limits_audit": {
+      "audit_id": "AUD-A4731A05A89A4CC4",
+      "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
+      "actor_type": "user",
+      "action": "limits.update",
+      "target_type": "platform_limits",
+      "target_ref": "maintenance.read_only",
+      "result": "success",
+      "risk": "high",
+      "source_ip": "127.0.0.1",
+      "correlation_id": "dc1e28f32f1e44448e1551f56c140e39",
+      "before_keys": [
+        "maintenance.read_only"
+      ],
+      "after_keys": [
+        "maintenance.read_only"
+      ],
+      "has_redaction": false
+    },
+    "tool_audit": {
+      "audit_id": "AUD-25CC216913C54840",
+      "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
+      "actor_type": "user",
+      "action": "tool.update",
+      "target_type": "test_tool",
+      "target_ref": "TOOL-AUTHZ-001",
+      "result": "success",
+      "risk": "medium",
+      "source_ip": "127.0.0.1",
+      "correlation_id": "5007b2083b0a48caa10b908126fe7c67",
+      "before_keys": [
+        "authorization_requirement",
+        "enabled",
+        "execution_status",
+        "timeout_seconds"
+      ],
+      "after_keys": [
+        "authorization_requirement",
+        "enabled",
+        "execution_status",
+        "timeout_seconds"
+      ],
+      "has_redaction": true
+    },
+    "scan_audit": {
+      "audit_id": "AUD-A7FEEE3E66594AFA",
+      "actor_id": "b849bb19-52eb-4c0d-b7b4-92d840f0b97f",
+      "actor_type": "user",
+      "action": "developer_center.scan",
+      "target_type": "api_registry",
+      "target_ref": "endpoints",
+      "result": "success",
+      "risk": "low",
+      "source_ip": "127.0.0.1",
+      "correlation_id": "8768bcff2b96458889454d52915a276f",
+      "before_keys": [],
+      "after_keys": [
+        "active",
+        "discovered",
+        "duration_ms",
+        "inserted",
+        "ok",
+        "removed"
+      ],
+      "has_redaction": false
+    },
+    "startup_snapshots": [
+      {
+        "discovered": 150,
+        "identities": 150,
+        "paths": 126,
+        "inserted": 0,
+        "updated": 0,
+        "changed": 0,
+        "removed": 0,
+        "active": 150
+      },
+      {
+        "discovered": 150,
+        "identities": 150,
+        "paths": 126,
+        "inserted": 0,
+        "updated": 0,
+        "changed": 0,
+        "removed": 0,
+        "active": 150
+      },
+      {
+        "discovered": 150,
+        "identities": 150,
+        "paths": 126,
+        "inserted": 0,
+        "updated": 0,
+        "changed": 0,
+        "removed": 0,
+        "active": 150
+      }
+    ],
+    "observer_status": {
+      "modules": 403,
+      "scan": 403
+    }
+  },
+  "checks": {
+    "migration_head_is_0021": true,
+    "endpoint_new_cols_present": true,
+    "call_new_cols_present": true,
+    "audit_new_cols_present": true,
+    "overview_matches_db": true,
+    "identity_unique": true,
+    "identity_is_method_plus_path": true,
+    "endpoint_total_gt_unique_paths": true,
+    "permission_level_populated": true,
+    "permission_level_enum_only": true,
+    "modules_sum_equals_total": true,
+    "modules_count_matches": true,
+    "scan_ok_twice": true,
+    "scan_idempotent": true,
+    "scan_and_modules_forbidden_for_observer": true,
+    "scan_audited": true,
+    "x_request_id_echoed": true,
+    "call_row_recorded": true,
+    "call_row_actor_type_user": true,
+    "call_row_route_class_api": true,
+    "call_row_linked_endpoint": true,
+    "anon_call_recorded_as_anonymous": true,
+    "developer_center_not_recorded": true,
+    "limits_audit_present": true,
+    "limits_audit_has_request_context": true,
+    "limits_audit_actor_is_user": true,
+    "tool_audit_present": true,
+    "tool_audit_has_before_after": true,
+    "no_write_failures": true,
+    "restarts_idempotent": true
+  },
+  "failed_checks": [],
   "result": "PASS"
 }
