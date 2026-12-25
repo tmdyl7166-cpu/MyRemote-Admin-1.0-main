@@ -18,6 +18,8 @@ from sqlalchemy import (
     JSON,
     ForeignKey,
     UniqueConstraint,
+    Index,
+    text,
     func,
 )
 from sqlalchemy.orm import relationship
@@ -1282,3 +1284,295 @@ class ProjectSourceScans(Base):
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# --- Alembic 迁移 0028：统一发现项（TASK-FIND-001）---
+
+class Findings(Base):
+    """统一发现项（迁移 0028）
+
+    设计约束：
+
+    - `project_id` **NOT NULL**：每条发现项必须有项目归属，跨项目读取在 SQL 层
+      就被 `AuthzContext.scope_query` 收住，不依赖"反查任务再判断"；
+    - `fingerprint` UNIQUE = `sha256(project_id|tool_key|kind|subject)`：同一项目、
+      同一工具、同一对象、同一类型只保留一行；重复出现只累加 `occurrences` 与
+      `last_seen_at`，并追加 `finding_events(reproduced)`；
+    - `status` 是**处置生命周期**（open / triaged / accepted / fixed / verified /
+      ignored / false_positive），与执行状态（executed / failed / blocked）无关：
+      执行失败不产生发现项，也不改变发现项状态；
+    - `evidence_ids` 只存 `evidence_records.evidence_id` 引用，不复制文件内容。
+    """
+
+    __tablename__ = "findings"
+    __table_args__ = (
+        UniqueConstraint("finding_id", name="uq_finding_business_id"),
+        UniqueConstraint("fingerprint", name="uq_finding_fingerprint"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    finding_id = Column(String(32), nullable=False, unique=True, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    environment_id = Column(String, nullable=True)
+    target_id = Column(String(64), nullable=True, index=True)
+    task_id = Column(String, ForeignKey("test_tasks.id", ondelete="SET NULL"), nullable=True)
+    execution_id = Column(String(50), nullable=True, index=True)
+    tool_key = Column(String(64), nullable=False, index=True)
+    tool_version = Column(String(64), nullable=True)
+    fingerprint = Column(String(64), nullable=False, unique=True)
+    kind = Column(String(64), nullable=False)
+    title = Column(String(200), nullable=False)
+    severity = Column(String(16), nullable=False, default="info", index=True)
+    status = Column(String(24), nullable=False, default="open", index=True)
+    subject = Column(String(300), nullable=True)
+    detail = Column(Text, nullable=True)
+    recommendation = Column(Text, nullable=True)
+    occurrences = Column(Integer, nullable=False, default=1)
+    first_seen_at = Column(DateTime, default=_utcnow, nullable=False)
+    last_seen_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    resolved_at = Column(DateTime, nullable=True)
+    verified_at = Column(DateTime, nullable=True)
+    assignee_id = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    resolution_note = Column(Text, nullable=True)
+    ignored_reason = Column(Text, nullable=True)
+    evidence_ids = Column(JSON, nullable=True)
+    source = Column(String(32), nullable=False, default="execution")
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class FindingEvents(Base):
+    """发现项历史（迁移 0028）：只追加，不删除
+
+    `event_type`：created / reproduced / status_changed / assigned / evidence_linked。
+    `from_status` → `to_status` 让每次状态变化可回溯（谁、什么时候、为什么）。
+    """
+
+    __tablename__ = "finding_events"
+    __table_args__ = (UniqueConstraint("event_id", name="uq_finding_event_id"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    finding_pk = Column(
+        String, ForeignKey("findings.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_id = Column(String(32), nullable=False, unique=True)
+    event_type = Column(String(32), nullable=False)
+    from_status = Column(String(24), nullable=True)
+    to_status = Column(String(24), nullable=True)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(64), nullable=True)
+    note = Column(Text, nullable=True)
+    payload = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class ToolHealthChecks(Base):
+    """工具健康检查历史（迁移 0029）：只追加
+
+    一次检查一行，记录当时的真实探测结果与相对上一次的差异（`changes`）。
+    `ready` 只在六阶段 ①–⑤ 全部通过时为 True；缺安装、缺适配器、环境不兼容都要如实写。
+    """
+
+    __tablename__ = "tool_health_checks"
+    __table_args__ = (
+        UniqueConstraint("check_ref", name="uq_tool_health_check_ref"),
+        Index("ix_tool_health_checks_tool_created", "tool_key", "created_at"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    check_ref = Column(String(32), nullable=False, unique=True)
+    tool_key = Column(String(128), nullable=False, index=True)
+    tool_source = Column(String(16), nullable=False, default="external")
+    check_type = Column(String(16), nullable=False, default="api")
+    installation_status = Column(String(32), nullable=True)
+    version = Column(String(64), nullable=True)
+    path = Column(String(512), nullable=True)
+    probe_command = Column(String(256), nullable=True)
+    adapter_status = Column(String(32), nullable=True)
+    compatible = Column(Boolean, nullable=True)
+    ready = Column(Boolean, nullable=True)
+    blocked_at = Column(String(32), nullable=True)
+    detail = Column(Text, nullable=True)
+    changes = Column(JSON, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(128), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# --- Alembic 迁移 0030：执行节点注册与心跳（TASK-NODE-001）---
+
+class ExecutionNodes(Base):
+    """执行节点台账（迁移 0030）
+
+    设计约束：
+
+    - `token_hash` 只存 `sha256(plaintext)`；明文只在注册/轮换的**响应里出现一次**，
+      之后无法再取回（节点自己保存）；
+    - `last_heartbeat_at` 是事实，读取时按 `HEARTBEAT_TIMEOUT` 计算"在线/离线/心跳超时"，
+      **不在读取时改写数据库**（否则数据库会遗忘"最后一次真实心跳"）；
+    - `project_id` 为 NULL 表示平台级基础设施节点；非 NULL 表示只属于某项目，
+      列表/详情按 `AuthzContext.scope_query(include_unassigned=True)` 过滤；
+    - `running_tasks` 是节点自报占用，`available_slots = max(0, max_concurrency - running_tasks)`；
+      服务端不会伪造该值。
+    """
+
+    __tablename__ = "execution_nodes"
+    __table_args__ = (UniqueConstraint("node_ref", name="uq_execution_node_ref"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    node_ref = Column(String(32), nullable=False, unique=True, index=True)
+    name = Column(String(128), nullable=False)
+    node_type = Column(String(24), nullable=False)
+    host = Column(String(255), nullable=True)
+    os_name = Column(String(64), nullable=True)
+    arch = Column(String(32), nullable=True)
+    agent_version = Column(String(64), nullable=True)
+    status = Column(String(16), nullable=False, default="offline", index=True)
+    capability_tags = Column(JSON, nullable=True)
+    declared_tools = Column(JSON, nullable=True)
+    max_concurrency = Column(Integer, nullable=False, default=2)
+    running_tasks = Column(Integer, nullable=False, default=0)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    token_hash = Column(String(64), nullable=False)
+    token_hint = Column(String(16), nullable=False)
+    token_rotated_at = Column(DateTime, nullable=True)
+    last_heartbeat_at = Column(DateTime, nullable=True, index=True)
+    notes = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ExecutionNodeEvents(Base):
+    """执行节点历史（迁移 0030）：只追加
+
+    `event_type`：registered / heartbeat / status_changed / token_rotated。
+    `detail` 保存当次可复核的事实（例如 `running_tasks`、旧状态→新状态、令牌尾部提示），
+    **绝不保存令牌明文**。
+    """
+
+    __tablename__ = "execution_node_events"
+    __table_args__ = (UniqueConstraint("event_id", name="uq_execution_node_event_id"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    node_pk = Column(
+        String, ForeignKey("execution_nodes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    event_id = Column(String(32), nullable=False, unique=True)
+    event_type = Column(String(32), nullable=False)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(64), nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class Workers(Base):
+    """Worker 台账（迁移 0031 / TASK-QUEUE-001）
+
+    与 `execution_nodes` 的分层：**节点是机器，Worker 是跑在机器上的进程**。
+    `node_pk` 可空（NULL = 未绑定具体节点，例如同机内联 Worker）。
+
+    约束：
+
+    - `token_hash` 只存 `sha256`；明文只在注册/轮换响应出现一次；
+    - `configured_status`（offline / draining / disabled）是人工配置态；
+      API 返回的在线态由 `last_heartbeat_at` + 阈值计算，读取不改库；
+    - `capability_tags` / `max_concurrency` / `running_tasks` 由 Worker 自报，服务端不伪造。
+    """
+
+    __tablename__ = "workers"
+    __table_args__ = (UniqueConstraint("worker_ref", name="uq_worker_ref"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    worker_ref = Column(String(32), nullable=False, unique=True, index=True)
+    name = Column(String(128), nullable=False)
+    host = Column(String(255), nullable=True)
+    process_id = Column(Integer, nullable=True)
+    version = Column(String(64), nullable=True)
+    node_pk = Column(String, ForeignKey("execution_nodes.id", ondelete="SET NULL"), nullable=True, index=True)
+    configured_status = Column(String(16), nullable=False, default="offline")
+    status = Column(String(16), nullable=False, default="offline", index=True)
+    capability_tags = Column(JSON, nullable=True)
+    max_concurrency = Column(Integer, nullable=False, default=2)
+    running_tasks = Column(Integer, nullable=False, default=0)
+    started_at = Column(DateTime, nullable=True)
+    last_heartbeat_at = Column(DateTime, nullable=True, index=True)
+    token_hash = Column(String(64), nullable=False)
+    token_hint = Column(String(16), nullable=False)
+    token_rotated_at = Column(DateTime, nullable=True)
+    notes = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class WorkerEvents(Base):
+    """Worker 历史（迁移 0031）：只追加，`detail` 不含令牌明文。"""
+
+    __tablename__ = "worker_events"
+    __table_args__ = (UniqueConstraint("event_id", name="uq_worker_event_id"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    worker_pk = Column(String, ForeignKey("workers.id", ondelete="CASCADE"), nullable=False, index=True)
+    event_id = Column(String(32), nullable=False, unique=True)
+    event_type = Column(String(32), nullable=False)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(64), nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class TaskQueue(Base):
+    """持久化任务队列（迁移 0031 / TASK-QUEUE-001）
+
+    一条记录 = 一次"对某个任务的执行请求"，不复制任务本体（`task_id` 外键）。
+    状态机：
+
+    - `QUEUED` →（Worker 领取）`LEASED` →（确认开始）`RUNNING` → `SUCCEEDED` / `FAILED` / `TIMEOUT`；
+    - 任意未结束态可 → `CANCELLED`（`QUEUED` 立即生效；`LEASED/RUNNING` 只登记 `cancel_requested`）；
+    - 租约过期（Worker 挂了）→ 若 `attempt < max_attempts` 回到 `QUEUED`（退避），否则 `DEAD_LETTER`。
+
+    `uq_task_queue_open_task`（部分唯一索引）保证同一任务同时只有一个未结束条目，
+    这是"不靠内存锁也不会重复执行"的数据库层保证。
+    """
+
+    __tablename__ = "task_queue"
+    __table_args__ = (
+        UniqueConstraint("job_ref", name="uq_task_queue_job_ref"),
+        Index(
+            "uq_task_queue_open_task",
+            "task_id",
+            unique=True,
+            sqlite_where=text("status IN ('QUEUED', 'LEASED', 'RUNNING')"),
+        ),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    job_ref = Column(String(32), nullable=False, unique=True, index=True)
+    task_id = Column(String, ForeignKey("test_tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    campaign_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    requested_by = Column(String, nullable=True)
+    status = Column(String(16), nullable=False, default="QUEUED", index=True)
+    priority = Column(Integer, nullable=False, default=100)
+    attempt = Column(Integer, nullable=False, default=0)
+    max_attempts = Column(Integer, nullable=False, default=3)
+    available_at = Column(DateTime, nullable=False, index=True)
+    lease_token = Column(String(64), nullable=True)
+    lease_expires_at = Column(DateTime, nullable=True, index=True)
+    worker_pk = Column(String, ForeignKey("workers.id", ondelete="SET NULL"), nullable=True)
+    execution_id = Column(String(32), nullable=True)
+    cancel_requested = Column(Boolean, nullable=False, default=False)
+    timeout_seconds = Column(Integer, nullable=False, default=1800)
+    lease_seconds = Column(Integer, nullable=False, default=300)
+    last_error = Column(Text, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)

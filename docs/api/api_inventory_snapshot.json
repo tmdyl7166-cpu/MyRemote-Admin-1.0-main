@@ -1,7 +1,7 @@
 {
-  "openapi_paths": 155,
-  "operation_count": 185,
-  "route_count": 185,
+  "openapi_paths": 179,
+  "operation_count": 213,
+  "route_count": 213,
   "routes": [
     {
       "path": "/api/v1/admin/dashboard",
@@ -1016,6 +1016,127 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/execution-nodes",
+      "method": "GET",
+      "name": "List Execution Nodes",
+      "operation_id": "list_execution_nodes_api_v1_execution_nodes_get",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes",
+      "method": "POST",
+      "name": "Create Execution Node",
+      "operation_id": "create_execution_node_api_v1_execution_nodes_post",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes/{node_ref}",
+      "method": "GET",
+      "name": "Get Execution Node",
+      "operation_id": "get_execution_node_api_v1_execution_nodes__node_ref__get",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes/{node_ref}/events",
+      "method": "GET",
+      "name": "Node Events",
+      "operation_id": "node_events_api_v1_execution_nodes__node_ref__events_get",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes/{node_ref}/heartbeat",
+      "method": "POST",
+      "name": "Node Heartbeat",
+      "operation_id": "node_heartbeat_api_v1_execution_nodes__node_ref__heartbeat_post",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes/{node_ref}/rotate-token",
+      "method": "POST",
+      "name": "Rotate Node Token",
+      "operation_id": "rotate_node_token_api_v1_execution_nodes__node_ref__rotate_token_post",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/execution-nodes/{node_ref}/status",
+      "method": "POST",
+      "name": "Update Node Status",
+      "operation_id": "update_node_status_api_v1_execution_nodes__node_ref__status_post",
+      "tags": [
+        "execution-nodes"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/findings",
+      "method": "GET",
+      "name": "List Findings",
+      "operation_id": "list_findings_api_v1_findings_get",
+      "tags": [
+        "findings"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/findings/{finding_ref}",
+      "method": "GET",
+      "name": "Get Finding",
+      "operation_id": "get_finding_api_v1_findings__finding_ref__get",
+      "tags": [
+        "findings"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/findings/{finding_ref}",
+      "method": "PATCH",
+      "name": "Update Finding",
+      "operation_id": "update_finding_api_v1_findings__finding_ref__patch",
+      "tags": [
+        "findings"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/findings/{finding_ref}/events",
+      "method": "GET",
+      "name": "List Finding Events",
+      "operation_id": "list_finding_events_api_v1_findings__finding_ref__events_get",
+      "tags": [
+        "findings"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/health",
       "method": "GET",
       "name": "Api Health Check",
@@ -1694,6 +1815,61 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/task-queue/jobs",
+      "method": "GET",
+      "name": "List Queue Jobs",
+      "operation_id": "list_queue_jobs_api_v1_task_queue_jobs_get",
+      "tags": [
+        "task-queue"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/task-queue/jobs/{job_ref}",
+      "method": "GET",
+      "name": "Get Queue Job",
+      "operation_id": "get_queue_job_api_v1_task_queue_jobs__job_ref__get",
+      "tags": [
+        "task-queue"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/task-queue/jobs/{job_ref}/cancel",
+      "method": "POST",
+      "name": "Cancel Queue Job",
+      "operation_id": "cancel_queue_job_api_v1_task_queue_jobs__job_ref__cancel_post",
+      "tags": [
+        "task-queue"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/task-queue/jobs/{job_ref}/retry",
+      "method": "POST",
+      "name": "Retry Queue Job",
+      "operation_id": "retry_queue_job_api_v1_task_queue_jobs__job_ref__retry_post",
+      "tags": [
+        "task-queue"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/task-queue/summary",
+      "method": "GET",
+      "name": "Queue Summary",
+      "operation_id": "queue_summary_api_v1_task_queue_summary_get",
+      "tags": [
+        "task-queue"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/tasks",
       "method": "GET",
       "name": "List Tasks",
@@ -1936,6 +2112,28 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/tools/health-checks",
+      "method": "GET",
+      "name": "List Tool Health Checks",
+      "operation_id": "list_tool_health_checks_api_v1_tools_health_checks_get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/health-checks",
+      "method": "POST",
+      "name": "Run Tool Health Check",
+      "operation_id": "run_tool_health_check_api_v1_tools_health_checks_post",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/tools/imports",
       "method": "GET",
       "name": "List Imports",
@@ -1991,6 +2189,28 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/tools/lifecycle",
+      "method": "GET",
+      "name": "Tool Lifecycle List",
+      "operation_id": "tool_lifecycle_list_api_v1_tools_lifecycle_get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/lifecycle/{tool_key}",
+      "method": "GET",
+      "name": "Tool Lifecycle Detail",
+      "operation_id": "tool_lifecycle_detail_api_v1_tools_lifecycle__tool_key__get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/tools/runners",
       "method": "GET",
       "name": "Registered Runners",
@@ -2024,6 +2244,94 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/workers",
+      "method": "GET",
+      "name": "List Workers",
+      "operation_id": "list_workers_api_v1_workers_get",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers",
+      "method": "POST",
+      "name": "Register Worker",
+      "operation_id": "register_worker_api_v1_workers_post",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/summary",
+      "method": "GET",
+      "name": "Workers Summary",
+      "operation_id": "workers_summary_api_v1_workers_summary_get",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}",
+      "method": "GET",
+      "name": "Get Worker",
+      "operation_id": "get_worker_api_v1_workers__worker_ref__get",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/events",
+      "method": "GET",
+      "name": "Worker Events",
+      "operation_id": "worker_events_api_v1_workers__worker_ref__events_get",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/heartbeat",
+      "method": "POST",
+      "name": "Worker Heartbeat",
+      "operation_id": "worker_heartbeat_api_v1_workers__worker_ref__heartbeat_post",
+      "tags": [
+        "workers"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/rotate-token",
+      "method": "POST",
+      "name": "Rotate Worker Token",
+      "operation_id": "rotate_worker_token_api_v1_workers__worker_ref__rotate_token_post",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/status",
+      "method": "POST",
+      "name": "Update Worker Status",
+      "operation_id": "update_worker_status_api_v1_workers__worker_ref__status_post",
+      "tags": [
+        "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/health",
       "method": "GET",
       "name": "Health Check",
@@ -2040,15 +2348,15 @@
     },
     {
       "name": "analysis_runs",
-      "rows": 14
+      "rows": 15
     },
     {
       "name": "api_calls",
-      "rows": 1856
+      "rows": 2765
     },
     {
       "name": "api_endpoints",
-      "rows": 173
+      "rows": 185
     },
     {
       "name": "attack_scenarios",
@@ -2056,11 +2364,11 @@
     },
     {
       "name": "attack_tools",
-      "rows": 32
+      "rows": 34
     },
     {
       "name": "audit_log",
-      "rows": 11
+      "rows": 13
     },
     {
       "name": "capability_catalog",
@@ -2076,7 +2384,7 @@
     },
     {
       "name": "crawl_runs",
-      "rows": 5
+      "rows": 6
     },
     {
       "name": "credentials",
@@ -2088,7 +2396,7 @@
     },
     {
       "name": "environment_checks",
-      "rows": 7
+      "rows": 8
     },
     {
       "name": "environment_targets",
@@ -2097,6 +2405,22 @@
     {
       "name": "evidence_records",
       "rows": 4
+    },
+    {
+      "name": "execution_node_events",
+      "rows": 0
+    },
+    {
+      "name": "execution_nodes",
+      "rows": 0
+    },
+    {
+      "name": "finding_events",
+      "rows": 0
+    },
+    {
+      "name": "findings",
+      "rows": 0
     },
     {
       "name": "info_capability_records",
@@ -2140,7 +2464,7 @@
     },
     {
       "name": "permissions",
-      "rows": 47
+      "rows": 51
     },
     {
       "name": "platform_limits",
@@ -2168,7 +2492,7 @@
     },
     {
       "name": "range_targets",
-      "rows": 2
+      "rows": 3
     },
     {
       "name": "reports",
@@ -2176,7 +2500,7 @@
     },
     {
       "name": "role_permissions",
-      "rows": 94
+      "rows": 105
     },
     {
       "name": "roles",
@@ -2193,6 +2517,10 @@
     {
       "name": "task_executions",
       "rows": 2
+    },
+    {
+      "name": "task_queue",
+      "rows": 0
     },
     {
       "name": "task_steps",
@@ -2215,6 +2543,10 @@
       "rows": 3
     },
     {
+      "name": "tool_health_checks",
+      "rows": 0
+    },
+    {
       "name": "tool_imports",
       "rows": 1
     },
@@ -2225,9 +2557,17 @@
     {
       "name": "users",
       "rows": 5
+    },
+    {
+      "name": "worker_events",
+      "rows": 0
+    },
+    {
+      "name": "workers",
+      "rows": 0
     }
   ],
-  "table_count": 48,
+  "table_count": 56,
   "service_funcs": {
     "admin": [
       {
@@ -2643,6 +2983,60 @@
         "method": "GET"
       }
     ],
+    "executionNodes": [
+      {
+        "func": "listExecutionNodes",
+        "path": "/execution-nodes${text",
+        "method": "GET"
+      },
+      {
+        "func": "getExecutionNode",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "createExecutionNode",
+        "path": "/execution-nodes",
+        "method": "POST"
+      },
+      {
+        "func": "updateExecutionNodeStatus",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}/status",
+        "method": "POST"
+      },
+      {
+        "func": "rotateExecutionNodeToken",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}/rotate-token",
+        "method": "POST"
+      },
+      {
+        "func": "listExecutionNodeEvents",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}/events",
+        "method": "GET"
+      }
+    ],
+    "findings": [
+      {
+        "func": "listFindings",
+        "path": "/findings${text",
+        "method": "GET"
+      },
+      {
+        "func": "getFinding",
+        "path": "/findings/${encodeURIComponent(ref)}",
+        "method": "GET"
+      },
+      {
+        "func": "listFindingEvents",
+        "path": "/findings/${encodeURIComponent(ref)}/events",
+        "method": "GET"
+      },
+      {
+        "func": "updateFinding",
+        "path": "/findings/${encodeURIComponent(ref)}",
+        "method": "PATCH"
+      }
+    ],
     "infoCapability": [
       {
         "func": "getInfoCapabilities",
@@ -2913,6 +3307,63 @@
         "method": "PUT"
       }
     ],
+    "taskQueue": [
+      {
+        "func": "getQueueSummary",
+        "path": "/task-queue/summary",
+        "method": "GET"
+      },
+      {
+        "func": "listQueueJobs",
+        "path": "/task-queue/jobs${text",
+        "method": "GET"
+      },
+      {
+        "func": "getQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "cancelQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}/cancel",
+        "method": "POST"
+      },
+      {
+        "func": "retryQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}/retry",
+        "method": "POST"
+      },
+      {
+        "func": "listWorkers",
+        "path": "/workers${text",
+        "method": "GET"
+      },
+      {
+        "func": "getWorker",
+        "path": "/workers/${encodeURIComponent(workerRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "registerWorker",
+        "path": "/workers",
+        "method": "POST"
+      },
+      {
+        "func": "updateWorkerStatus",
+        "path": "/workers/${encodeURIComponent(workerRef)}/status",
+        "method": "POST"
+      },
+      {
+        "func": "rotateWorkerToken",
+        "path": "/workers/${encodeURIComponent(workerRef)}/rotate-token",
+        "method": "POST"
+      },
+      {
+        "func": "listWorkerEvents",
+        "path": "/workers/${encodeURIComponent(workerRef)}/events",
+        "method": "GET"
+      }
+    ],
     "tasks": [
       {
         "func": "listTasks",
@@ -3003,6 +3454,28 @@
         "func": "listTaskApprovals",
         "path": "/tasks/${encodeURIComponent(taskRef)}/approvals",
         "method": "GET"
+      }
+    ],
+    "toolLifecycle": [
+      {
+        "func": "listToolLifecycle",
+        "path": "/tools/lifecycle",
+        "method": "GET"
+      },
+      {
+        "func": "getToolLifecycle",
+        "path": "/tools/lifecycle/${encodeURIComponent(toolKey)}${text",
+        "method": "GET"
+      },
+      {
+        "func": "listToolHealthChecks",
+        "path": "/tools/health-checks${text",
+        "method": "GET"
+      },
+      {
+        "func": "runToolHealthCheck",
+        "path": "/tools/health-checks",
+        "method": "POST"
       }
     ],
     "tools": [
@@ -3577,6 +4050,26 @@
         "service": "evidence"
       }
     ],
+    "FindingsPage": [
+      {
+        "func": "getFinding",
+        "path": "/findings/${encodeURIComponent(ref)}",
+        "method": "GET",
+        "service": "findings"
+      },
+      {
+        "func": "listFindings",
+        "path": "/findings${text",
+        "method": "GET",
+        "service": "findings"
+      },
+      {
+        "func": "updateFinding",
+        "path": "/findings/${encodeURIComponent(ref)}",
+        "method": "PATCH",
+        "service": "findings"
+      }
+    ],
     "ObserverPage": [
       {
         "func": "getObserverSummary",
@@ -3861,6 +4354,38 @@
         "path": "/evidence${text",
         "method": "GET",
         "service": "evidence"
+      }
+    ],
+    "RangeNodesPage": [
+      {
+        "func": "createExecutionNode",
+        "path": "/execution-nodes",
+        "method": "POST",
+        "service": "executionNodes"
+      },
+      {
+        "func": "getExecutionNode",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}",
+        "method": "GET",
+        "service": "executionNodes"
+      },
+      {
+        "func": "listExecutionNodes",
+        "path": "/execution-nodes${text",
+        "method": "GET",
+        "service": "executionNodes"
+      },
+      {
+        "func": "rotateExecutionNodeToken",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}/rotate-token",
+        "method": "POST",
+        "service": "executionNodes"
+      },
+      {
+        "func": "updateExecutionNodeStatus",
+        "path": "/execution-nodes/${encodeURIComponent(nodeRef)}/status",
+        "method": "POST",
+        "service": "executionNodes"
       }
     ],
     "RangeOverviewPage": [
@@ -4255,6 +4780,62 @@
         "service": "analysis"
       }
     ],
+    "TaskQueuePage": [
+      {
+        "func": "cancelQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}/cancel",
+        "method": "POST",
+        "service": "taskQueue"
+      },
+      {
+        "func": "getQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}",
+        "method": "GET",
+        "service": "taskQueue"
+      },
+      {
+        "func": "getWorker",
+        "path": "/workers/${encodeURIComponent(workerRef)}",
+        "method": "GET",
+        "service": "taskQueue"
+      },
+      {
+        "func": "listQueueJobs",
+        "path": "/task-queue/jobs${text",
+        "method": "GET",
+        "service": "taskQueue"
+      },
+      {
+        "func": "listWorkers",
+        "path": "/workers${text",
+        "method": "GET",
+        "service": "taskQueue"
+      },
+      {
+        "func": "registerWorker",
+        "path": "/workers",
+        "method": "POST",
+        "service": "taskQueue"
+      },
+      {
+        "func": "retryQueueJob",
+        "path": "/task-queue/jobs/${encodeURIComponent(jobRef)}/retry",
+        "method": "POST",
+        "service": "taskQueue"
+      },
+      {
+        "func": "rotateWorkerToken",
+        "path": "/workers/${encodeURIComponent(workerRef)}/rotate-token",
+        "method": "POST",
+        "service": "taskQueue"
+      },
+      {
+        "func": "updateWorkerStatus",
+        "path": "/workers/${encodeURIComponent(workerRef)}/status",
+        "method": "POST",
+        "service": "taskQueue"
+      }
+    ],
     "TasksPage": [
       {
         "func": "getEnvironment",
@@ -4381,6 +4962,32 @@
         "path": "/tasks/${encodeURIComponent(taskRef)}",
         "method": "PUT",
         "service": "tasks"
+      }
+    ],
+    "ToolLifecyclePage": [
+      {
+        "func": "getToolLifecycle",
+        "path": "/tools/lifecycle/${encodeURIComponent(toolKey)}${text",
+        "method": "GET",
+        "service": "toolLifecycle"
+      },
+      {
+        "func": "listToolHealthChecks",
+        "path": "/tools/health-checks${text",
+        "method": "GET",
+        "service": "toolLifecycle"
+      },
+      {
+        "func": "listToolLifecycle",
+        "path": "/tools/lifecycle",
+        "method": "GET",
+        "service": "toolLifecycle"
+      },
+      {
+        "func": "runToolHealthCheck",
+        "path": "/tools/health-checks",
+        "method": "POST",
+        "service": "toolLifecycle"
       }
     ],
     "ToolRegistryPage": [

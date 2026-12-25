@@ -2,12 +2,12 @@
 
 > 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。
 > 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。
-> 页面（有服务调用）45 个；被前端引用的接口 134 个；后端注册 185 个操作（归一化后 184 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
+> 页面（有服务调用）49 个；被前端引用的接口 155 个；后端注册 213 个操作（归一化后 212 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
 
 ## 一致性核对
 
 - 前端调用了但后端没有注册：**0 个**
-- 后端注册但前端服务层没有引用：**34 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
+- 后端注册但前端服务层没有引用：**37 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
 
 ## 页面映射
 
@@ -177,6 +177,14 @@
 | `evidence.listEvidence` | GET | `/evidence${text` | **否** |
 | `evidence.verifyEvidence` | GET | `/evidence/${encodeURIComponent(evidenceRef)}/verify` | **否** |
 
+### FindingsPage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `findings.getFinding` | GET | `/findings/${encodeURIComponent(ref)}` | **否** |
+| `findings.listFindings` | GET | `/findings${text` | **否** |
+| `findings.updateFinding` | PATCH | `/findings/${encodeURIComponent(ref)}` | **否** |
+
 ### ObserverPage
 
 | 服务函数 | 方法 | 路径 | 后端是否注册 |
@@ -275,6 +283,16 @@
 | --- | --- | --- | --- |
 | `range.getRangeOverview` | GET | `/range/overview` | 是 |
 | `evidence.listEvidence` | GET | `/evidence${text` | **否** |
+
+### RangeNodesPage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `executionNodes.createExecutionNode` | POST | `/execution-nodes` | 是 |
+| `executionNodes.getExecutionNode` | GET | `/execution-nodes/${encodeURIComponent(nodeRef)}` | **否** |
+| `executionNodes.listExecutionNodes` | GET | `/execution-nodes${text` | **否** |
+| `executionNodes.rotateExecutionNodeToken` | POST | `/execution-nodes/${encodeURIComponent(nodeRef)}/rotate-token` | **否** |
+| `executionNodes.updateExecutionNodeStatus` | POST | `/execution-nodes/${encodeURIComponent(nodeRef)}/status` | **否** |
 
 ### RangeOverviewPage
 
@@ -416,6 +434,20 @@
 | `analysis.listAnalysisInputs` | GET | `/analysis/inputs` | 是 |
 | `analysis.listAnalysisRuns` | GET | `/analysis/runs` | 是 |
 
+### TaskQueuePage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `taskQueue.cancelQueueJob` | POST | `/task-queue/jobs/${encodeURIComponent(jobRef)}/cancel` | **否** |
+| `taskQueue.getQueueJob` | GET | `/task-queue/jobs/${encodeURIComponent(jobRef)}` | **否** |
+| `taskQueue.getWorker` | GET | `/workers/${encodeURIComponent(workerRef)}` | **否** |
+| `taskQueue.listQueueJobs` | GET | `/task-queue/jobs${text` | **否** |
+| `taskQueue.listWorkers` | GET | `/workers${text` | **否** |
+| `taskQueue.registerWorker` | POST | `/workers` | 是 |
+| `taskQueue.retryQueueJob` | POST | `/task-queue/jobs/${encodeURIComponent(jobRef)}/retry` | **否** |
+| `taskQueue.rotateWorkerToken` | POST | `/workers/${encodeURIComponent(workerRef)}/rotate-token` | **否** |
+| `taskQueue.updateWorkerStatus` | POST | `/workers/${encodeURIComponent(workerRef)}/status` | **否** |
+
 ### TasksPage
 
 | 服务函数 | 方法 | 路径 | 后端是否注册 |
@@ -442,6 +474,15 @@
 | `tasks.submitTask` | POST | `/tasks/${encodeURIComponent(taskRef)}/submit` | **否** |
 | `tasks.updateTask` | PUT | `/tasks/${encodeURIComponent(taskRef)}` | **否** |
 
+### ToolLifecyclePage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `toolLifecycle.getToolLifecycle` | GET | `/tools/lifecycle/${encodeURIComponent(toolKey)}${text` | **否** |
+| `toolLifecycle.listToolHealthChecks` | GET | `/tools/health-checks${text` | **否** |
+| `toolLifecycle.listToolLifecycle` | GET | `/tools/lifecycle` | 是 |
+| `toolLifecycle.runToolHealthCheck` | POST | `/tools/health-checks` | 是 |
+
 ### ToolRegistryPage
 
 | 服务函数 | 方法 | 路径 | 后端是否注册 |
@@ -464,7 +505,6 @@
 | LinkSimulationPage | 无 services 调用（结构预览 / 静态说明） |
 | LoginPage | 无 services 调用（结构预览 / 静态说明） |
 | OptimizationCenterPage | 无 services 调用（结构预览 / 静态说明） |
-| RangeNodesPage | 无 services 调用（结构预览 / 静态说明） |
 | SettingsPage | 无 services 调用（结构预览 / 静态说明） |
 | TestApplicationFactoryPage | 无 services 调用（结构预览 / 静态说明） |
 | VulnerabilityAnalysisPage | 无 services 调用（结构预览 / 静态说明） |

@@ -9,6 +9,131 @@
 
 **文档位置（2026-12-24 起）**：全部项目文档已从仓库根目录迁入 `docs/`：状态与验收在 `docs/status/`、路线与计划在 `docs/planning/`、架构与数据在 `docs/architecture/`、阶段报告在 `docs/reports/phases/`、截图在 `docs/acceptance/`；索引见 `docs/README.md`。根目录只保留 `README.md`。迁移前备份：`D:\D\docs-root-backup-20261224.zip`。
 
+## 0-G. TASK-QUEUE-001 快照（2026-12-25 深夜，任务队列与 Worker 结论以本小节为准）
+
+> 本轮把"执行请求"从进程内 `ThreadPoolExecutor` + 内存 `set` 改成**数据库持久化队列 + Worker 台账**（迁移 0031 `task_queue` / `workers` / `worker_events`）：入队 → CAS 领取 → 租约续租 → 执行 → 回写，重启不再丢排队任务。完整报告见 `TASK-QUEUE-001_IMPLEMENTATION_REPORT.md`。
+>
+> 下方 §0-F（NODE-001）的「0030 / 53 表 / 200 操作 / 167 paths / 48 页面 / 478 后端 / 104 前端」**已被本节取代**；NODE-001 的节点台账语义与 46/46 探针结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0031_task_queue_workers`**（新增 `task_queue` / `workers` / `worker_events`；**不新增权限码**） | `python -m backend.db.migrate current` → `0031_task_queue_workers` |
+| 真实库 | 已升级到 0031（自动备份 `test_database.db.bak-20261225235735`）；**56 表**；三张新表各 **0 行**（不预置假 Worker）；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 56 orm 54 rev 0031_task_queue_workers`；只读查询 |
+| 权限码 / 授权行 | **51 / 105**（不变：队列读 `task.read`、取消/重试 `task.update`、Worker 台账 `node.read`/`node.manage`） | 真实库只读查询；`test_task_queue.py` 13 passed |
+| OpenAPI | **213 operations / 179 paths / 30 modules**（+12 条 `/task-queue*`、`/workers*`） | `gen_api_inventory.py` → `routes=213 openapi_paths=179 operations=213 tables=56 pages=49` |
+| 前端页面 | **49**（新增 `/range/queue`「任务队列与 Worker」） | `gen_api_docs.py` → `03 mapping: 49 pages, missing 0` |
+| 队列语义 | `job_ref` 唯一；部分唯一索引 `uq_task_queue_open_task` 保证同一任务只有一条未结束条目（SQLite/PostgreSQL 双 `WHERE`）；CAS 领取防双领；租约过期先重排（退避 30s），超 `max_attempts` 进 `DEAD_LETTER` | `test_task_queue.py`、`probe_queue001_api.py` |
+| 取消语义 | `QUEUED` 立即 `CANCELLED`（`effective=true`）；`RUNNING/LEASED` 只登记 `cancel_requested`（`effective=false`），结束后按请求记 `CANCELLED`；**不谎称已中断进程内调用** | 同上（探针两条取消检查） |
+| 启动收敛 | `reconcile_startup()`：先按租约重排，只把**无队列条目的孤儿任务**标 `UNKNOWN`；`reconcile_stale_executions()` 保留为兜底 | `test_task_queue.py::test_reconcile_startup_*` |
+| Worker | 注册明文令牌只返回一次（库里 `sha256` + `…` 末 6 位）；心跳用 `X-Worker-Token`（无 JWT）；`online` 只能由心跳产生，人工只能 offline/draining/disabled（设 online → 422）；轮换后旧令牌 401 | 同上（探针五条检查） |
+| 执行链 | `POST /tasks/{id}/execute-async` → `mode="queued"` + `job_ref`，重复提交 409；本地 Worker 随 lifespan 启停（`ENVIRONMENT=test` 不自动起） | `test_task_steps.py` 4 passed；探针真实领取→执行→回写 |
+| 项目隔离 | 队列读走 `TaskQueue.campaign_id` 作用域；项目 B 成员列表空、详情 404、取消 404 | `probe_queue001_api.py` 三条检查 |
+| 后端全量测试 | **491 passed / 0 failed / 579.61s**（上轮 478 + 13 专项） | `pytest backend\tests -q -p no:cacheprovider` |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **107 passed / 18 files / 916.68s**；`build` **29.08s** | 实测日志 |
+| 真实 HTTP 探针 | **RESULT PASS 47/47**（副本库迁移 0031 + uvicorn 8016 + 真实 JWT + 真实 Worker 令牌 + 真实执行） | `scripts/audit/probe_queue001_api.py` |
+| 本轮明确不做 | 分布式 Worker 部署包、按节点派发、执行中断硬取消、超时打断、工作流编排、三级模式参数驱动队列 | `NOT_IMPLEMENTED`，见报告 §12 |
+
+> 纪律复核：队列/Worker 的 迁移/服务/API/权限/前端 = **TESTED**；「跨机分布式 Worker 与节点调度」仍 **NOT_IMPLEMENTED**，页面与报告均已写明。生产验收（`PRODUCTION_ACCEPTED`）需在正式环境由实际操作者走查 `/range/queue`。
+
+## 0-F. TASK-NODE-001 快照（2026-12-25 深夜，执行节点台账结论以本小节为准）
+
+> 本轮把"执行节点"从 `test_environments.config["execution_node"]` 的字符串标记，做成**有实体、有令牌、有心跳、有状态计算、有历史**的台账（迁移 0030 `execution_nodes` / `execution_node_events`），在线与否由**最后一次真实心跳**计算（120 秒阈值），不是人工可改的 flag。完整报告见 `TASK-NODE-001_IMPLEMENTATION_REPORT.md`。
+> 下方 §0-E（TOOL-002）的「0029 / 51 表 / 193 操作 / 161 paths / 49 权限码 / 466 后端 / 99 前端」**已被本节取代**；TOOL-002 的健康检查语义与 25/25 探针结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0030_execution_nodes`**（新增 `execution_nodes` / `execution_node_events`；+2 权限码） | `python -m backend.db.migrate current` → `0030_execution_nodes` |
+| 真实库 | 已升级到 0030（自动备份 `test_database.db.bak-20261225230939`）；**53 表**；`execution_nodes` / `execution_node_events` 各 **0 行**（不预置假节点）；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 53 orm 51 rev 0030_execution_nodes`；只读查询 |
+| 权限码 / 授权行 | **51 / 105**（+`node.read` 红/蓝/观察、+`node.manage` 仅 superadmin 共 5 行） | 真实库只读查询；`test_authz_rbac_isolation.py` 28 passed |
+| OpenAPI | **200 operations / 167 paths / 28 modules**（+7 条 `/execution-nodes*`） | `gen_api_inventory.py` → `routes=200 openapi_paths=167 operations=200 tables=53 pages=48` |
+| 前端页面 | **48**（`/range/nodes` 由说明页改成真实台账页） | `gen_api_docs.py` → `03 mapping: 48 pages, missing 0` |
+| 在线判定 | 由 `last_heartbeat_at` + 120 秒阈值计算 `online / offline / heartbeat_timeout`，`disabled` / `draining` 优先；读接口不写库；`status=online` 人工设置 → 422 | `test_execution_nodes.py` 12 passed、`probe_node001_api.py` 46/46 PASS |
+| 令牌 | 明文只在注册/轮换响应出现一次；库里只存 `sha256` + `…` 末 6 位；心跳用 `X-Node-Token`（无 JWT）；错令牌与不存在节点统一 401 | 同上（探针核对哈希与响应体） |
+| 项目隔离 | 平台级节点（`project_id IS NULL`）持 `node.read` 可见；项目节点非成员 404、无项目角色的账号列表 403；项目 B 成员读项目 A 节点 404 | `probe_node001_api.py` 项目 B 成员三条检查 |
+| 后端全量测试 | **478 passed / 0 failed / 704.01s**（上轮 466 + 12 专项） | `pytest backend\tests -q -p no:cacheprovider` |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **104 passed / 17 files / 882.44s**；`build` **28.21s** | 实测日志 |
+| 真实 HTTP 探针 | **RESULT PASS 46/46**（副本库迁移 0030 + uvicorn 8015 + 真实 JWT + 真实节点令牌） | `scripts/audit/probe_node001_api.py` |
+| 本轮明确不做 | 任务按节点派发、节点侧执行器进程、节点资源（CPU/内存）采集、节点离线告警、浏览器点击级走查 | `NOT_IMPLEMENTED`，见报告 §12 |
+
+> 纪律复核：节点 迁移/服务/API/权限/前端 = **TESTED**；「能不能接活并真跑工具」仍 **NOT_IMPLEMENTED**，页面底部已如实写明。
+
+## 0-E. TASK-TOOL-002 快照（2026-12-25 深夜，工具健康检查历史结论以本小节为准）
+
+> 本轮给工具调用体系补上**检查历史**：把 `/tools/lifecycle` 的"实时评估"变成"可回溯的检查记录"（迁移 0029 `tool_health_checks`），并区分 manual / api / scheduled 三种触发；两次检查之间做真实差异（版本变了、装了/卸了、适配器丢了）。完整报告见 `TASK-TOOL-002_IMPLEMENTATION_REPORT.md`。
+> 下方 §0-D（FIND-001）的「0028 / 50 表 / 191 操作 / 160 paths / 459 后端 / 97 前端」**已被本节取代**；FIND-001 的发现项语义与隔离结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0029_tool_health_checks`**（新增 `tool_health_checks`，无新权限码） | `python -m backend.db.migrate verify` → `at head` |
+| 真实库 | 已升级到 0029（自动备份 `test_database.db.bak-20261225221108`）；**51 表**；`project_memberships` 仍 **0 行**；`tool_health_checks` **0 行**（不预置假记录） | `gen_database_schema_doc.py` → `tables 51 orm 49 rev 0029`；只读查询 |
+| 权限码 / 授权行 | **49 / 100**（未新增；读用 `tool.read`，触发用 `tool.manage`） | 真实库只读查询 |
+| OpenAPI | **193 operations / 161 paths / 27 modules**（+2 条 `/tools/health-checks` GET/POST） | `gen_api_inventory.py` → `routes=193 openapi_paths=161 operations=193 tables=51 pages=47` |
+| 前端页面 | **47**（未新增页面；`/tools/lifecycle` 页内新增"健康检查历史"面板 + 单页 2 条用例） | `gen_api_docs.py` → `03 mapping: 47 pages, missing 0` |
+| 检查语义 | 一次检查一行、只追加；`ready` 仅在六阶段 ①–⑤ 全通过时为 true，本机无 nmap 时为 `NOT_INSTALLED / ready=false / blocked_at=installation`；无上下文检查不伪造兼容与授权 | `backend/services/tool_health.py`、`test_tool_health.py` 7 passed |
+| 差异与汇总 | 与同工具上一条比较 `version_changed / installation_changed / adapter_changed / path_changed`；两次同状态检查 `changes` 为空（不伪造差异）；`summary.missing` 真实列出本机 31 个缺失工具 | `probe_tool002_health_api.py` 25/25 PASS |
+| 后端全量测试 | **见 §0-E.1**（本轮最终代码状态实测） | `pytest backend\tests -q -p no:cacheprovider` |
+| 真实 HTTP 探针 | **RESULT PASS 25/25**（副本库迁移 0029 + uvicorn 8014 + 真实 JWT + 37 个工具全量检查） | `probe_tool002_health_api.py` |
+| 本轮明确不做 | 周期性调度（Phase 9 Automation Center 触发 `scheduled`）、健康检查进报告中心、工具自动禁用/重新启用审批流 | `NOT_IMPLEMENTED`，见报告 §12 |
+
+| 项 | 实测值 |
+|---|---|
+| 后端全量测试 | **466 passed / 0 failed / 727.60s**（上一轮 459 + 7 专项） |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **99 passed / 16 files**；`build` **27.54s** |
+| 副本库迁移探针 | 一并在 `test_tool_health.py::test_migration_0029_roundtrip_on_isolated_database` 覆盖（upgrade → downgrade → 再 upgrade） |
+
+> 纪律复核：健康检查服务/API/权限/迁移/前端 = **TESTED**；浏览器点击级验收仍未做（缺可登录测试账号），因此不标 `PRODUCTION_ACCEPTED`。
+
+## 0-D. TASK-FIND-001 快照（2026-12-25 夜，统一发现项结论以本小节为准）
+
+> 本轮把"发现项"从执行结果里的一个 JSON 数组，做成**持久化、可去重、可流转、可追溯、按项目隔离**的业务对象（迁移 0028）。完整报告见 `TASK-FIND-001_IMPLEMENTATION_REPORT.md`。
+> 下方 §0-C（TOOL-001）的「0027 / 48 表 / 47 权限 / 94 授权 / 187 操作 / 157 paths / 46 页面 / 447 后端 / 92 前端」**已被本节取代**；TOOL-001 的六阶段生命周期与四适配器结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0028_findings_and_events`**（新增 `findings` + `finding_events` + 2 权限码） | `python -m backend.db.migrate verify` → `at head` |
+| 真实库 | 已升级到 0028（自动备份 `test_database.db.bak-20261225212719`）；**50 表**；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 50 orm 48 rev 0028`；只读查询 |
+| 权限码 / 授权行 | **49 / 100**（`finding.read`、`finding.manage`；redteam 21、blueteam 15、observer 15、superadmin 49） | 真实库只读查询 + 副本库探针 |
+| OpenAPI | **191 operations / 160 paths / 27 modules**（+4 条 `/findings` 端点，只有 1 个写方法 PATCH） | `gen_api_inventory.py` → `routes=191 openapi_paths=160 operations=191 tables=50 pages=47` |
+| 前端页面 | **47**（新增 `/findings`，红方 `outcomes` 子组） | `gen_api_docs.py` → `03 mapping: 47 pages, missing 0, uncalled 34, no-service pages 12` |
+| 发现项语义 | 指纹 `sha256(project\|tool\|kind\|subject)` 去重；`occurrences` 累加；严重级只升不降；`fixed/verified` 再次出现自动重开；七态白名单流转；`passed=True` 的检查不入库；无项目不落库并回 `skipped_reason` | `backend/services/findings.py`、`test_findings.py` 12 passed |
+| 对象级隔离 | 列表 `scope_query` SQL 级收口；详情/PATCH 走 `ensure_campaign`，跨项目按编号探测 = 404；观察方 PATCH = 403（写闸门），蓝方 PATCH = 404（缺 `finding.manage`） | `probe_find001_api.py` 逐条 PASS |
+| 后端全量测试 | **459 passed / 0 failed / 565.55s**（上一轮 447 + 12 专项） | `pytest backend\tests -q -p no:cacheprovider` |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **97 passed / 16 files**（1108.84s）；`build` **29.58s** | 本轮最终代码状态实测 |
+| 副本库迁移探针 | **RESULT PASS 17/17**（upgrade → downgrade → upgrade → replay，业务行全程不变） | `probe_0028_migration.py` |
+| 真实 HTTP 探针 | **RESULT PASS 27/27**（副本库迁移 + uvicorn 8013 + 真实 JWT） | `probe_find001_api.py` |
+| 本轮明确不做 | 发现项进报告中心、发现项与蓝方事件的 `DETECTED/NOT_DETECTED/UNKNOWN` 关联、浏览器真实走查 | `NOT_IMPLEMENTED` / 未验证，见报告 §12 |
+
+> 纪律复核：发现项服务/API/隔离/迁移 = **TESTED**；浏览器点击级验收 = **未做**（缺可登录测试账号），因此不标 `PRODUCTION_ACCEPTED`。
+
+## 0-C. TASK-TOOL-001 快照（2026-12-25 夜，工具调用体系第一段结论以本小节为准）
+
+> 本轮把"工具已安装 = 工具可调用"拆成六阶段：**登记 → 安装检测 → 适配检测 → 环境兼容 → 授权检查 → 真实执行**，并给执行器输出加统一契约 `tool_result`，给第一批安全工具（Nmap / ZAP / Syft / Grype）写了只读适配器。完整报告见 `TASK-TOOL-001_IMPLEMENTATION_REPORT.md`。
+> 下方 §0-B（PI-001）的「OpenAPI 155/185、页面 45、前端 88 passed、后端 428 passed」已被本节取代；PI-001 的 48 表 / 47 权限 / 94 授权 / 0 成员关系 / 0 档案扫描行仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；TASK-TOOL-001 改动全部未提交（23 项 `git status`） | `git log -1`、`git status --short` |
+| 迁移 head | `0027_tool_lifecycle_seed`（只补登 `syft` / `grype` 两行 `attack_tools`，**不新增表**） | `python -m backend.db.migrate verify` → `at head`；`probe_0027_migration.py` RESULT PASS |
+| 数据库表数 | **48**（不变） | `gen_database_schema_doc.py` → `tables 48 orm 46 rev 0027_tool_lifecycle_seed` |
+| 权限码 / 授权行 | **47 / 94**（本轮**未新增**任何权限码） | `SELECT count(*) FROM permissions / role_permissions` |
+| 真实库 `attack_tools` | **34**（0027 后；`syft`、`grype` 初始 `not_installed`） | 只读查询；真实库已升级到 0027（手工备份 `test_database.db.bak-20261225204215`、migrate 自动备份 `test_database.db.bak-20261225204218`） |
+| OpenAPI | **157 paths / 187 operations**（+2 条只读 `/tools/lifecycle`、`/tools/lifecycle/{tool_key}`）；**无任何每工具执行 API** | `gen_api_inventory.py` → `routes=187 openapi_paths=157 operations=187 tables=48 pages=46` |
+| 前端页面 | 46（新增 `/tools/lifecycle`） | `gen_api_docs.py` → `03 mapping: 46 pages, missing 0, uncalled 34, no-service pages 12` |
+| 本机工具新探测 | `nmap / zaproxy / syft / grype / docker / wazuh-agent` 均 **NOT_FOUND**（不在 PATH）；`ZAP_API_BASE_URL` 未配置 | `Get-Command` 实测；与 `/tools/lifecycle` 返回的 `NOT_INSTALLED` 一致 |
+| 六阶段生命周期接口 | 2 条只读 GET（列表登录可读；带上下文复用 `project.read`，跨项目 404） | `test_tool_lifecycle.py` 19 passed；`probe_tool001_api.py`（副本库 + 真实 uvicorn）见报告 §6.5 |
+| 统一输出契约 | `task_executions.output["tool_result"]`（`tool-result/1.0`），旧 output 键全部保留 | `test_tool_lifecycle.py` 契约用例 |
+| 真实 EXECUTED 证据 | 只有内置 `web_security_runner`（专项用例走通一次执行后阶段 ⑥=EXECUTED）；**四个外部工具真实执行未验证**（本机未安装，只有假二进制 fixture 与 ZAP 本地桩） | 报告 §6.1 / §7 |
+| 后端全量测试 | **447 passed / 0 failed / 572.02s**（PI-001 基线 428 + 新专项 19） | `pytest backend\tests -q -p no:cacheprovider`（`var\tmp\tool001_full_pytest3.log`） |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **92 passed / 92**（1053.31s）；`build` **26.69s** | 本轮最终代码状态实测 |
+| 本轮明确不做 | 外部工具接入任务执行链；任务引擎增强（持久化调度 / Worker / 取消 / 重试 / 状态统一 / L1-L3 驱动执行器）；AI 推理 / 真实构建 / 测试调度 / 部署 / 运行日志 / 定时任务 | 均 `NOT_IMPLEMENTED`，无对应代码 |
+| `project_memberships` | 真实库仍 **0 行**（未写入任何成员关系） | 只读查询 |
+
+> 纪律复核：外部工具真实执行 = **未验证**；适配器 + 生命周期 + 隔离 = **TESTED**；任何 `PRODUCTION_ACCEPTED` 一律未标。
+
 ## 0-B. TASK-PI-001 快照（2026-12-25 深夜，项目情报 MVP 结论以本小节为准）
 
 > 本轮把"项目"从"名称 + 状态 + 描述 + `project_id`"升级为**能关联源码仓库、版本、技术栈和静态分析成果的项目档案**。完整报告见 `TASK-PI-001_IMPLEMENTATION_REPORT.md`；范围边界以用户批准的三条拍板为准（`analysis_runs` 语义不变、PI-001 只批只读 MVP、真实库成员授权暂不授权）。

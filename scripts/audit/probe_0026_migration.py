@@ -73,6 +73,15 @@ def snapshot(label: str) -> dict:
 def main() -> int:
     cfg = build_alembic_config(os.environ["DATABASE_URL"])
     stages = []
+    # 真实库可能已在更高 revision（如 0027），先把副本归一化到 0026 再开始往返
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(os.environ["DATABASE_URL"])
+    with engine.connect() as conn:
+        current = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+    engine.dispose()
+    if current == "0027_tool_lifecycle_seed":
+        command.downgrade(cfg, "0026_project_source_profiles")
     stages.append(snapshot("before"))
 
     command.upgrade(cfg, "0026_project_source_profiles")

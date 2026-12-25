@@ -36,11 +36,8 @@ from backend.db.models import (
 )
 from backend.services.events import event_to_dict, normalize_task_status, record_task_event
 from backend.services.evidence_service import evidence_to_dict
-from backend.services.execution_runner import (
-    create_queued_event,
-    is_task_active,
-    submit_task_execution,
-)
+from backend.services.execution_runner import enqueue_task_execution
+from backend.services.task_queue import JobAlreadyQueued
 from backend.services.executor import (
     InvalidTaskState,
     PolicyDenied,
@@ -610,7 +607,8 @@ async def execute_task_async(
 ):
     """后台执行已批准任务：立即返回 202，执行过程通过步骤/执行记录轮询
 
-    Phase 1.4：避免同步执行阻塞事件循环；同一任务并发提交返回 409。
+    TASK-QUEUE-001：执行请求写入**持久化队列**（`task_queue`）后立即返回 202，
+    由 Worker 领取执行；进程重启不会丢队列。同一任务已有未结束条目返回 409。
     """
     task = _require_task(db, task_ref, current_user, "execution.run")
     current_status = normalize_task_status(task.status)
@@ -619,18 +617,24 @@ async def execute_task_async(
             status_code=status.HTTP_409_CONFLICT,
             detail=f"仅 APPROVED 状态任务可执行（当前 {current_status}）",
         )
-    if is_task_active(task.id):
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="该任务已有执行在运行中")
-    create_queued_event(db, task)
-    if not submit_task_execution(task.id, current_user.id):
-        db.refresh(task)
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="该任务已有执行在运行中")
+    try:
+        job = enqueue_task_execution(db, task, current_user)
+    except JobAlreadyQueued as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     db.refresh(task)
     return {
         "task": _task_to_dict(db, task),
         "accepted": True,
-        "mode": "async",
+        "mode": "queued",
+        "job": {
+            "job_ref": job.job_ref,
+            "status": job.status,
+            "priority": job.priority,
+            "attempt": job.attempt,
+            "max_attempts": job.max_attempts,
+        },
         "poll": {
+            "job": f"/api/v1/task-queue/jobs/{job.job_ref}",
             "steps": f"/api/v1/tasks/{task.task_id}/steps",
             "executions": f"/api/v1/tasks/{task.task_id}/executions",
         },

@@ -1,7 +1,7 @@
 # 02 · API 接口完整目录（由代码生成）
 
 > 生成脚本：`scripts/audit/gen_api_inventory.py` → `scripts/audit/gen_api_docs.py`（读取 `app.openapi()` 与 SQLite 只读连接）。
-> 生成时点：2026-12-25 18:55；OpenAPI 路径 155 条、操作 185 条；数据库 48 张表。
+> 生成时点：2026-12-25 23:57；OpenAPI 路径 179 条、操作 213 条；数据库 56 张表。
 
 ## 使用说明
 
@@ -19,18 +19,22 @@
 | `admin` | 管理中心聚合 | 17 |
 | `environments` | 环境与连接 | 14 |
 | `projects` | 项目 | 13 |
+| `tools` | 工具接入中心 | 13 |
 | `developer-center` | 开发管理中心 | 11 |
 | `range` | 远程靶场 | 10 |
-| `tools` | 工具接入中心 | 9 |
 | `egress` | 出口网络 | 8 |
+| `workers` | （未登记中文名） | 8 |
 | `credentials` | 凭据引用 | 7 |
+| `execution-nodes` | （未登记中文名） | 7 |
 | `analysis` | 目标分析 | 6 |
 | `content` | 内容匹配 | 6 |
 | `crawler` | 爬虫采集 | 6 |
 | `scenarios` | 攻防场景 | 5 |
+| `task-queue` | （未登记中文名） | 5 |
 | `auth` | 认证与身份 | 4 |
 | `capabilities` | 能力目录 | 4 |
 | `evidence` | 证据 | 4 |
+| `findings` | （未登记中文名） | 4 |
 | `platform` | 平台结构 | 4 |
 | `attack-tools` | 工具台账 | 3 |
 | `laboratories` | 设备测试中心 | 3 |
@@ -40,57 +44,57 @@
 | `health` | 健康检查 | 1 |
 | `root` | 根路径 | 1 |
 | `status` | 系统状态 | 1 |
-| — | **合计** | **185** |
+| — | **合计** | **213** |
 
 ## 任务与审批（`tasks`）· 21 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-155 | GET | `/api/v1/tasks` | List Tasks | tasks | 需要 |
-| API-156 | POST | `/api/v1/tasks` | Create Task | tasks | 需要 |
-| API-157 | GET | `/api/v1/tasks/{task_ref}` | Get Task | tasks | 需要 |
-| API-158 | PUT | `/api/v1/tasks/{task_ref}` | Update Task | tasks | 需要 |
-| API-159 | GET | `/api/v1/tasks/{task_ref}/approvals` | List Task Approvals | tasks | 需要 |
-| API-160 | POST | `/api/v1/tasks/{task_ref}/approve` | Approve Task | tasks | 需要 |
-| API-161 | POST | `/api/v1/tasks/{task_ref}/cancel` | Cancel Task | tasks | 需要 |
-| API-162 | GET | `/api/v1/tasks/{task_ref}/events` | List Task Events | tasks | 需要 |
-| API-163 | GET | `/api/v1/tasks/{task_ref}/evidence` | List Task Evidence | tasks | 需要 |
-| API-164 | POST | `/api/v1/tasks/{task_ref}/execute` | Execute Task Endpoint | tasks | 需要 |
-| API-165 | POST | `/api/v1/tasks/{task_ref}/execute-async` | Execute Task Async | tasks | 需要 |
-| API-166 | GET | `/api/v1/tasks/{task_ref}/executions` | List Task Executions | tasks | 需要 |
-| API-167 | POST | `/api/v1/tasks/{task_ref}/pause` | Pause Task | tasks | 需要 |
-| API-168 | GET | `/api/v1/tasks/{task_ref}/policy-evaluations` | List Task Policy Evaluations | tasks | 需要 |
-| API-169 | POST | `/api/v1/tasks/{task_ref}/reject` | Reject Task | tasks | 需要 |
-| API-170 | POST | `/api/v1/tasks/{task_ref}/reports` | Create Task Report | reports | 需要 |
-| API-171 | GET | `/api/v1/tasks/{task_ref}/result` | Get Task Result | tasks | 需要 |
-| API-172 | POST | `/api/v1/tasks/{task_ref}/resume` | Resume Task | tasks | 需要 |
-| API-173 | GET | `/api/v1/tasks/{task_ref}/status` | Get Task Status | tasks | 需要 |
-| API-174 | GET | `/api/v1/tasks/{task_ref}/steps` | List Task Steps | tasks | 需要 |
-| API-175 | POST | `/api/v1/tasks/{task_ref}/submit` | Submit Task | tasks | 需要 |
+| API-171 | GET | `/api/v1/tasks` | List Tasks | tasks | 需要 |
+| API-172 | POST | `/api/v1/tasks` | Create Task | tasks | 需要 |
+| API-173 | GET | `/api/v1/tasks/{task_ref}` | Get Task | tasks | 需要 |
+| API-174 | PUT | `/api/v1/tasks/{task_ref}` | Update Task | tasks | 需要 |
+| API-175 | GET | `/api/v1/tasks/{task_ref}/approvals` | List Task Approvals | tasks | 需要 |
+| API-176 | POST | `/api/v1/tasks/{task_ref}/approve` | Approve Task | tasks | 需要 |
+| API-177 | POST | `/api/v1/tasks/{task_ref}/cancel` | Cancel Task | tasks | 需要 |
+| API-178 | GET | `/api/v1/tasks/{task_ref}/events` | List Task Events | tasks | 需要 |
+| API-179 | GET | `/api/v1/tasks/{task_ref}/evidence` | List Task Evidence | tasks | 需要 |
+| API-180 | POST | `/api/v1/tasks/{task_ref}/execute` | Execute Task Endpoint | tasks | 需要 |
+| API-181 | POST | `/api/v1/tasks/{task_ref}/execute-async` | Execute Task Async | tasks | 需要 |
+| API-182 | GET | `/api/v1/tasks/{task_ref}/executions` | List Task Executions | tasks | 需要 |
+| API-183 | POST | `/api/v1/tasks/{task_ref}/pause` | Pause Task | tasks | 需要 |
+| API-184 | GET | `/api/v1/tasks/{task_ref}/policy-evaluations` | List Task Policy Evaluations | tasks | 需要 |
+| API-185 | POST | `/api/v1/tasks/{task_ref}/reject` | Reject Task | tasks | 需要 |
+| API-186 | POST | `/api/v1/tasks/{task_ref}/reports` | Create Task Report | reports | 需要 |
+| API-187 | GET | `/api/v1/tasks/{task_ref}/result` | Get Task Result | tasks | 需要 |
+| API-188 | POST | `/api/v1/tasks/{task_ref}/resume` | Resume Task | tasks | 需要 |
+| API-189 | GET | `/api/v1/tasks/{task_ref}/status` | Get Task Status | tasks | 需要 |
+| API-190 | GET | `/api/v1/tasks/{task_ref}/steps` | List Task Steps | tasks | 需要 |
+| API-191 | POST | `/api/v1/tasks/{task_ref}/submit` | Submit Task | tasks | 需要 |
 
 ## 红方（活动台账 / 信息获取 / 设备）（`redteam`）· 19 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-127 | GET | `/api/v1/redteam/activity-ledger` | Activity Ledger | redteam | 需要 |
-| API-128 | GET | `/api/v1/redteam/devices` | List Devices | redteam | 需要 |
-| API-129 | POST | `/api/v1/redteam/devices` | Create Device | redteam | 需要 |
-| API-130 | GET | `/api/v1/redteam/devices/{ref}` | Device Detail | redteam | 需要 |
-| API-131 | POST | `/api/v1/redteam/devices/{ref}/consents` | Set Consent | redteam | 需要 |
-| API-132 | POST | `/api/v1/redteam/devices/{ref}/consents/revoke-all` | Revoke All Consents | redteam | 需要 |
-| API-133 | POST | `/api/v1/redteam/devices/{ref}/heartbeat` | Device Heartbeat | redteam | 无 |
-| API-134 | GET | `/api/v1/redteam/devices/{ref}/tasks` | List Tasks | redteam | 需要 |
-| API-135 | POST | `/api/v1/redteam/devices/{ref}/tasks` | Create Task | redteam | 需要 |
-| API-136 | POST | `/api/v1/redteam/devices/{ref}/tasks/pull` | Pull Tasks | redteam | 无 |
-| API-137 | POST | `/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete` | Complete Task | redteam | 无 |
-| API-138 | GET | `/api/v1/redteam/events` | Recent Events | redteam | 需要 |
-| API-139 | GET | `/api/v1/redteam/guide` | Guide | redteam | 无 |
-| API-140 | GET | `/api/v1/redteam/info/capabilities` | Info Capabilities Overview | redteam-info | 需要 |
-| API-141 | GET | `/api/v1/redteam/info/capabilities/{category_key}` | Info Capability Detail | redteam-info | 需要 |
-| API-142 | GET | `/api/v1/redteam/info/records` | Info Capability Records | redteam-info | 需要 |
-| API-143 | GET | `/api/v1/redteam/portal/catalog` | Portal Catalog | redteam | 无 |
-| API-144 | GET | `/api/v1/redteam/portal/detect` | Portal Detect | redteam | 无 |
-| API-145 | GET | `/api/v1/redteam/portal/download/{os_family}` | Portal Download | redteam | 无 |
+| API-138 | GET | `/api/v1/redteam/activity-ledger` | Activity Ledger | redteam | 需要 |
+| API-139 | GET | `/api/v1/redteam/devices` | List Devices | redteam | 需要 |
+| API-140 | POST | `/api/v1/redteam/devices` | Create Device | redteam | 需要 |
+| API-141 | GET | `/api/v1/redteam/devices/{ref}` | Device Detail | redteam | 需要 |
+| API-142 | POST | `/api/v1/redteam/devices/{ref}/consents` | Set Consent | redteam | 需要 |
+| API-143 | POST | `/api/v1/redteam/devices/{ref}/consents/revoke-all` | Revoke All Consents | redteam | 需要 |
+| API-144 | POST | `/api/v1/redteam/devices/{ref}/heartbeat` | Device Heartbeat | redteam | 无 |
+| API-145 | GET | `/api/v1/redteam/devices/{ref}/tasks` | List Tasks | redteam | 需要 |
+| API-146 | POST | `/api/v1/redteam/devices/{ref}/tasks` | Create Task | redteam | 需要 |
+| API-147 | POST | `/api/v1/redteam/devices/{ref}/tasks/pull` | Pull Tasks | redteam | 无 |
+| API-148 | POST | `/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete` | Complete Task | redteam | 无 |
+| API-149 | GET | `/api/v1/redteam/events` | Recent Events | redteam | 需要 |
+| API-150 | GET | `/api/v1/redteam/guide` | Guide | redteam | 无 |
+| API-151 | GET | `/api/v1/redteam/info/capabilities` | Info Capabilities Overview | redteam-info | 需要 |
+| API-152 | GET | `/api/v1/redteam/info/capabilities/{category_key}` | Info Capability Detail | redteam-info | 需要 |
+| API-153 | GET | `/api/v1/redteam/info/records` | Info Capability Records | redteam-info | 需要 |
+| API-154 | GET | `/api/v1/redteam/portal/catalog` | Portal Catalog | redteam | 无 |
+| API-155 | GET | `/api/v1/redteam/portal/detect` | Portal Detect | redteam | 无 |
+| API-156 | GET | `/api/v1/redteam/portal/download/{os_family}` | Portal Download | redteam | 无 |
 
 ## 管理中心聚合（`admin`）· 17 条
 
@@ -137,19 +141,37 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-104 | GET | `/api/v1/projects` | List Projects | projects | 需要 |
-| API-105 | POST | `/api/v1/projects` | Create Project | projects | 需要 |
-| API-106 | DELETE | `/api/v1/projects/{project_id}` | Delete Project | projects | 需要 |
-| API-107 | GET | `/api/v1/projects/{project_id}` | Get Project | projects | 需要 |
-| API-108 | PUT | `/api/v1/projects/{project_id}` | Update Project | projects | 需要 |
-| API-109 | GET | `/api/v1/projects/{project_id}/authorization` | Get Project Authorization | projects | 需要 |
-| API-110 | POST | `/api/v1/projects/{project_id}/authorization` | Register Project Authorization | projects | 需要 |
-| API-111 | POST | `/api/v1/projects/{project_id}/authorization/revoke` | Revoke Project Authorization | projects | 需要 |
-| API-112 | GET | `/api/v1/projects/{project_id}/profile` | Get Project Profile | projects | 需要 |
-| API-113 | PUT | `/api/v1/projects/{project_id}/profile` | Upsert Project Profile | projects | 需要 |
-| API-114 | GET | `/api/v1/projects/{project_id}/source-scans` | List Project Source Scans | projects | 需要 |
-| API-115 | POST | `/api/v1/projects/{project_id}/source-scans` | Create Project Source Scan | projects | 需要 |
-| API-116 | GET | `/api/v1/projects/{project_id}/source-scans/{scan_ref}` | Get Project Source Scan | projects | 需要 |
+| API-115 | GET | `/api/v1/projects` | List Projects | projects | 需要 |
+| API-116 | POST | `/api/v1/projects` | Create Project | projects | 需要 |
+| API-117 | DELETE | `/api/v1/projects/{project_id}` | Delete Project | projects | 需要 |
+| API-118 | GET | `/api/v1/projects/{project_id}` | Get Project | projects | 需要 |
+| API-119 | PUT | `/api/v1/projects/{project_id}` | Update Project | projects | 需要 |
+| API-120 | GET | `/api/v1/projects/{project_id}/authorization` | Get Project Authorization | projects | 需要 |
+| API-121 | POST | `/api/v1/projects/{project_id}/authorization` | Register Project Authorization | projects | 需要 |
+| API-122 | POST | `/api/v1/projects/{project_id}/authorization/revoke` | Revoke Project Authorization | projects | 需要 |
+| API-123 | GET | `/api/v1/projects/{project_id}/profile` | Get Project Profile | projects | 需要 |
+| API-124 | PUT | `/api/v1/projects/{project_id}/profile` | Upsert Project Profile | projects | 需要 |
+| API-125 | GET | `/api/v1/projects/{project_id}/source-scans` | List Project Source Scans | projects | 需要 |
+| API-126 | POST | `/api/v1/projects/{project_id}/source-scans` | Create Project Source Scan | projects | 需要 |
+| API-127 | GET | `/api/v1/projects/{project_id}/source-scans/{scan_ref}` | Get Project Source Scan | projects | 需要 |
+
+## 工具接入中心（`tools`）· 13 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-192 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
+| API-193 | GET | `/api/v1/tools/health-checks` | List Tool Health Checks | tools | 需要 |
+| API-194 | POST | `/api/v1/tools/health-checks` | Run Tool Health Check | tools | 需要 |
+| API-195 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
+| API-196 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
+| API-197 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
+| API-198 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
+| API-199 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
+| API-200 | GET | `/api/v1/tools/lifecycle` | Tool Lifecycle List | tools | 需要 |
+| API-201 | GET | `/api/v1/tools/lifecycle/{tool_key}` | Tool Lifecycle Detail | tools | 需要 |
+| API-202 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
+| API-203 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
+| API-204 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
 
 ## 开发管理中心（`developer-center`）· 11 条
 
@@ -171,30 +193,16 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-117 | GET | `/api/v1/range/observer-summary` | Observer Summary | range | 需要 |
-| API-118 | GET | `/api/v1/range/overview` | Range Overview | range | 需要 |
-| API-119 | GET | `/api/v1/range/targets` | List Targets | range | 需要 |
-| API-120 | POST | `/api/v1/range/targets` | Create Target | range | 需要 |
-| API-121 | GET | `/api/v1/range/targets/{target_ref}` | Get Target | range | 需要 |
-| API-122 | PATCH | `/api/v1/range/targets/{target_ref}` | Update Target | range | 需要 |
-| API-123 | POST | `/api/v1/range/targets/{target_ref}/activate` | Activate Target | range | 需要 |
-| API-124 | POST | `/api/v1/range/targets/{target_ref}/authorize` | Authorize Target | range | 需要 |
-| API-125 | POST | `/api/v1/range/targets/{target_ref}/check` | Check Target | range | 需要 |
-| API-126 | GET | `/api/v1/range/targets/{target_ref}/checks` | List Target Checks | range | 需要 |
-
-## 工具接入中心（`tools`）· 9 条
-
-| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
-| --- | --- | --- | --- | --- | --- |
-| API-176 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
-| API-177 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
-| API-178 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
-| API-179 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
-| API-180 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
-| API-181 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
-| API-182 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
-| API-183 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
-| API-184 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
+| API-128 | GET | `/api/v1/range/observer-summary` | Observer Summary | range | 需要 |
+| API-129 | GET | `/api/v1/range/overview` | Range Overview | range | 需要 |
+| API-130 | GET | `/api/v1/range/targets` | List Targets | range | 需要 |
+| API-131 | POST | `/api/v1/range/targets` | Create Target | range | 需要 |
+| API-132 | GET | `/api/v1/range/targets/{target_ref}` | Get Target | range | 需要 |
+| API-133 | PATCH | `/api/v1/range/targets/{target_ref}` | Update Target | range | 需要 |
+| API-134 | POST | `/api/v1/range/targets/{target_ref}/activate` | Activate Target | range | 需要 |
+| API-135 | POST | `/api/v1/range/targets/{target_ref}/authorize` | Authorize Target | range | 需要 |
+| API-136 | POST | `/api/v1/range/targets/{target_ref}/check` | Check Target | range | 需要 |
+| API-137 | GET | `/api/v1/range/targets/{target_ref}/checks` | List Target Checks | range | 需要 |
 
 ## 出口网络（`egress`）· 8 条
 
@@ -209,6 +217,19 @@
 | API-071 | POST | `/api/v1/egress/profiles/{ref}/deactivate` | Deactivate Profile | egress | 需要 |
 | API-072 | POST | `/api/v1/egress/profiles/{ref}/test` | Test Profile | egress | 需要 |
 
+## workers（`workers`）· 8 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-205 | GET | `/api/v1/workers` | List Workers | workers | 需要 |
+| API-206 | POST | `/api/v1/workers` | Register Worker | workers | 需要 |
+| API-207 | GET | `/api/v1/workers/summary` | Workers Summary | workers | 需要 |
+| API-208 | GET | `/api/v1/workers/{worker_ref}` | Get Worker | workers | 需要 |
+| API-209 | GET | `/api/v1/workers/{worker_ref}/events` | Worker Events | workers | 需要 |
+| API-210 | POST | `/api/v1/workers/{worker_ref}/heartbeat` | Worker Heartbeat | workers | 无 |
+| API-211 | POST | `/api/v1/workers/{worker_ref}/rotate-token` | Rotate Worker Token | workers | 需要 |
+| API-212 | POST | `/api/v1/workers/{worker_ref}/status` | Update Worker Status | workers | 需要 |
+
 ## 凭据引用（`credentials`）· 7 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
@@ -220,6 +241,18 @@
 | API-051 | POST | `/api/v1/credentials/{cred_ref}/disable` | Disable Credential | credentials | 需要 |
 | API-052 | POST | `/api/v1/credentials/{cred_ref}/enable` | Enable Credential | credentials | 需要 |
 | API-053 | POST | `/api/v1/credentials/{cred_ref}/rotate` | Rotate Credential | credentials | 需要 |
+
+## execution-nodes（`execution-nodes`）· 7 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-093 | GET | `/api/v1/execution-nodes` | List Execution Nodes | execution-nodes | 需要 |
+| API-094 | POST | `/api/v1/execution-nodes` | Create Execution Node | execution-nodes | 需要 |
+| API-095 | GET | `/api/v1/execution-nodes/{node_ref}` | Get Execution Node | execution-nodes | 需要 |
+| API-096 | GET | `/api/v1/execution-nodes/{node_ref}/events` | Node Events | execution-nodes | 需要 |
+| API-097 | POST | `/api/v1/execution-nodes/{node_ref}/heartbeat` | Node Heartbeat | execution-nodes | 无 |
+| API-098 | POST | `/api/v1/execution-nodes/{node_ref}/rotate-token` | Rotate Node Token | execution-nodes | 需要 |
+| API-099 | POST | `/api/v1/execution-nodes/{node_ref}/status` | Update Node Status | execution-nodes | 需要 |
 
 ## 目标分析（`analysis`）· 6 条
 
@@ -258,11 +291,21 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-149 | GET | `/api/v1/scenarios` | List Scenarios | scenarios | 需要 |
-| API-150 | POST | `/api/v1/scenarios` | Create Scenario | scenarios | 需要 |
-| API-151 | GET | `/api/v1/scenarios/categories` | Scenario Category Summary | scenarios | 需要 |
-| API-152 | GET | `/api/v1/scenarios/{scenario_ref}` | Get Scenario | scenarios | 需要 |
-| API-153 | PUT | `/api/v1/scenarios/{scenario_ref}` | Update Scenario | scenarios | 需要 |
+| API-160 | GET | `/api/v1/scenarios` | List Scenarios | scenarios | 需要 |
+| API-161 | POST | `/api/v1/scenarios` | Create Scenario | scenarios | 需要 |
+| API-162 | GET | `/api/v1/scenarios/categories` | Scenario Category Summary | scenarios | 需要 |
+| API-163 | GET | `/api/v1/scenarios/{scenario_ref}` | Get Scenario | scenarios | 需要 |
+| API-164 | PUT | `/api/v1/scenarios/{scenario_ref}` | Update Scenario | scenarios | 需要 |
+
+## task-queue（`task-queue`）· 5 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-166 | GET | `/api/v1/task-queue/jobs` | List Queue Jobs | task-queue | 需要 |
+| API-167 | GET | `/api/v1/task-queue/jobs/{job_ref}` | Get Queue Job | task-queue | 需要 |
+| API-168 | POST | `/api/v1/task-queue/jobs/{job_ref}/cancel` | Cancel Queue Job | task-queue | 需要 |
+| API-169 | POST | `/api/v1/task-queue/jobs/{job_ref}/retry` | Retry Queue Job | task-queue | 需要 |
+| API-170 | GET | `/api/v1/task-queue/summary` | Queue Summary | task-queue | 需要 |
 
 ## 认证与身份（`auth`）· 4 条
 
@@ -291,14 +334,23 @@
 | API-091 | GET | `/api/v1/evidence/{evidence_ref}/download` | Download Evidence | evidence | 需要 |
 | API-092 | GET | `/api/v1/evidence/{evidence_ref}/verify` | Verify Evidence | evidence | 需要 |
 
+## findings（`findings`）· 4 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-100 | GET | `/api/v1/findings` | List Findings | findings | 需要 |
+| API-101 | GET | `/api/v1/findings/{finding_ref}` | Get Finding | findings | 需要 |
+| API-102 | PATCH | `/api/v1/findings/{finding_ref}` | Update Finding | findings | 需要 |
+| API-103 | GET | `/api/v1/findings/{finding_ref}/events` | List Finding Events | findings | 需要 |
+
 ## 平台结构（`platform`）· 4 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-100 | GET | `/api/v1/platform/api-matrix` | Get Api Matrix | platform | 需要 |
-| API-101 | GET | `/api/v1/platform/approval-policy` | Get Approval Policy | platform | 需要 |
-| API-102 | POST | `/api/v1/platform/approval-policy/preview` | Preview Approval | platform | 需要 |
-| API-103 | GET | `/api/v1/platform/catalog` | Get Catalog | platform | 需要 |
+| API-111 | GET | `/api/v1/platform/api-matrix` | Get Api Matrix | platform | 需要 |
+| API-112 | GET | `/api/v1/platform/approval-policy` | Get Approval Policy | platform | 需要 |
+| API-113 | POST | `/api/v1/platform/approval-policy/preview` | Preview Approval | platform | 需要 |
+| API-114 | GET | `/api/v1/platform/catalog` | Get Catalog | platform | 需要 |
 
 ## 工具台账（`attack-tools`）· 3 条
 
@@ -312,25 +364,25 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-094 | GET | `/api/v1/laboratories` | List Laboratories | operation-modes | 需要 |
-| API-095 | POST | `/api/v1/laboratories` | Create Laboratory | operation-modes | 需要 |
-| API-096 | POST | `/api/v1/laboratories/{lab_ref}/restore-test` | Restore Test | operation-modes | 需要 |
+| API-105 | GET | `/api/v1/laboratories` | List Laboratories | operation-modes | 需要 |
+| API-106 | POST | `/api/v1/laboratories` | Create Laboratory | operation-modes | 需要 |
+| API-107 | POST | `/api/v1/laboratories/{lab_ref}/restore-test` | Restore Test | operation-modes | 需要 |
 
 ## 攻防模式（`operation-modes`）· 3 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-097 | GET | `/api/v1/operation-modes` | List Operation Modes | operation-modes | 需要 |
-| API-098 | GET | `/api/v1/operation-modes/history` | List Mode History | operation-modes | 需要 |
-| API-099 | POST | `/api/v1/operation-modes/switch` | Switch Operation Mode | operation-modes | 需要 |
+| API-108 | GET | `/api/v1/operation-modes` | List Operation Modes | operation-modes | 需要 |
+| API-109 | GET | `/api/v1/operation-modes/history` | List Mode History | operation-modes | 需要 |
+| API-110 | POST | `/api/v1/operation-modes/switch` | Switch Operation Mode | operation-modes | 需要 |
 
 ## 报告（`reports`）· 3 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-146 | GET | `/api/v1/reports` | List Reports | reports | 需要 |
-| API-147 | GET | `/api/v1/reports/{report_ref}` | Get Report | reports | 需要 |
-| API-148 | GET | `/api/v1/reports/{report_ref}/download` | Download Report | reports | 需要 |
+| API-157 | GET | `/api/v1/reports` | List Reports | reports | 需要 |
+| API-158 | GET | `/api/v1/reports/{report_ref}` | Get Report | reports | 需要 |
+| API-159 | GET | `/api/v1/reports/{report_ref}/download` | Download Report | reports | 需要 |
 
 ## 事件（`events`）· 2 条
 
@@ -343,16 +395,16 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-093 | GET | `/api/v1/health` | Api Health Check | — | 无 |
+| API-104 | GET | `/api/v1/health` | Api Health Check | — | 无 |
 
 ## 根路径（`root`）· 1 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-185 | GET | `/health` | Health Check | — | 无 |
+| API-213 | GET | `/health` | Health Check | — | 无 |
 
 ## 系统状态（`status`）· 1 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-154 | GET | `/api/v1/status` | Api Status | — | 无 |
+| API-165 | GET | `/api/v1/status` | Api Status | — | 无 |

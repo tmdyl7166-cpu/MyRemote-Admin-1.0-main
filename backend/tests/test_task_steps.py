@@ -85,37 +85,50 @@ def test_execution_records_four_steps(client, superuser, http_target):
 
 
 def test_execute_async_returns_202_and_converges(client, superuser, http_target):
+    """TASK-QUEUE-001 之后：202 代表"已入持久化队列"，由真实 Worker 领取执行。
+
+    test 环境不自动起 Worker（避免测试进程里凭空出现后台线程），所以这里**显式**
+    启动一个本地 Worker，让用例真正走"入队 → 领取 → 执行 → 回写"这条生产路径。
+    """
     admin = auth_headers(superuser)
     ref, task_id = _approved_task(client, admin, http_target)
 
-    accepted = client.post(f"/api/v1/tasks/{ref}/execute-async", headers=admin)
-    assert accepted.status_code == 202, accepted.text
-    body = accepted.json()
-    assert body["accepted"] is True and body["mode"] == "async"
-    assert body["task"]["status"] in ("QUEUED", "RUNNING", "ATTEMPTED"), body["task"]["status"]
+    from backend.services import worker_runtime
 
-    deadline = time.time() + 30
-    final_status = None
-    while time.time() < deadline:
-        status_body = client.get(f"/api/v1/tasks/{ref}/status", headers=admin).json()
-        final_status = status_body["status"]
-        if final_status in ("EXECUTED", "FAILED", "BLOCKED"):
-            break
-        time.sleep(0.5)
-    assert final_status == "EXECUTED", f"后台执行未收敛: {final_status}"
+    worker_runtime.start_local_worker(concurrency=1)
+    try:
+        accepted = client.post(f"/api/v1/tasks/{ref}/execute-async", headers=admin)
+        assert accepted.status_code == 202, accepted.text
+        body = accepted.json()
+        assert body["accepted"] is True and body["mode"] == "queued"
+        assert body["job"]["status"] == "QUEUED"
+        assert body["job"]["job_ref"].startswith("JOB-")
+        assert body["task"]["status"] in ("QUEUED", "RUNNING", "ATTEMPTED"), body["task"]["status"]
 
-    steps_body = client.get(f"/api/v1/tasks/{ref}/steps", headers=admin).json()
-    assert steps_body["count"] == 4, steps_body
+        deadline = time.time() + 30
+        final_status = None
+        while time.time() < deadline:
+            status_body = client.get(f"/api/v1/tasks/{ref}/status", headers=admin).json()
+            final_status = status_body["status"]
+            if final_status in ("EXECUTED", "FAILED", "BLOCKED"):
+                break
+            time.sleep(0.5)
+        assert final_status == "EXECUTED", f"后台执行未收敛: {final_status}"
 
-    events = client.get("/api/v1/events", params={"task_id": task_id}, headers=admin).json()
-    event_types = {e["event_type"] for e in events}
-    assert "execution_queued" in event_types
-    assert "execution_running" in event_types
-    assert "execution_completed" in event_types
+        steps_body = client.get(f"/api/v1/tasks/{ref}/steps", headers=admin).json()
+        assert steps_body["count"] == 4, steps_body
 
-    # 已到终态后再提交 → 409（仅 APPROVED 可执行）
-    again = client.post(f"/api/v1/tasks/{ref}/execute-async", headers=admin)
-    assert again.status_code == 409, again.text
+        events = client.get("/api/v1/events", params={"task_id": task_id}, headers=admin).json()
+        event_types = {e["event_type"] for e in events}
+        assert "execution_queued" in event_types
+        assert "execution_running" in event_types
+        assert "execution_completed" in event_types
+
+        # 已到终态后再提交 → 409（仅 APPROVED 可执行）
+        again = client.post(f"/api/v1/tasks/{ref}/execute-async", headers=admin)
+        assert again.status_code == 409, again.text
+    finally:
+        worker_runtime.stop_local_worker()
 
 
 def test_status_machine_contains_new_lifecycle_states():

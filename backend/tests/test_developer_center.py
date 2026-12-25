@@ -37,7 +37,19 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     # + /developer-center/project/{overview,activity,logs,statistics} = 173 + 7 = 180
     # 0026（TASK-PI-001）新增 5 条：/projects/{id}/profile(GET,PUT)
     # + /projects/{id}/source-scans(POST,GET) + /projects/{id}/source-scans/{scan_ref} = 180 + 5 = 185
-    assert total == 185, f"expected 185 method-level endpoints, got {total}"
+    # 0027（TASK-TOOL-001）新增 2 条只读生命周期端点：/tools/lifecycle(GET) + /tools/lifecycle/{tool_key}(GET) = 185 + 2 = 187
+    # 0028（TASK-FIND-001）新增 4 条发现项端点：/findings(GET) + /findings/{ref}(GET)
+    # + /findings/{ref}/events(GET) + /findings/{ref}(PATCH) = 187 + 4 = 191
+    # 0029（TASK-TOOL-002）新增 2 条工具健康检查端点：/tools/health-checks(POST,GET) = 191 + 2 = 193
+    # 0030（TASK-NODE-001）新增 7 条执行节点端点：/execution-nodes(GET,POST)
+    # + /{ref}(GET) + /{ref}/events(GET) + /{ref}/heartbeat(POST) + /{ref}/status(POST)
+    # + /{ref}/rotate-token(POST) = 193 + 7 = 200
+    # 0031（TASK-QUEUE-001）新增 13 条：持久化队列 5 条（/task-queue/summary(GET)
+    # + /task-queue/jobs(GET) + /task-queue/jobs/{ref}(GET) + /jobs/{ref}/cancel(POST)
+    # + /jobs/{ref}/retry(POST)）+ Worker 8 条（/workers(GET,POST) + /workers/summary(GET)
+    # + /workers/{ref}(GET) + /workers/{ref}/events(GET) + /workers/{ref}/heartbeat(POST)
+    # + /workers/{ref}/status(POST) + /workers/{ref}/rotate-token(POST)）= 200 + 13 = 213
+    assert total == 213, f"expected 213 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"

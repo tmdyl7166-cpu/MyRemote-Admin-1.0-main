@@ -1,7 +1,66 @@
 # 全仓库审计报告（FULL_REPOSITORY_AUDIT）
 
-> 审计时点：2026-12-24 · 范围：`D:\D\MyRemote-Admin-1.0-main` 全仓库（排除 `backend/venv`、`frontend/node_modules`、各类缓存与构建产物）
-> 方法：目录枚举 + 文件计数 + 路由/模型/迁移的静态解析 + 关键路径真实启动与测试。**不以历史聊天记录或既有阶段报告作为事实来源。**
+> **历史章节说明**：下方 §1–§9 是 **2026-12-24 的历史快照**（当时写作"16 表 / 0006 / 17 页面 / 无 .git"），保留原文以备追溯，**不得作为当前事实**。
+> 当前事实请看下节 **§0 Phase 0 基线（2026-12-25，全项目最终落地总任务书）**，以及 `CURRENT_PROJECT_STATE.md` §0-D 与 `FEATURE_ACCEPTANCE_MATRIX.md` §4.4。
+
+---
+
+## 0. Phase 0 基线（2026-12-25，总任务书起点，本节数字全部由真实命令采集）
+
+> 采集方式：`scripts/audit/phase0_facts.py`（只读：解析 `app.openapi()`、统计前端文件、以只读模式打开真实库）+ Git 与迁移 CLI。**未修改任何数据。**
+
+### 0.1 Git 与迁移
+
+| 项 | 实测值 |
+|---|---|
+| 仓库 / 分支 | `D:\D\MyRemote-Admin-1.0-main` / `main` |
+| HEAD | `790ffb8354935fa5a777342f2e0b89793e59f457`（`DOC-001`） |
+| 远端 | `origin https://github.com/tmdyl7166-cpu/MyRemote-Admin-1.0-main.git` |
+| 工作区 | 30 项未提交（19 M + 11 ??，全部属 PI-001 / TOOL-001 系列）；`git diff --check` 仅 LF/CRLF 提示 |
+| 迁移 head（代码） | Phase 0 时为 `0027_tool_lifecycle_seed`；Phase 1 已推进到 **`0028_findings_and_events`** |
+| 真实库 | Phase 0 时为 `0027` / 48 表；已升级 **`0028` / 50 表** |
+
+### 0.2 API（`app.openapi()` 实测）
+
+- `openapi_paths = 160`、`operations = 191`、`modules = 27`
+- 模块分布（Phase 0 时 187 操作 / 26 模块）：tasks 21、redteam 19、admin 17、environments 14、projects 13、tools 11、developer-center 11、range 10、egress 8、credentials 7、analysis 6、content 6、crawler 6、scenarios 5、auth 4、evidence 4、capabilities 4、platform 4、reports 3、operation-modes 3、laboratories 3、attack-tools 3、events 2、**findings 4（Phase 1 新增）**，另有 root/health/status 各 1。
+
+### 0.3 前端
+
+| 项 | 实测值 | 说明 |
+|---|---|---|
+| `pages/*.tsx` | 58 个文件 | 含子目录组件式页面 |
+| `services/*.ts` | 29 → 30 | Phase 1 新增 `findings.ts` |
+| `test/*.test.tsx` | 13 → 14 | Phase 1 新增 `findings.test.tsx` |
+| 路由 `<Route>` | 67 → 68 | Phase 1 新增 `/findings` |
+| 生成器口径"pages" | 47 | `gen_api_docs.py` 的"有 API 服务调用的页面数"，与文件数口径不同，不可混用 |
+
+### 0.4 数据库（真实库只读计数，Phase 0 时点）
+
+`attack_tools 34` · `test_tools 3` · `capability_catalog 17` · `permissions 47`（Phase 1 后 49）· `role_permissions 94`（Phase 1 后 100）· `roles 4` · `users 5` · `user_roles 2` · **`project_memberships 0`** · `test_campaigns 1` · `test_environments 1` · `environment_targets 4` · `test_tasks 3` · `task_executions 2` · `task_events 29` · `evidence_records 4` · `reports 1` · `analysis_runs 15` · `project_profiles 0` · `project_source_scans 0`。
+
+### 0.5 外部工具盘点（本机 `Get-Command` 实测）
+
+`nmap` / `zap.sh` / `zaproxy` / `syft` / `grype` / `docker` / `wazuh-agent` / `go` = **NOT_FOUND**；`node` / `npm` 存在；`ZAP_API_BASE_URL` 未配置。
+
+### 0.6 UDA-Manager 独立审计（与主平台未集成）
+
+- 29 个 `.go` 文件；`backend/` 同时存在 Go(gin) 与 Python(`app/main.py`) 两套实现。
+- **占位/空实现**：`audit/routes.go` GET `/events` 返回空数组；`notification/routes.go` GET/POST 返回空/queued；`application/routes.go` `/:id/permissions` 返回空数组与 `{"ok":true}`；`update/routes.go` `/releases` 空数组；`transfer/routes.go` `download_url` 空串、`transfers` 空数组。
+- `device/service.go` 的 `randomHex` 自带注释"简化实现，生产应使用 crypto/rand"。
+- 测试只有 `tests/api/auth_test.go`、`tests/unit/backend_test.go`。
+
+### 0.7 Phase 0 得出的缺口结论（作为 Phase 1–12 输入）
+
+1. **无 findings**（Phase 1 已补齐）→ 发现项、报告、蓝方关联缺实体。
+2. **无持久化任务队列 / Worker 注册 / execution_nodes**：仍是进程内线程池，跨进程重启不可恢复。
+3. **蓝方只有界面**：`defense_*` 九类业务对象均无表。
+4. **红方载体只有前端向导**：`carriers / carrier_versions / carrier_visits / carrier_consents / test_sessions` 均无表。
+5. **靶场只到"登记 + 连通检查 + 授权判断"**。
+6. **AI / Build / Test / Deploy / Runtime / Error / Automation 七个中心**无表无服务。
+7. **`migrations/` 下 13 个钱包裸 SQL 未纳入 Alembic**。
+8. **`network_evidence` 为历史直建表**（真实库有、ORM 无），结构文档已标注 `only_db`。
+9. **文档陈旧**：本文件历史章节、`CURRENT_PROJECT_STATE.md` 部分小节仍以 `8bdac5b5` / 16 表 / 0006 为基线。
 
 ---
 

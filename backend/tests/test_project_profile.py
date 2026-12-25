@@ -596,7 +596,8 @@ def test_migration_0026_roundtrip_on_isolated_database(tmp_path):
     db_path = tmp_path / "pi0026.db"
     url = f"sqlite:///{db_path}"
     revision = run_migrations(url, backup=False)
-    assert revision == "0026_project_source_profiles"
+    # 迁移链 head：0026 之后新增 0027（TOOL-001 工具台账种子，不建表），head 随迁移前进
+    assert revision == "0031_task_queue_workers"
 
     engine_url = make_url(url)
     import sqlite3
@@ -635,7 +636,7 @@ def test_migration_0026_roundtrip_on_isolated_database(tmp_path):
     finally:
         con.close()
 
-    assert run_migrations(url, backup=False) == "0026_project_source_profiles"
+    assert run_migrations(url, backup=False) == "0031_task_queue_workers"
     con = sqlite3.connect(engine_url.database)
     try:
         assert con.execute("SELECT COUNT(*) FROM project_profiles").fetchone()[0] == 0
@@ -657,3 +658,4 @@ def test_profile_and_scan_tables_have_project_scoped_unique_and_index(client, db
         select(ProjectProfiles).where(ProjectProfiles.project_id == world.proj_a.id)
     ).scalars().all()
     assert len(count) == 1
+

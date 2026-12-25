@@ -21,7 +21,7 @@ from sqlalchemy import text
 from backend.core.config import settings
 from backend.db.base import engine
 from backend.db.migrate import MigrationError, verify_database_revision
-from backend.services.execution_runner import reconcile_stale_executions
+from backend.services import worker_runtime
 from backend.core.authz import AuthzContext
 from backend.core.security import decode_token, is_admin_user
 from backend.db.base import SessionLocal
@@ -33,6 +33,9 @@ from backend.api.v1.scenarios import router as scenarios_router
 from backend.api.v1.tools import router as tools_router
 from backend.api.v1.tasks import router as tasks_router
 from backend.api.v1.evidence import router as evidence_router
+from backend.api.v1.findings import router as findings_router
+from backend.api.v1.execution_nodes import router as execution_nodes_router
+from backend.api.v1.task_queue import router as task_queue_router, workers_router
 from backend.api.v1.events import router as events_router
 from backend.api.v1.credentials import router as credentials_router
 from backend.api.v1.admin import router as admin_router
@@ -81,13 +84,28 @@ async def lifespan(app: FastAPI):
             "请先执行 `python3 -m backend.db.migrate` 完成迁移，再启动 API。"
         ) from exc
     print(f"[startup] database schema revision verified: {_SCHEMA_REVISION}")
-    # Phase 1.4：收敛上次进程残留的 QUEUED/RUNNING 任务（标记 UNKNOWN，不假设成功）
+    # TASK-QUEUE-001：启动收敛改为"先按租约重排队列，再只把没有队列条目的孤儿任务标 UNKNOWN"。
+    # 旧 `reconcile_stale_executions()` 会把排队中的任务一并打死（等于丢队列），只保留为兜底函数。
     try:
-        stale = reconcile_stale_executions()
-        if stale:
-            print(f"[startup] reconciled {stale} stale queued/running task(s) -> UNKNOWN")
+        result = worker_runtime.reconcile_startup()
+        if any(result.values()):
+            print(
+                "[startup] queue reconcile: "
+                f"requeued={result['requeued']} dead_lettered={result['dead_lettered']} "
+                f"orphan_tasks_unknown={result['unknown']}"
+            )
     except Exception as exc:  # noqa: BLE001 - 收敛失败不阻塞启动
-        print(f"[startup] stale execution reconcile skipped: {exc.__class__.__name__}: {exc}")
+        print(f"[startup] queue reconcile skipped: {exc.__class__.__name__}: {exc}")
+    # 本地 Worker：test 环境不自动起（避免测试进程内后台线程干扰），可用 LOCAL_WORKER_ENABLED 显式开关
+    if settings.LOCAL_WORKER_ENABLED and settings.ENVIRONMENT.lower() not in ("test",):
+        runtime = worker_runtime.start_local_worker(concurrency=settings.LOCAL_WORKER_CONCURRENCY)
+        if runtime is not None:
+            print(
+                "[startup] local worker started: "
+                f"{runtime.worker_ref} concurrency={runtime.concurrency}"
+            )
+        else:
+            print("[startup] local worker not started (see logs); async executions will stay QUEUED")
     # P1-B：端点快照注册（只登记元数据，不授予任何调用权限）
     if settings.DEVELOPER_CENTER_REGISTRY_ENABLED:
         db = SessionLocal()
@@ -107,6 +125,11 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
     yield
+    # 停机：先停本地 Worker（等待在跑的条目走完续租/结束流程，最多等线程 join 超时）
+    try:
+        worker_runtime.stop_local_worker()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[shutdown] local worker stop failed: {exc.__class__.__name__}: {exc}")
 
 
 app = FastAPI(
@@ -182,6 +205,16 @@ RBAC_WRITE_PREFIXES = (
     "/api/v1/laboratories",
     "/api/v1/operation-modes",
     "/api/v1/admin/project-scope",
+    # TASK-FIND-001：发现项处置（PATCH）走 RBAC + 项目成员判定，
+    # 不能落到旧闸门的"尚未接入"拒绝分支。
+    "/api/v1/findings",
+    # TASK-NODE-001：执行节点注册/状态/轮换走 RBAC（node.manage 仅全局管理员），
+    # 心跳走节点令牌（无 Bearer，不经过本闸门）。
+    "/api/v1/execution-nodes",
+    # TASK-QUEUE-001：队列取消/重试走 RBAC（task.update），Worker 台账写操作走 node.manage；
+    # Worker 心跳走 Worker 令牌（无 Bearer，不经过本闸门）。
+    "/api/v1/task-queue",
+    "/api/v1/workers",
 )
 
 
@@ -392,6 +425,10 @@ app.include_router(reports_router, prefix="/api/v1")
 app.include_router(operation_modes_router, prefix="/api/v1")
 app.include_router(laboratories_router, prefix="/api/v1")
 app.include_router(evidence_router, prefix="/api/v1")
+app.include_router(findings_router, prefix="/api/v1")
+app.include_router(execution_nodes_router, prefix="/api/v1")
+app.include_router(task_queue_router, prefix="/api/v1")
+app.include_router(workers_router, prefix="/api/v1")
 app.include_router(events_router, prefix="/api/v1")
 app.include_router(credentials_router, prefix="/api/v1")
 app.include_router(capabilities_router, prefix="/api/v1")

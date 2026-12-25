@@ -1,49 +1,39 @@
-"""AI Red Team - 后台任务执行入口（Phase 1.4）
+"""AI Red Team - 后台任务执行入口（Phase 1.4 → TASK-QUEUE-001 改造）
 
-为什么要独立线程 + 独立会话：
-- 原实现 `POST /tasks/{ref}/execute` 在 `async def` 里同步调用 `execute_task()`，
-  一次 HTTP 探测会把整个事件循环卡住（健康检查、列表轮询、其它请求全部排队）。
-- 现在提供两条路径：
-  1) `/execute`：仍然同步返回结果，但通过线程池执行，事件循环不再被阻塞；
-  2) `/execute-async`：立即返回 202，任务进入 QUEUED/RUNNING，后台线程执行，
-     前端通过 `/tasks/{ref}/steps` 与 `/tasks/{ref}/executions` 轮询进度。
+演进历史（不要再看旧注释就以为还是内存队列）：
+
+- Phase 1.4：`POST /tasks/{ref}/execute-async` 用进程内 `ThreadPoolExecutor` + 内存 `set`
+  防重。事件循环不再被阻塞，但**进程重启 = 队列丢失**，也无法回答"谁在执行、执行者还活着吗"。
+- TASK-QUEUE-001（迁移 0031）：异步执行改为**持久化队列**——执行请求先落 `task_queue`，
+  由 `services/worker_runtime.py` 注册的 Worker 领取/续租/执行/回写。
+  本模块保留为兼容层：`submit_task_execution` 等旧入口内部改为走队列，签名不变，
+  避免外部脚本与旧测试突然失效；新代码请直接用 `enqueue_task_execution`。
+
+两条执行路径（都保留，语义不同）：
+
+1. `/execute`：同步执行并返回结果（内部 `run_in_threadpool`，只防阻塞，不排队）；
+2. `/execute-async`：入持久化队列 → 202 → Worker 执行 → 前端轮询步骤/执行记录。
+
+`reconcile_stale_executions()` 仍然保留（把 QUEUED/RUNNING 一律标 UNKNOWN），
+它是"没有队列概念时的兜底收敛"。启动流程现在用
+`worker_runtime.reconcile_startup()`：先按租约重排，再只把**没有队列条目的孤儿任务**
+标 UNKNOWN —— 否则会把排队中的任务一起打死。
 """
 
 import logging
-import threading
-from concurrent.futures import ThreadPoolExecutor
+
+from sqlalchemy import select
 
 from backend.db.base import SessionLocal
-from backend.db.models import TestTasks, Users
+from backend.db.models import TaskQueue, TestTasks
+from backend.services import task_queue as queue
 from backend.services.events import record_task_event, utcnow
-from backend.services.executor import InvalidTaskState, PolicyDenied, execute_task
 
 logger = logging.getLogger(__name__)
 
-_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="task-exec")
-_ACTIVE_LOCK = threading.Lock()
-_ACTIVE: set[str] = set()
 
-
-def is_task_active(task_id: str) -> bool:
-    with _ACTIVE_LOCK:
-        return task_id in _ACTIVE
-
-
-def _claim(task_id: str) -> bool:
-    with _ACTIVE_LOCK:
-        if task_id in _ACTIVE:
-            return False
-        _ACTIVE.add(task_id)
-        return True
-
-
-def _release(task_id: str) -> None:
-    with _ACTIVE_LOCK:
-        _ACTIVE.discard(task_id)
-
-
-def _mark(db, task: TestTasks, status: str, event_type: str, message: str, **payload) -> None:
+def mark_task_state(db, task: TestTasks, status: str, event_type: str, message: str, **payload) -> None:
+    """更新任务状态并落 `task_events`（Worker 执行路径复用，状态与事件必须同时可见）。"""
     now = utcnow()
     task.status = status
     task.updated_at = now
@@ -57,81 +47,63 @@ def _mark(db, task: TestTasks, status: str, event_type: str, message: str, **pay
         event_type=event_type,
         status=status,
         action=event_type,
-        source="execution_runner",
+        source="worker_runtime",
         message=message,
         payload=payload or None,
     )
     db.commit()
 
 
-def _run(task_id: str, user_id: str) -> None:
+def is_task_active(task_id: str) -> bool:
+    """任务是否已有未结束的队列条目（真实查库，不再靠进程内 set）。"""
     db = SessionLocal()
     try:
-        task = db.get(TestTasks, task_id)
-        user = db.get(Users, user_id)
-        if task is None or user is None:
-            logger.warning("后台执行跳过：任务或用户不存在 task=%s user=%s", task_id, user_id)
-            return
-        _mark(
-            db,
-            task,
-            "RUNNING",
-            "execution_running",
-            f"后台开始执行任务 {task.task_id}",
-            task_id=task.task_id,
-        )
-        execute_task(db, task, user)
-    except PolicyDenied as exc:
-        task = db.get(TestTasks, task_id)
-        if task is not None:
-            _mark(db, task, "BLOCKED", "execution_blocked", f"策略拒绝执行: {exc}", task_id=task_id)
-    except InvalidTaskState as exc:
-        task = db.get(TestTasks, task_id)
-        if task is not None:
-            _mark(db, task, "FAILED", "execution_failed", f"任务状态非法: {exc}", task_id=task_id)
-    except Exception as exc:  # noqa: BLE001
-        db.rollback()
-        logger.exception("后台执行异常 task=%s", task_id)
-        task = db.get(TestTasks, task_id)
-        if task is not None:
-            _mark(
-                db,
-                task,
-                "FAILED",
-                "execution_failed",
-                f"后台执行异常: {exc.__class__.__name__}: {exc}",
-                task_id=task_id,
-            )
+        return queue.open_job_for_task(db, task_id) is not None
     finally:
         db.close()
-        _release(task_id)
+
+
+def enqueue_task_execution(db, task: TestTasks, user, **kwargs) -> TaskQueue:
+    """把任务排入持久化队列，并把任务状态置 QUEUED。
+
+    抛 `task_queue.JobAlreadyQueued`（调用方映射 409）。
+    """
+    job = queue.enqueue_job(db, task, requested_by=getattr(user, "id", None), **kwargs)
+    task.status = "QUEUED"
+    task.updated_at = utcnow()
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return job
 
 
 def submit_task_execution(task_id: str, user_id: str) -> bool:
-    """提交后台执行；同一任务已有执行在跑时返回 False（调用方返回 409）。"""
-    if not _claim(task_id):
-        return False
+    """兼容入口：按任务主键入队；已有未结束条目时返回 False（调用方 409）。"""
+    db = SessionLocal()
     try:
-        _POOL.submit(_run, task_id, user_id)
-    except Exception:  # noqa: BLE001
-        _release(task_id)
-        raise
-    return True
+        task = db.get(TestTasks, task_id)
+        if task is None:
+            return False
+        if queue.open_job_for_task(db, task.id) is not None:
+            return False
+        job = queue.enqueue_job(db, task, requested_by=user_id)
+        task.status = "QUEUED"
+        task.updated_at = utcnow()
+        db.add(task)
+        db.commit()
+        logger.info("task %s queued as %s", task.task_id, job.job_ref)
+        return True
+    except queue.JobAlreadyQueued:
+        return False
+    finally:
+        db.close()
 
 
 def reconcile_stale_executions() -> int:
-    """服务启动时收敛僵尸任务：上次进程退出时仍处于 QUEUED/RUNNING 的任务标记为 UNKNOWN。
-
-    这些任务没有真实结果，不能假设成功，也不能吞掉——统一标记 UNKNOWN 并记录事件，
-    由人工决定是否重新执行。
-    """
+    """兜底收敛：把 QUEUED/RUNNING 任务标记为 UNKNOWN（没有队列条目时使用）。"""
     db = SessionLocal()
     try:
-        stale = (
-            db.query(TestTasks)
-            .filter(TestTasks.status.in_(["QUEUED", "RUNNING"]))
-            .all()
-        )
+        stale = db.query(TestTasks).filter(TestTasks.status.in_(["QUEUED", "RUNNING"])).all()
         now = utcnow()
         for task in stale:
             task.status = "UNKNOWN"
@@ -156,7 +128,7 @@ def reconcile_stale_executions() -> int:
 
 
 def create_queued_event(db, task: TestTasks) -> None:
-    """在请求线程内把任务置为 QUEUED 并落事件（保证 202 响应的状态是真实的）。"""
+    """把任务置 QUEUED 并落事件（仅在"先置状态、后由别处入队"的旧流程里使用）。"""
     now = utcnow()
     task.status = "QUEUED"
     task.updated_at = now
@@ -174,10 +146,24 @@ def create_queued_event(db, task: TestTasks) -> None:
     db.commit()
 
 
+def latest_open_job(task_id: str):
+    """便捷查询：任务的未结束队列条目（前端轮询用）。"""
+    db = SessionLocal()
+    try:
+        return db.scalar(
+            select(TaskQueue).where(
+                TaskQueue.task_id == task_id, TaskQueue.status.in_(queue.OPEN_STATUSES)
+            )
+        )
+    finally:
+        db.close()
+
+
 __all__ = [
     "create_queued_event",
+    "enqueue_task_execution",
     "is_task_active",
+    "latest_open_job",
     "reconcile_stale_executions",
     "submit_task_execution",
 ]
-

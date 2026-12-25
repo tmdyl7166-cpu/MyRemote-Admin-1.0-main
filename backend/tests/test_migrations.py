@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0026_project_source_profiles"
+HEAD = "0031_task_queue_workers"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",
@@ -26,6 +26,9 @@ EXPECTED_TABLES = {
     "laboratories", "mode_policy_versions", "operation_mode_configs", "operation_mode_history",
     "attack_tools", "analysis_runs",
     "range_targets", "range_checks", "info_capability_records",
+    "findings", "finding_events", "tool_health_checks",
+    "execution_nodes", "execution_node_events",
+    "workers", "worker_events", "task_queue",
 }
 
 
@@ -375,5 +378,6 @@ def test_0021_adds_columns_and_downgrades_cleanly(tmp_path):
         assert API_ENDPOINT_NEW_COLS <= _cols(conn, "api_endpoints")
     finally:
         conn.close()
+
 
 

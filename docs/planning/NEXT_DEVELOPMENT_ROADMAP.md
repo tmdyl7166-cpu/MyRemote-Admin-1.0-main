@@ -239,10 +239,22 @@
 | P4 | 调用网关 + 调试器 + `api_calls` + 实时监控（代理 dev-monitor，不新建 WS） | 真实状态码/耗时；每次调用有记录；回显无秘密 | **部分**：`api_calls`、请求观测（`route_class`/`actor_type`/端点关联）与审计 `correlation_id` 已落地；调用网关、调试器、WS 实时监控未做 |
 | P5 | Provider / 模型 / 主备切换（Key 走 `credentials` 引用） | 连接测试可区分；Key 明文不出响应与日志 | 未开始（口径：第一阶段只 OpenAI 兼容 + 本机 LLM.CC，不开放任意 REST） |
 | P6 | 工作流编排（顺序/条件/重试/人工审批） | 一条真实流程跑通并留步骤 | 未开始 |
-| P7 | `findings` / `defense_events` 闭环 | 测试产出 → 防御待办 → 复测回填 | 未开始 |
+| P7 | `findings` / `defense_events` 闭环 | 测试产出 → 防御待办 → 复测回填 | **部分**：`findings`（0028）已落库并可去重/流转/隔离，红方页可读可处置，执行器自动写；**防御事件关联（DETECTED/NOT_DETECTED/UNKNOWN）与 Phase 5 蓝方 9 类业务表仍未开始** |
 | P8 | 启动协调器（体检→起服务→桌面才开浏览器） | Windows 一次到登录页；容器只打印地址 | 未开始 |
 | P9 | 部署管理（仅 migration verify/upgrade + 健康检查 + 白名单重启 + 日志/状态/备份检查） | 无 `.env` 编辑、无任意 Shell/进程/文件入口 | 未开始（口径已在 §3.10b 与实现文档 §14 固定） |
 | P10 | 全量验收与矩阵同步 | 后端/前端/构建/迁移全绿，矩阵有证据行 | 本轮已同步（295 passed / 46 passed / build 27.64s / head 0021 / 矩阵 59 项 47.6% 0 告警 / 真机 30 checks PASS） |
+
+### 3.12 总任务书批次（2026-12-25，Phase 0–3 已开工；本节是唯一进度口径）
+
+| 批次 | 内容 | 验收证据 | 状态 |
+|---|---|---|---|
+| Phase 0 | 全仓基线冻结 | `scripts/audit/phase0_facts.py` 真实采集（API 157 paths / 58 页面 / 真实库 0027 / 工具全 NOT_FOUND / UDA 占位接口清单）；`docs/status/FULL_REPOSITORY_AUDIT.md` §0 | **已完成**（只读审计，不改代码） |
+| Phase 1 · 统一发现项 | `0028` `findings` + `finding_events` + 2 权限码；执行器接线；`/findings` 4 端点；`/findings` 页 | 副本库探针 17/17、真实 HTTP 27/27、后端 459、前端 97 | **TESTED** |
+| Phase 2 · 健康检查历史 | `0029` `tool_health_checks`；`services/tool_health.py`；`/tools/health-checks` GET+POST；生命周期页健康面板 | 专项 7、真实 HTTP 25/25、后端 466、前端 99 | **TESTED** |
+| Phase 2 · 剩余 | 工具全量清点与状态模型（15 态机）、安装/版本/适配器/兼容检测统一编排、工具审批、第一批真实工具接入执行链（nmap/ZAP 需安装许可） | 未开始 | **NOT_IMPLEMENTED** |
+| Phase 3 · 执行节点（TASK-NODE-001） | `0030` `execution_nodes` + `execution_node_events` + `node.read`/`node.manage`；`services/execution_nodes.py`（令牌 sha256、120 秒心跳阈值、状态计算、停用/排空、轮换）；`/execution-nodes` 7 端点；`/range/nodes` 整页重写 | 专项 12、真实 HTTP 46/46（含跨项目隔离）、后端 478、前端 104、build 28.21s | **TESTED** |
+| Phase 3 · 持久化队列与 Worker（TASK-QUEUE-001） | `0031` `task_queue` + `workers` + `worker_events`（不新增权限码）；`services/task_queue.py`（CAS 领取、租约续期、过期重排+30s 退避、死信、两种取消语义、重试保留 attempt）；`services/worker_runtime.py`（本地 Worker + 启动收敛不再丢排队任务）；`/task-queue` 5 端点 + `/workers` 8 端点；`/range/queue` 新页面 | 专项 13、真实 HTTP 47/47（含真实领取→执行→写回与跨项目隔离）、后端 491、前端 107、build 29.08s、真实库升级 0031 | **TESTED** |
+| Phase 3 · 剩余 | 跨机分布式 Worker 部署包与按节点/能力派发（`available_slots`/`capability_tags` 选节点）、执行中断硬取消、超时打断、工作流（依赖、条件、审批节点、版本）、三级模式参数真正驱动队列预算 | 未开始（队列底座已具备承载条件） | **NOT_IMPLEMENTED** |
 
 ---
 

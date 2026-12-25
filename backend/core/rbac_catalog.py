@@ -94,6 +94,12 @@ PERMISSIONS: Dict[str, Tuple[str, str]] = {
     # 证据与报告
     "evidence.read": ("证据读取", "查看证据记录与文件"),
     "report.read": ("报告读取", "查看与导出报告"),
+    # 统一发现项（TASK-FIND-001 / 0028）
+    "finding.read": ("发现项读取", "查看项目内的统一发现项、生命周期与证据关联"),
+    "finding.manage": (
+        "发现项处置",
+        "更新发现项状态（确认/接受/已修复/复测通过/忽略/误报）、分配处理人与记录处置说明",
+    ),
     # 蓝方业务
     "alert.read": ("告警读取", "查看蓝方告警"),
     "incident.read": ("事件读取", "查看蓝方安全事件"),
@@ -105,6 +111,12 @@ PERMISSIONS: Dict[str, Tuple[str, str]] = {
     "tool.manage": ("工具管理", "导入与维护工具"),
     "execution.read": ("执行读取", "查看执行任务与步骤结果"),
     "execution.run": ("执行发起", "发起真实工具调用与执行"),
+    # 执行节点（TASK-NODE-001 / 0030）
+    "node.read": ("执行节点读取", "查看执行节点的注册信息、在线状态、心跳与能力标签"),
+    "node.manage": (
+        "执行节点管理",
+        "注册/停用执行节点、轮换节点令牌、查看节点注册与状态变更历史（平台级基础设施，仅全局管理员）",
+    ),
     # 平台与审计
     "platform.read": ("平台结构读取", "查看平台结构目录与接口矩阵"),
     # 开发与运维控制中心（TASK-AUTH-002 / 0025）
@@ -150,9 +162,13 @@ _REDTEAM_PERMISSIONS = (
     "info_record.read",
     "evidence.read",
     "report.read",
+    # 发现项：红方既是产出方也是处置方（TASK-FIND-001）
+    "finding.read",
+    "finding.manage",
     "tool.read",
     "execution.read",
     "execution.run",
+    "node.read",
     "platform.read",
     "developer.center.project.read",
 )
@@ -170,8 +186,11 @@ _BLUETEAM_PERMISSIONS = (
     "response.approve",
     "evidence.read",
     "report.read",
+    # 蓝方只读：做红蓝关联时需要看红方发现项，但不能替红方处置
+    "finding.read",
     # 蓝方需要看红方执行记录才能做红蓝关联（只读）
     "execution.read",
+    "node.read",
     "platform.read",
     "developer.center.project.read",
 )
@@ -185,11 +204,14 @@ _OBSERVER_PERMISSIONS = (
     "info_record.read",
     "evidence.read",
     "report.read",
+    # 观察方只读发现项
+    "finding.read",
     "alert.read",
     "incident.read",
     "response.read",
     # 观察方查看红方活动台账/执行记录（只读）
     "execution.read",
+    "node.read",
     "platform.read",
     "developer.center.project.read",
 )
@@ -235,8 +257,10 @@ WRITE_PERMISSION_CODES: Tuple[str, ...] = tuple(
         "info_record.review",
         "incident.update",
         "response.approve",
+        "finding.manage",
         "tool.manage",
         "execution.run",
+        "node.manage",
         "developer.center.project.manage",
         "audit.export",
         "user.manage",

@@ -1,16 +1,17 @@
 # 04 · 数据模型与字段字典
 
-> 数据事实：`test_database.db` 46 张表（Alembic 版本 `0024_auth_rbac_project_scope`），2026-12-25 实测。表清单与逐列 DDL 由 `scripts/audit/gen_database_schema_doc.py` 从真实库重新生成到 `docs/architecture/DATABASE_SCHEMA.md`；本文回答**对象之间的关系、状态枚举和对外字段口径**，避免同一字段在文档里出现两套定义。
+> 数据事实：`test_database.db` **51 张表**（Alembic 版本 `0029_tool_health_checks`），2026-12-25 实测。表清单与逐列 DDL 由 `scripts/audit/gen_database_schema_doc.py` 从真实库重新生成到 `docs/architecture/DATABASE_SCHEMA.md`；本文回答**对象之间的关系、状态枚举和对外字段口径**，避免同一字段在文档里出现两套定义。
+> 数字口径（以本条为准）：51 表 = ORM 49 + `network_evidence` + `alembic_version`；`permissions` **49**、`role_permissions` **100**（0028 新增 `finding.read` / `finding.manage`，0029 未加权限码）；`attack_tools` 34（0027 补登 `syft` / `grype`）；`findings` / `finding_events` 为 0028 新增，`tool_health_checks` 为 0029 新增。
 
 ## 1. 核心业务对象与表
 
 | 业务对象 | 主要表 | 现状 | 说明 |
 | --- | --- | --- | --- |
-| 用户与权限 | `users`(5)、`roles`(4)、`user_roles`(2)、`permissions`(44)、`role_permissions`(88)、`project_memberships`(0) | 已启用（0024） | RBAC 四表已有关联；项目级身份靠 `project_memberships`；旧 `users.role/permissions/is_superuser` 仅兼容保留，见 1.1 |
+| 用户与权限 | `users`(5)、`roles`(4)、`user_roles`(2)、`permissions`(**49**)、`role_permissions`(**100**)、`project_memberships`(0) | 已启用（0024，0026/0028 加码） | RBAC 四表已有关联；项目级身份靠 `project_memberships`（真实库仍 0 行，属人工授权未做）；旧 `users.role/permissions/is_superuser` 仅兼容保留，见 1.1 |
 | 项目 | `test_campaigns`(1) | 真实 | `campaign_id`、`name`、`scope`(JSON：targets/allowed_tests) |
 | 环境 | `test_environments`(1)、`environment_targets`(4)、`environment_checks`(7) | 真实 | 环境与目标、连通检查 |
 | 任务 | `test_tasks`(3)、`task_steps`(8)、`task_executions`(2)、`task_events`(29)、`task_approvals`(4) | 真实 | 任务 → 步骤 → 执行 → 事件；审批独立成表 |
-| 工具 | `attack_tools`(32)、`test_tools`(3)、`tool_imports`(1) | 真实 | 台账（探测状态）+ 项目挂载 + 导入分析 |
+| 工具 | `attack_tools`(34)、`test_tools`(3)、`tool_imports`(1) | 真实 | 台账（探测/安装状态）+ 项目挂载 + 导入分析；0027 补登 `syft`、`grype`（初始 `not_installed`，安装状态由真实 PATH 探测刷新） |
 | 能力 | `capability_catalog`(17) | 真实 | `capability_key`、`status`(`available`/`planned`)、`category` |
 | 场景 | `attack_scenarios`(8) | 真实 | L1/L2/L3 攻防场景定义 |
 | 模式与策略 | `operation_mode_configs`(1)、`operation_mode_history`(2)、`mode_policy_versions`(2)、`policy_evaluations`(14) | 真实 | 策略版本化；判定结果留档 |
@@ -41,7 +42,7 @@ users ──< user_roles >── roles ──< role_permissions >── permissi
 | 表 | 关键列 | 约束 | 说明 |
 | --- | --- | --- | --- |
 | `roles` | `id` / `code`(unique) / `name` / `description` / `scope` / `is_system_role` | `code` 唯一索引 | `code` ∈ `superadmin`/`redteam`/`blueteam`/`observer`；`scope` ∈ `GLOBAL`/`PROJECT` |
-| `permissions` | `id` / `name` / `codename`(unique) / `description` | `codename` 唯一 | 44 条，权限码即 `codename`（`task.read`、`role.assign`…） |
+| `permissions` | `id` / `name` / `codename`(unique) / `description` | `codename` 唯一 | **49 条**，权限码即 `codename`（`task.read`、`role.assign`、`developer.center.project.manage`、`finding.read`、`finding.manage`…） |
 | `role_permissions` | `role_id` → `roles.id` / `permission_id` → `permissions.id` / `granted_at` | 复合主键 `(role_id, permission_id)` | 角色→权限唯一事实源；种子来自 `backend/core/rbac_catalog.py` |
 | `user_roles` | `user_id` → `users.id` / `role_id` → `roles.id` / `assigned_at` | 复合主键 `(user_id, role_id)` | 全局角色；现库 2 行 = `dev-admin`、`yeling` → `superadmin`（迁移由 `is_superuser=1` 映射） |
 | `project_memberships` | `id` / `campaign_id` → `test_campaigns.id` / `user_id` → `users.id` / `role_id` → `roles.id` / `is_active` / `assigned_by` → `users.id` / `created_at` / `updated_at` | `uq_project_membership (campaign_id, user_id, role_id)`；三个索引 | 项目级角色（红/蓝/观察）；`is_active=0` 立即失去该项目访问；同一个用户在同一项目可以有多个不同角色，但不能重复同一角色 |
@@ -129,6 +130,153 @@ users ──< user_roles >── roles ──< role_permissions >── permissi
 | `retain_until` | datetime | 否 | 留存期限 |
 | `review_status` | enum | 是 | 审核状态 |
 | `created_at` | datetime | 是 | 获取时间 |
+
+## 4.1 统一发现项字段（`findings` / `finding_events`，0028）
+
+`findings` 只由真实执行结果产生（`executor` → `services/findings.record_findings`），**没有手工创建 API**。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `finding_id` | string | 对外编号 `FIND-XXXXXXXXXXXX` |
+| `project_id` | uuid | 所属项目（NOT NULL，外键 `test_campaigns.id`）——一切权限判定与统计的范围根 |
+| `fingerprint` | string(64) | `sha256(project_id\|tool_key\|kind\|subject)`，**唯一**，去重键；跨环境合并，待 Phase 2 评估 |
+| `kind` | string | 发现类型（`open_port` / `dependency_vulnerability` / 内置检查名…） |
+| `title` / `detail` / `recommendation` | text | 展示与修复建议（`detail` 随最新一次执行刷新） |
+| `severity` | enum | `critical / high / medium / low / info`，**只升不降**（人工 PATCH 除外） |
+| `status` | enum | `open / triaged / accepted / fixed / verified / ignored / false_positive` |
+| `subject` | string | 对象标识（`127.0.0.1:8020`、`lodash@4.17.20`…） |
+| `occurrences` | int | 复现次数（首次为 1） |
+| `first_seen_at` / `last_seen_at` | datetime | 首次 / 最近发现（重复出现只刷 `last_seen_at`） |
+| `resolved_at` / `verified_at` | datetime | 进入 `fixed` / `verified` 的时间；重开时清空 |
+| `assignee_id` | uuid | 处理人（PATCH 校验存在性，未知用户 422） |
+| `resolution_note` / `ignored_reason` | text | 处置说明 / 忽略原因 |
+| `evidence_ids` | JSON list | 证据编号（重复出现合并，上限 20） |
+| `source` | string | 产生来源（默认 `executor`；人工校正可区分） |
+| `task_id` / `execution_id` / `environment_id` / `target_id` / `tool_key` / `tool_version` | — | 关联引用（只存引用，不复制对象数据） |
+
+`finding_events`：`event_id`(unique) / `finding_pk`(→`findings.id`, CASCADE) / `event_type`(`created` / `reproduced` / `status_changed` / `assigned`) / `from_status` / `to_status` / `actor_id` / `actor_name` / `note` / `payload` / `created_at`。
+
+状态流转白名单（后端唯一事实源 `ALLOWED_TRANSITIONS`）：
+
+```
+open      → triaged | accepted | fixed | ignored | false_positive
+triaged   → accepted | fixed | ignored | false_positive | open
+accepted  → triaged | fixed | ignored
+fixed     → verified | open
+verified  → open
+ignored   → open
+false_positive → open
+```
+
+## 4.2 工具健康检查字段（`tool_health_checks`，0029）
+
+一次检查一行、只追加；探测逻辑复用 `services/tool_lifecycle.evaluate_tool`，本表只做"快照 + 差异"，**不是**第二份工具台账。
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `check_ref` | string(32) | 对外编号 `HC-XXXXXXXXXX`，唯一 |
+| `tool_key` | string | 被检查工具 key（`attack_tools.tool_key` 或 `test_tools.plugin_key`） |
+| `tool_source` | string | `external`（外部工具）/ `builtin`（内置 Runner） |
+| `check_type` | string | `manual`（页面/人工）/ `api`（脚本/探针）/ `scheduled`（Phase 9 调度器） |
+| `installation_status` | string | `INSTALLED` / `NOT_INSTALLED`（来自真实 PATH / 服务配置探测） |
+| `version` / `path` / `probe_command` | string | 真实版本输出、可执行文件路径、探测命令 |
+| `adapter_status` | string | `ADAPTER_READY` / `MISSING` |
+| `compatible` | bool/null | 兼容性结论；未带环境/目标时为 `null`（不默认 true） |
+| `ready` | bool | 六阶段 ①–⑤ 全通过才为 true；仅"装了"不等于 ready |
+| `blocked_at` | string | 首个未通过阶段（`installation` / `adaptation` / `compatibility` …） |
+| `detail` | text | 人读原因（缺失、无适配器、未给上下文、版本变化说明） |
+| `changes` | JSON | 与同一工具上一条记录比较：`version_changed` / `installation_changed` / `adapter_changed` / `path_changed`；无变化为空对象 |
+| `duration_ms` | int | 该次检查耗时 |
+| `actor_id` / `actor_name` | — | 触发者（定时任务为 system / 为空） |
+| `created_at` | datetime | 检查时间（索引 + `(tool_key, created_at)` 复合索引） |
+
+## 4.3 执行节点字段（`execution_nodes` / `execution_node_events`，0030）
+
+执行节点是"真正跑工具的那台机器"的登记记录。两张表都是新表，**不复用** `test_environments.config["execution_node"]` 那种字符串标记；`test_environments` 仍表示"被测环境"，`execution_nodes` 表示"执行侧算力"，两者是不同概念。
+
+`execution_nodes`（21 列，`node_ref` 唯一，3 索引）：
+
+| 字段 | 类型 | 说明 |
+| --- | --- | --- |
+| `node_ref` | string(32) | 对外编号 `NODE-XXXXXXXX`，唯一 |
+| `name` | string(128) | 节点名称 |
+| `node_type` | string(32) | `local` / `isolated_lab` / `remote_agent`（服务层白名单校验） |
+| `host` / `os_name` / `arch` / `agent_version` | string | 节点自报事实；未上报则为 `NULL`，**不填默认值** |
+| `status` | string(16) | **配置状态**：`online` / `offline` / `draining` / `disabled`；它**不是**在线与否的最终答案 |
+| `capability_tags` / `declared_tools` | JSON | 节点自报的能力标签与已安装工具（仅声明，不等于可用） |
+| `max_concurrency` | int | 并发上限 1–64（服务层与 Pydantic 双重校验） |
+| `running_tasks` | int | 最近一次心跳自报的占用数 |
+| `project_id` | FK `test_campaigns.id`（`NULL` 允许） | `NULL` = 平台级节点（所有持有 `node.read` 的身份可见）；非空 = 项目隔离节点，非成员一律 404 |
+| `token_hash` | string(64) | **只存** `sha256(明文令牌)`，明文只出现在注册/轮换响应一次 |
+| `token_hint` | string(16) | `…` + 末 6 位，供人辨认，不构成凭据 |
+| `token_rotated_at` | datetime | 最近轮换时间 |
+| `last_heartbeat_at` | datetime | **在线判定的唯一事实来源** |
+| `notes` / `created_by` / `created_at` / `updated_at` | — | 备注、创建者、时间 |
+
+派生字段（服务层计算，不落库）：
+
+| 派生值 | 规则 |
+| --- | --- |
+| `status`（API 返回值） | `disabled` → `disabled`；`draining` → `draining`；否则按 `last_heartbeat_at` 与 120 秒阈值算 `online` / `offline` / `heartbeat_timeout` |
+| `status_reason` | 人读原因（"最后一次心跳在 421 秒前，超过 120 秒阈值"） |
+| `heartbeat_age_seconds` | 距最后一次心跳的秒数；从未上报为 `null` |
+| `stale` | 是否超过阈值 |
+| `available_slots` | `max_concurrency - running_tasks`（不为负） |
+
+`execution_node_events`（只追加，`event_id` 唯一）：
+
+| 字段 | 说明 |
+| --- | --- |
+| `node_pk` | FK `execution_nodes.id`，`ON DELETE CASCADE` |
+| `event_id` | `NEV-XXXXXXXXXX` |
+| `event_type` | `registered` / `heartbeat` / `status_changed` / `token_rotated` |
+| `actor_id` / `actor_name` | 人工动作记用户；心跳记 `node:<node_ref>` |
+| `detail` | JSON 事实（类型、占用、旧状态→新状态、备注）；**不含令牌明文** |
+
+> 权限码：`node.read`（红/蓝/观察/超管）、`node.manage`（仅 `superadmin`）。
+
+## 4.4 任务队列与 Worker 字段（`task_queue` / `workers` / `worker_events`，0031）
+
+### 4.4.1 `task_queue`（一行 = 一次执行请求）
+
+| 字段 | 语义与约束 |
+| --- | --- |
+| `job_ref` | `JOB-XXXXXXXX`，UNIQUE；前端与 API 对外只用它 |
+| `task_id` | FK `test_tasks.id`，`ON DELETE CASCADE` |
+| `campaign_id` | FK `test_campaigns.id`，`ON DELETE CASCADE`；**项目隔离的唯一作用域列** |
+| `requested_by` | FK `users.id` SET NULL；谁提交的执行请求 |
+| `status` | `QUEUED` / `LEASED` / `RUNNING` / `SUCCEEDED` / `FAILED` / `CANCELLED` / `TIMEOUT` / `DEAD_LETTER` |
+| `priority` | 数值，越大越先（默认 5） |
+| `attempt` / `max_attempts` | 尝试次数 / 上限；重试保留 `attempt`，超限进 `DEAD_LETTER` |
+| `available_at` | 最早可领取时间（重试退避 30 秒） |
+| `lease_token` / `lease_expires_at` / `worker_pk` | 租约令牌、到期时间、持有 Worker（FK `workers.id` SET NULL） |
+| `cancel_requested` | 取消请求登记；`RUNNING` 时只登记，不打断进程内调用 |
+| `timeout_seconds` / `lease_seconds` | 超时（事后判定）/ 租约时长 |
+| `execution_id` | 真实执行记录 `EXE-*`（来自 `task_executions`），未执行为空 |
+| `last_error` | 最后一次失败原因原文（策略拒绝/执行失败），不美化 |
+| `started_at` / `finished_at` / `created_at` / `updated_at` | 时间戳 |
+
+约束：部分唯一索引 `uq_task_queue_open_task`（`status IN ('QUEUED','LEASED','RUNNING')`）保证同一 `task_id` 同时只有一条未结束条目。
+
+队列状态 → `task_events.status` 映射（`TASK_EVENT_STATUS_MAP`）：`QUEUED→QUEUED`、`LEASED→QUEUED`、`RUNNING→RUNNING`、`SUCCEEDED→EXECUTED`、`FAILED→FAILED`、`TIMEOUT→UNKNOWN`、`DEAD_LETTER→FAILED`、`CANCELLED→CANCELLED`。
+
+### 4.4.2 `workers`
+
+| 字段 | 语义与约束 |
+| --- | --- |
+| `worker_ref` | `WRK-XXXXXXXX`，UNIQUE |
+| `node_pk` | FK `execution_nodes.id` SET NULL；可选绑定执行节点 |
+| `configured_status` | 人工态：`online` / `offline` / `draining` / `disabled`（注册默认 offline） |
+| `status` | 自报/计算态（只在心跳时更新）；**`online` 只能由心跳产生** |
+| `token_hash` / `token_hint` | `sha256(明文)` + `…` 末 6 位；明文只在注册/轮换响应出现一次 |
+| `capability_tags` / `max_concurrency` / `running_tasks` | 能力标签、并发上限、当前占用（领取/结束维护） |
+| `last_heartbeat_at` | 最后心跳；读取时按 90 秒阈值算 `heartbeat_timeout`，**不写库** |
+
+### 4.4.3 `worker_events`
+
+`worker_pk`（FK CASCADE）、`event_id`（`WEV-*` UNIQUE）、`event_type`（`registered` / `heartbeat` / `status_changed` / `token_rotated`）、`actor_id`/`actor_name`（人工记用户，心跳记 `worker:<ref>`）、`detail`（JSON，**不含令牌明文**）。
+
+> 权限码：不新增。队列读 `task.read`、取消/重试 `task.update`、Worker 台账 `node.read`/`node.manage`。
 
 ## 5. 前端 ↔ 后端字段对照（容易踩坑的几处）
 

@@ -1,16 +1,17 @@
 # 06 · API 实现状态与差距清单
 
 > 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
-> 时点：2026-12-25（TASK-AUTH-002 之后），`0025_project_scope_extensions`，46 表 / 180 操作 / 152 路径。
+> 时点：2026-12-25（TASK-PI-001 / TASK-TOOL-001 / TASK-FIND-001 / TASK-TOOL-002 / TASK-NODE-001 / **TASK-QUEUE-001** 之后），`0031_task_queue_workers`，56 表 / 213 操作 / 179 路径 / 49 页面。
+> 数字以 `gen_api_inventory.py`（`routes=200 openapi_paths=167 operations=200 tables=53 pages=48`）与 `gen_database_schema_doc.py` 实测为准；历史段落里出现的 0025 / 0027 / 0028 / 0029 / 180 / 44 / 152 / 187 / 191 / 193 / 157 / 46 / 47 / 161 等旧数字已作废。
 
 ## 1. 当前一致性核对（代码生成，可直接复现）
 
 | 检查项 | 结果 | 说明 |
 | --- | --- | --- |
 | 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
-| 页面有服务调用 | 32 / 44 个页面 | 其余 12 个是纯结构预览或静态说明页（`gen_api_docs.py` → `44 pages, missing 0, uncalled 35, no-service pages 12`） |
-| 后端注册但服务层未静态引用 | 35 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
-| OpenAPI 路径 / 操作 | 152 / 180 | 启动快照 `api_endpoints` 180 行（0025 新增 4 条开发中心项目监控 + 3 条项目范围管理） |
+| 页面有服务调用 | 36 / 48 个页面 | 其余 12 个是纯结构预览或静态说明页（`gen_api_docs.py` → `48 pages, missing 0, uncalled 35, no-service pages 11`） |
+| 后端注册但服务层未静态引用 | 34 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
+| OpenAPI 路径 / 操作 | **179 / 213** | 启动快照 `api_endpoints` 213 行（0028 新增 4 条 `/findings`；0029 新增 2 条 `/tools/health-checks`；0030 新增 7 条 `/execution-nodes*`；**0031 新增 12 条 `/task-queue*` 与 `/workers*`**：队列汇总、条目列表、条目详情、取消、重试、Worker 汇总、列表+注册、详情、历史、心跳、状态、轮换令牌） |
 | 真实调用记录 | `api_calls` 1832 行 | 证明"被调用过"，不证明业务完成 |
 
 ## 2. 31 条服务层未引用接口的分类
@@ -34,8 +35,13 @@
 | 只读闸门 | 中间件 | 观察用户写操作 403（有截图 `docs/acceptance/readonly-no-permission-20261224.png`） |
 | 项目管理 | `/projects` CRUD | `test_campaigns` 1 行（`ACC-CONSOLE-001`） |
 | 任务与审批 | `/tasks*`、审批 | `test_tasks` 3 / `task_approvals` 4 / `task_steps` 8 |
-| 工具台账与探测 | `/attack-tools`、`/attack-tools/detect` | `attack_tools` 32，真实探测状态 |
+| 工具台账与探测 | `/attack-tools`、`/attack-tools/detect` | `attack_tools` 34（0027 补登 `syft` / `grype`，初始 `not_installed`），真实探测状态 |
+| 工具能力生命周期（六阶段只读） | `GET /tools/lifecycle`、`GET /tools/lifecycle/{tool_key}` | `tool_lifecycle.py`：登记 → 安装检测 → 适配检测 → 环境兼容 → 授权检查 → 真实执行；**只读**，不提供"每工具执行 API"；带 `environment_id`/`target_id` 时按项目范围校验（非成员 404）。**真实 EXECUTED 目前只有内置 `web_security_runner` 有证据；Nmap/ZAP/Syft/Grype 本机未安装、ZAP 未配置 `ZAP_API_BASE_URL`，外部工具真实执行未验证** |
 | 能力目录与调用 | `/capabilities`、`/{key}/invoke` | `capability_catalog` 17 |
+| 工具健康检查（0029） | `POST /tools/health-checks`、`GET /tools/health-checks` | 一次检查一行只追加（`tool_health_checks`）；探测复用 `tool_lifecycle`（PATH/版本/适配器/兼容），与上一条比较 `version_changed/installation_changed/adapter_changed`；`ready` 仅 ①–⑤ 全通过为 true；`POST` 需 `tool.manage`、`GET` 需 `tool.read`，写入 `audit_log(action='tool.health_check')`；`test_tool_health.py` 7 passed、`probe_tool002_health_api.py` 25/25 PASS。**周期调度未接**（Phase 9） |
+| 执行节点注册与心跳（0030） | `GET/POST /execution-nodes`、`GET /execution-nodes/{ref}`、`GET .../events`、`POST .../heartbeat`、`POST .../status`、`POST .../rotate-token` | 新表 `execution_nodes` / `execution_node_events`；**在线由最后一次心跳计算**（120 秒阈值），不写死 flag；注册/轮换返回一次性明文，库里只存 `sha256`；心跳走 `X-Node-Token` 不走用户 JWT，故节点无法借用任何人的会话；停用后心跳 403 且不能人工改回在线（422）；项目绑定节点非成员 404、无项目角色连列表也 403；`node.manage` 仅超管、`node.read` 四角色；`test_execution_nodes.py` 12 passed、`probe_node001_api.py` 46/46 PASS。**任务派发、节点侧执行器、资源采集未接**（Phase 3 后续） |
+| 任务队列与 Worker（0031） | `GET /task-queue/summary`、`GET /task-queue/jobs`、`GET /task-queue/jobs/{ref}`、`POST .../cancel`、`POST .../retry`、`GET /workers/summary`、`GET/POST /workers`、`GET /workers/{ref}`、`GET .../events`、`POST .../heartbeat`、`POST .../status`、`POST .../rotate-token` | 新表 `task_queue` / `workers` / `worker_events`；执行请求由进程内 `ThreadPoolExecutor` 改为数据库队列，重启不再丢排队任务；CAS 领取防双领、租约续期、过期重排（退避 30s）、超限 `DEAD_LETTER`；取消分两种语义（`QUEUED` 真取消、`RUNNING` 只登记请求，`effective` 如实返回）；Worker 心跳走 `X-Worker-Token` 不走 JWT，`online` 只能由心跳产生（人工设 422）、停用后心跳 403、轮换后旧令牌 401；队列读走 `campaign_id` 作用域（跨项目 404）；不新增权限码；`test_task_queue.py` 13 passed、`probe_queue001_api.py` 47/47 PASS（含真实领取→执行→写回）。**跨机分布式 Worker、按节点派发、执行中断、超时打断、工作流未做** |
+| 统一发现项（0028） | `GET /findings`、`GET /findings/{ref}`、`GET /findings/{ref}/events`、`PATCH /findings/{ref}` | `findings` / `finding_events` 由真实执行结果落库（`executor` → `record_findings`），指纹去重 + 复现计数 + 七态白名单 + 只升不降；**无创建入口**；列表 SQL 级项目收口、跨项目 404；观察方 PATCH 403、蓝方 404；`test_findings.py` 12 passed、`probe_find001_api.py` 27/27 PASS。**尚未接入报告中心与蓝方事件关联** |
 | 目标分析与采集 | `/analysis`、`/crawler`、`/content` | `analysis_runs` 14 / `crawl_runs` 5 / `content_matches` 10 |
 | 出口配置 | `/egress/*` | `egress_profiles` 2 |
 | 证据与报告 | `/evidence`、`/reports` | `evidence_records` 4 / `reports` 1，SHA-256 校验可复算 |
@@ -51,7 +57,7 @@
 | 能力 | 已有 | 缺什么 |
 | --- | --- | --- |
 | 红方信息获取 | 12 类目录、字段位、九态、结果位表 | **没有任何采集器**：`info_capability_records` 0 行；I04/I09/I11/I12 仍 `NOT_DEVELOPED` |
-| 远程靶场 | 目标登记、连通检查、授权判定（只读） | 独立执行节点、任务调度、目标侧日志采集、自动批准写路径 |
+| 远程靶场 | 目标登记、连通检查、授权判定（只读）+ 执行节点台账（注册/心跳/停用/轮换） | 任务按节点派发、节点侧执行器、目标侧日志采集、快照与销毁验证、自动批准写路径 |
 | 设备测试 | 设备登记、心跳、同意范围、合成样本任务 | 只有 Windows 代理源码；无 Android/iOS 代理；无安装包 |
 | 蓝方工作区 | 8 个页面窗口 + 红蓝对照页 | **没有任何蓝方业务表**：资产/日志/告警/事件/规则/响应/验证全部无数据 |
 | 观察方 | 全局只读视图（项目/红方/信息/蓝方/关联/证据） | 蓝方数据为空 → 一切防御结论"不可判定" |
@@ -144,7 +150,9 @@
 | `/platform`(4) | 目录登录可读，但 `rows`/行数仅全局管理员；审批策略预览带 `project_id` 时先校验 | CODE_ONLY | 仅回归通过，无专项用例 |
 | `/admin`(14) | `dashboard/system/limits` 保持旧 admin 口径（全局计数）；`members/roles` 仅超管，分配 scope 校验 + 审计 | TESTED | `test_member_cannot_assign_roles_or_escalate`、`test_assign_and_remove_member_real_flow` |
 | `/auth`(4)、`/health`、`/status` | 与项目无关 | BY_DESIGN | — |
-| `/capabilities`(4)、`/scenarios`(5)、`/tools`(9)、`/attack-tools`(3) | 全局能力/场景/工具目录 | BY_DESIGN | 目录不含项目业务数据 |
+| `/capabilities`(4)、`/scenarios`(5)、`/attack-tools`(3) | 全局能力/场景/工具目录 | BY_DESIGN | 目录不含项目业务数据 |
+| `/tools`(9) | 工具目录、探针与内置 Runner 注册表 | BY_DESIGN | 集合本身为全局目录，不含项目业务数据 |
+| `/tools/lifecycle`(2) | 只读生命周期：列表 `GET /tools/lifecycle` 只读全局登记工具（`get_current_user`）；详情 `GET /tools/lifecycle/{tool_key}?environment_id=&target_id=` 用 `ensure_environment_access(permission="project.read")`，只给 target 时反查环境后校验 `can_access_campaign` + `project.read`；跨项目环境/目标 404 | TESTED | `test_tool_lifecycle.py`（跨项目 outsider 查 env/target 404；red/blue/obs 成员 200）；**不提供任何执行入口**（AUTHORIZED/COMPATIBLE 只是评估结果，真实执行仍走任务执行器） |
 | `/analysis`(6) | 迁移 `0025` 加 `project_id`；列表 SQL 过滤（`scope_query` 或 `?project_id=`）；创建走 `ensure_environment_access` + `resolve_write_project`；详情/解读走 `ensure_analysis_run_access`；写 `workspace.redteam.write` | TESTED | `test_analysis_runs_are_project_scoped`、`test_cross_project_analysis_run_is_404` |
 | `/crawler`(6) | 同上（`crawl_runs.project_id`）；写 `workspace.redteam.write` | TESTED | `test_crawler_runs_are_project_scoped`、`test_cross_project_write_is_rejected` |
 | `/content`(6) | 同上（`content_jobs.project_id`）；`preview` 不落库但同样校验项目成员 | TESTED | `test_content_jobs_are_project_scoped`、`test_cross_project_preview_is_rejected` |
@@ -163,6 +171,8 @@
 5. `analysis_runs` 语义固定为**目标方案分析记录**（输入 HTTP 地址），**不是**源码静态分析记录；源码静态扫描结果只落 `project_source_scans`，两套完成度分开统计（用户已拍板，未改名、未合并）。
 6. 远端仓库（`repo_url`）本轮**只登记不拉取**：要开放必须补来源/目标校验与受控凭据引用，不能把 Git 读取能力变成任意网络访问入口。
 7. 前端成员管理页与项目档案页只做到 `tsc` / `vitest` / `build` + 真实接口契约探针；真实库无项目成员、超管 `yeling` 密码未知，**没有浏览器点选验收**。
+8. 工具调用体系（TASK-TOOL-001）本轮落在**只读生命周期 + 统一输出契约 + 四个外部工具适配器**：`GET /tools/lifecycle/…` 是评估，不是执行；未新增任何"每工具执行 API"（外部工具仍须走任务执行器 + Runner 注册体系，该接入属后续）。本机未安装 `nmap` / `zap` / `syft` / `grype`，外部工具"真实 EXECUTED"只在测试用假二进制 fixture 上验证过，**不能算真实执行落地**；`tool_result` 契约当前只在执行器写出的 `task_executions.output["tool_result"]` 上有证据，报告中心/观察方页面尚未消费该结构。
+9. 任务引擎的持久化调度 / Worker 管理 / 执行节点 / 任务取消 / 失败重试 / 执行状态统一仍 `NOT_IMPLEMENTED`；三级模式 L1/L2/L3 的并发、步骤上限与证据策略尚未真正驱动执行器（TASK-ENGINE-001 范围）。
 
 ## 10. 完成度纪律
 

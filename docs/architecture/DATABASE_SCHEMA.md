@@ -1,7 +1,7 @@
 # 数据库结构与迁移说明（DATABASE_SCHEMA）
 
 > 生成方式：对**当前真实库** `test_database.db` 执行 `PRAGMA table_info` / `PRAGMA foreign_key_list` + 读取 `backend/db/models.py` 的 ORM 元数据，逐表导出（**不是**从旧文档抄写，脚本为 `scripts/audit/gen_database_schema_doc.py`）。
-> 生成时点：2026-12-25 19:12 · 迁移 head：`0026_project_source_profiles` · 库中实际表：**48 张**
+> 生成时点：2026-12-25 23:57 · 迁移 head：`0031_task_queue_workers` · 库中实际表：**56 张**
 > 上一版本文档停留在 `0019` / 38 张表，已整体重写；数字一律以本页实测为准。
 
 ---
@@ -10,18 +10,18 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 26 个：`0001_baseline_core` … `0026_project_source_profiles` |
-| 库中实际表 | **48 张**（含 `alembic_version`） |
-| ORM 模型表 | **46 张**（`backend/db/models.py`） |
+| Alembic 版本 | 31 个：`0001_baseline_core` … `0031_task_queue_workers` |
+| 库中实际表 | **56 张**（含 `alembic_version`） |
+| ORM 模型表 | **54 张**（`backend/db/models.py`） |
 | 只有表没有模型 | network_evidence |
 | 只有模型没有表 | 无 |
-| 种子/现库行数 | roles 4、permissions 47、role_permissions 94、user_roles 2、project_memberships 0 |
+| 种子/现库行数 | roles 4、permissions 51、role_permissions 105、user_roles 2、project_memberships 0 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`；降级用 `alembic.command.downgrade`） |
 | 中文 Windows 兼容 | `migrate.py` 以 UTF-8 读 `alembic.ini`（Alembic 默认按 locale 编码，GBK 下会崩） |
 
 ---
 
-## 2. 表清单与列（48 张，方括号内为真实行数）
+## 2. 表清单与列（56 张，方括号内为真实行数）
 
 ### 2.1 身份与权限（0024 本轮新增两张关系表）
 
@@ -68,7 +68,7 @@
 
 唯一索引：`sqlite_autoindex_user_roles_1`
 
-**`permissions`** [47]
+**`permissions`** [51]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -79,7 +79,7 @@
 
 唯一索引：`sqlite_autoindex_permissions_3`、`sqlite_autoindex_permissions_2`、`sqlite_autoindex_permissions_1`
 
-**`role_permissions`** [94]
+**`role_permissions`** [105]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -185,7 +185,7 @@
 
 唯一索引：`sqlite_autoindex_environment_targets_2`、`sqlite_autoindex_environment_targets_1`
 
-**`environment_checks`** [7]
+**`environment_checks`** [8]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -277,7 +277,7 @@
 
 唯一索引：`sqlite_autoindex_test_tools_3`、`sqlite_autoindex_test_tools_2`、`sqlite_autoindex_test_tools_1`
 
-**`attack_tools`** [32]
+**`attack_tools`** [34]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -663,7 +663,7 @@
 
 唯一索引：`ix_egress_profiles_profile_id`、`sqlite_autoindex_egress_profiles_1`
 
-**`crawl_runs`** [5]
+**`crawl_runs`** [6]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -696,7 +696,7 @@
 
 唯一索引：`ix_crawl_runs_run_id`、`sqlite_autoindex_crawl_runs_1`
 
-**`analysis_runs`** [14]
+**`analysis_runs`** [15]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -928,7 +928,7 @@
 
 ### 2.10 远程靶场
 
-**`range_targets`** [2]
+**`range_targets`** [3]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -975,7 +975,7 @@
 
 ### 2.11 观测与审计
 
-**`api_endpoints`** [173]
+**`api_endpoints`** [185]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -1006,7 +1006,7 @@
 
 唯一索引：`ix_api_endpoints_endpoint_identity`、`sqlite_autoindex_api_endpoints_1`
 
-**`api_calls`** [1856]
+**`api_calls`** [2765]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -1033,7 +1033,7 @@
 
 唯一索引：`ix_api_calls_call_id`、`sqlite_autoindex_api_calls_1`
 
-**`audit_log`** [11]
+**`audit_log`** [13]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -1130,7 +1130,25 @@
 
 唯一索引：`sqlite_autoindex_alembic_version_1`
 
-- 实测：库中 48 张表、ORM 46 张表；只有表无模型：network_evidence；只有模型无表：无。
+### 2.14 未登记分组（需补进 GROUPS）
+
+**`execution_node_events`** [0] 列：id、node_pk、event_id、event_type、actor_id、actor_name、detail、created_at
+
+**`execution_nodes`** [0] 列：id、node_ref、name、node_type、host、os_name、arch、agent_version、status、capability_tags、declared_tools、max_concurrency、running_tasks、project_id、token_hash、token_hint、token_rotated_at、last_heartbeat_at、notes、created_by、created_at、updated_at
+
+**`finding_events`** [0] 列：id、finding_pk、event_id、event_type、from_status、to_status、actor_id、actor_name、note、payload、created_at
+
+**`findings`** [0] 列：id、finding_id、project_id、environment_id、target_id、task_id、execution_id、tool_key、tool_version、fingerprint、kind、title、severity、status、subject、detail、recommendation、occurrences、first_seen_at、last_seen_at、resolved_at、verified_at、assignee_id、resolution_note、ignored_reason、evidence_ids、source、created_at、updated_at
+
+**`task_queue`** [0] 列：id、job_ref、task_id、campaign_id、requested_by、status、priority、attempt、max_attempts、available_at、lease_token、lease_expires_at、worker_pk、execution_id、cancel_requested、timeout_seconds、lease_seconds、last_error、started_at、finished_at、created_at、updated_at
+
+**`tool_health_checks`** [0] 列：id、check_ref、tool_key、tool_source、check_type、installation_status、version、path、probe_command、adapter_status、compatible、ready、blocked_at、detail、changes、duration_ms、actor_id、actor_name、created_at
+
+**`worker_events`** [0] 列：id、worker_pk、event_id、event_type、actor_id、actor_name、detail、created_at
+
+**`workers`** [0] 列：id、worker_ref、name、host、process_id、version、node_pk、configured_status、status、capability_tags、max_concurrency、running_tasks、started_at、last_heartbeat_at、token_hash、token_hint、token_rotated_at、notes、created_by、created_at、updated_at
+
+- 实测：库中 56 张表、ORM 54 张表；只有表无模型：network_evidence；只有模型无表：无。
 - `network_evidence` 是历史「有表无模型」的死表（0019 之前遗留），本轮未接管、未删除，也不对外提供接口。
 - 0024 之前 `roles` / `permissions` / `user_roles` 三表为空且**没有角色→权限关联**，RBAC 名存实亡；0024 建 `role_permissions` 并把 `rbac_catalog` 的 4 角色 / 44 权限码 / 88 条关联幂等写入。
 - `project_memberships` 目前 0 行：没有任何用户的项目角色被自动分配（迁移只把 `is_superuser=1` 映射为全局 `superadmin`）。

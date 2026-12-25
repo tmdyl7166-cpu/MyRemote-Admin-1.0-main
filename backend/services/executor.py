@@ -17,6 +17,7 @@ from backend.db.models import (
     EvidenceRecords,
     TaskEvents,
     TaskExecutions,
+    TestCampaigns,
     TestEnvironments,
     TestTasks,
     TestTools,
@@ -24,6 +25,7 @@ from backend.db.models import (
 from backend.services.environment_service import check_target_pinning, target_base_url
 from backend.services.events import record_task_event, utcnow
 from backend.services.evidence_service import store_evidence, verify_evidence_record
+from backend.services.findings import record_findings
 from backend.services.policy_engine import PolicyResult, evaluate_task_policy
 from backend.services.steps import (
     STEP_BLOCKED,
@@ -37,6 +39,12 @@ from backend.services.runners import (
     RunnerContext,
     RunnerResult,
     get_runner,
+)
+from backend.services.tool_result import (
+    build_tool_result,
+    extract_findings,
+    extract_limitations,
+    extract_metrics,
 )
 
 EXECUTABLE_TASK_STATUS = "APPROVED"
@@ -146,6 +154,9 @@ def execute_task(db: Session, task: TestTasks, user) -> TaskExecutions:
         raise InvalidTaskState(f"未找到执行器插件: {tool.plugin_key}")
 
     now = utcnow()
+    # 统一工具结果契约（tool-result/1.0）的 started_at：默认取执行记录创建时间，
+    # 真正调用 runner 前会更新为实际开始时间
+    tool_started_at = now
     attempt_number = (
         db.query(func.count(TaskExecutions.id)).filter(TaskExecutions.task_id == task.id).scalar() or 0
     ) + 1
@@ -232,6 +243,7 @@ def execute_task(db: Session, task: TestTasks, user) -> TaskExecutions:
             message=f"步骤 3 · 调用执行器 {tool.plugin_key} → {target_base_url(target)}",
         )
         try:
+            tool_started_at = utcnow()
             result = runner.run(ctx)
         except RunnerBlocked as exc:
             result = RunnerResult(
@@ -345,6 +357,42 @@ def execute_task(db: Session, task: TestTasks, user) -> TaskExecutions:
     }
     output["evidence"] = evidence_meta
 
+    # 统一工具结果契约（tool-result/1.0）：旧键全部保留，这里只新增 tool_result，
+    # 让内置 Runner 与外部工具适配器的结果可以被同一套报告 / 详情页消费。
+    output["tool_result"] = build_tool_result(
+        tool_key=tool.plugin_key,
+        tool_version=getattr(tool, "version", None),
+        adapter_version=None,
+        status=result.status,
+        summary=result.summary,
+        findings=extract_findings(result.output),
+        metrics=extract_metrics(result.output),
+        evidence=evidence_meta,
+        limitations=extract_limitations(result.output) + [
+            "内置受限 Runner 只做单目标、有限次数的只读请求；结论不能外推到未检查的目标或未检查的路径"
+        ],
+        started_at=tool_started_at,
+        finished_at=finished_at,
+        error=result.error,
+    )
+
+    # 统一发现项（0028 / TASK-FIND-001）：只把执行结果里**真实存在**的 findings 落库。
+    # 项目归属来自任务所属项目；写库失败不静默——原因进 output 与执行事件 payload。
+    finding_result = record_findings(
+        db,
+        project=db.get(TestCampaigns, task.campaign_id) if task.campaign_id else None,
+        tool_key=tool.plugin_key,
+        raw_findings=output["tool_result"].get("findings") or [],
+        task=task,
+        execution_id=execution.execution_id,
+        environment=env,
+        target_id=target.target_id,
+        tool_version=getattr(tool, "version", None),
+        evidence_ids=evidence_ids,
+        actor=user,
+    )
+    output["findings_persisted"] = finding_result
+
     execution.status = result.status
     execution.finished_at = finished_at
     execution.output_summary = result.summary
@@ -381,6 +429,9 @@ def execute_task(db: Session, task: TestTasks, user) -> TaskExecutions:
             "error": result.error,
             "evidence_ids": evidence_ids,
             "evidence_errors": evidence_errors,
+            "finding_ids": [item["finding_id"] for item in finding_result["persisted"]],
+            "finding_errors": finding_result["errors"],
+            "finding_skip_reason": finding_result["skipped_reason"],
             "isolation_evidence_passed": bool(env_evidence.get("passed")),
             "isolation_verified_at": output["isolation"]["isolation_verified_at"],
             "target_verified_ips": output["isolation"]["target_verified_ips"],

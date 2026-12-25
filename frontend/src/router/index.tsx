@@ -16,6 +16,8 @@ const DefenseIntelligencePage = lazy(() => import('../pages/DefenseIntelligenceP
 const LinkSimulationPage = lazy(() => import('../pages/LinkSimulationPage'))
 const VulnerabilityAnalysisPage = lazy(() => import('../pages/VulnerabilityAnalysisPage'))
 const ToolRegistryPage = lazy(() => import('../pages/ToolRegistryPage'))
+const ToolLifecyclePage = lazy(() => import('../pages/ToolLifecyclePage'))
+const FindingsPage = lazy(() => import('../pages/FindingsPage'))
 const CapabilityCenterPage = lazy(() => import('../pages/CapabilityCenterPage'))
 const TargetAnalysisPage = lazy(() => import('../pages/TargetAnalysisPage'))
 const EgressPage = lazy(() => import('../pages/EgressPage'))
@@ -49,6 +51,7 @@ const RangeResultsPage = lazy(() => import('../pages/RangeResultsPage'))
 const RangeEvidencePage = lazy(() => import('../pages/RangeEvidencePage'))
 const RangeReportsPage = lazy(() => import('../pages/RangeReportsPage'))
 const RangeNodesPage = lazy(() => import('../pages/RangeNodesPage'))
+const TaskQueuePage = lazy(() => import('../pages/TaskQueuePage'))
 const BlueTeamPage = lazy(() => import('../pages/BlueTeamPage'))
 const BlueTeamLogsPage = lazy(() => import('../pages/BlueTeamLogsPage'))
 const BlueTeamCorrelationPage = lazy(() => import('../pages/BlueTeamCorrelationPage'))
@@ -121,6 +124,8 @@ export default function AppRoutes() {
           <Route path="access-control" element={<AccessControlPage />} />
           <Route path="access-control/members" element={<ProjectMembersPage />} />
           <Route path="tools" element={<ToolRegistryPage />} />
+          <Route path="tools/lifecycle" element={<ToolLifecyclePage />} />
+          <Route path="findings" element={<FindingsPage />} />
           <Route path="evidence" element={<EvidenceCenterPage />} />
           <Route path="optimization" element={<OptimizationCenterPage />} />
           <Route path="blockchain" element={<BlockchainWalletPage />} />
@@ -154,6 +159,7 @@ export default function AppRoutes() {
           <Route path="range/evidence" element={<RangeEvidencePage />} />
           <Route path="range/reports" element={<RangeReportsPage />} />
           <Route path="range/nodes" element={<RangeNodesPage />} />
+          <Route path="range/queue" element={<TaskQueuePage />} />
           {/* 03 蓝方防御工作台 */}
           <Route path="blueteam" element={<BlueTeamPage />} />
           <Route path="blueteam/logs" element={<BlueTeamLogsPage />} />

@@ -139,6 +139,19 @@ class Settings(BaseSettings):
     # 慢请求阈值（毫秒），仅用于总览统计展示，不做拦截
     OBSERVABILITY_SLOW_REQUEST_MS: int = 3000
 
+    # 持久化任务队列（TASK-QUEUE-001）：API 进程内是否自动启动本地 Worker
+    # test 环境下即使为 True 也不启动（避免测试进程里出现后台线程）；
+    # 关掉它时异步执行请求仍会入队，但不会有 Worker 领取——页面会如实显示 QUEUED 堆积。
+    LOCAL_WORKER_ENABLED: bool = True
+    LOCAL_WORKER_CONCURRENCY: int = 2
+
+    # OWASP ZAP 服务型适配器（TASK-TOOL-001）：
+    # 只从环境变量 / .env 读取 ZAP daemon 地址与 API Key，不写入数据库、不在 API 响应中回显；
+    # 留空 = 当前执行节点未配置 ZAP 服务（生命周期「环境检测」会判为 INCOMPATIBLE）。
+    ZAP_API_BASE_URL: str = ""
+    ZAP_API_KEY: str = ""
+    ZAP_API_TIMEOUT_SECONDS: int = 10
+
     @property
     def cors_origins_list(self) -> List[str]:
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]

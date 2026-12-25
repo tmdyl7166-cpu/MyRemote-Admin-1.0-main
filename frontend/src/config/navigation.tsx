@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import {
   AimOutlined,
   ApiOutlined,
+  CloudSyncOutlined,
   AppstoreAddOutlined,
   AppstoreOutlined,
   AuditOutlined,
@@ -157,6 +158,7 @@ export const TOOLS_GROUP: NavGroup = {
     sub('registry', 'A', '工具目录', 'Tool Registry', '工具登记、权限要求、风险等级与使用记录'),
     sub('capabilities', 'B', '能力目录', 'Capability Catalog', '能力契约、工具导入、适配检查与调用'),
     sub('egress', 'C', '出口与证书', 'Egress & Certificates', '代理、出口 IP、自签 CA 与双向 TLS'),
+    sub('lifecycle', 'D', '能力生命周期', 'Tool Lifecycle', '登记 → 安装 → 适配 → 兼容 → 授权 → 执行 六阶段真实状态'),
   ],
 }
 
@@ -523,6 +525,16 @@ export const NAV_ITEMS: NavItem[] = [
     sub: 'outcomes',
     description: '每条测试活动的全链路：手段类别、设备、设备影响、六态状态、产出数据、留存缓存、授权依据，以及自动批准预演',
   },
+  {
+    key: 'findings',
+    path: '/findings',
+    labelEn: 'Findings',
+    labelZh: '统一发现项',
+    icon: <BugOutlined />,
+    group: 'redteam',
+    sub: 'outcomes',
+    description: '真实执行结果落库产生的发现项：指纹去重、复现计数、严重级只升不降、状态闭环与证据引用',
+  },
 
   // ── 03 蓝方工作区 ───────────────────────────────────────
   {
@@ -674,6 +686,16 @@ export const NAV_ITEMS: NavItem[] = [
     sub: 'egress',
     description: '配置攻击方出口：代理、代理池 IP 接口、出口 IP 查询与自签 CA / 双向 TLS 证书',
   },
+  {
+    key: 'tool-lifecycle',
+    path: '/tools/lifecycle',
+    labelEn: 'Tool Lifecycle',
+    labelZh: '能力生命周期',
+    icon: <SafetyCertificateOutlined />,
+    group: 'tools',
+    sub: 'lifecycle',
+    description: '工具六阶段真实状态：登记、安装检测、适配检测、环境兼容、授权检查、真实执行（数据来自 /api/v1/tools/lifecycle）',
+  },
 
   // ── 05 远程靶场 ────────────────────────────────────────
   {
@@ -754,7 +776,17 @@ export const NAV_ITEMS: NavItem[] = [
     icon: <ApiOutlined />,
     group: 'range',
     sub: 'execution',
-    description: '独立执行节点的登记、版本、在线、能力、资源、任务与日志（机制未实现，页面如实说明）',
+    description: '执行节点真实台账：注册、令牌认证、心跳、在线/离线计算、停用/排空、令牌轮换与历史（数据来自 /api/v1/execution-nodes）',
+  },
+  {
+    key: 'range-queue',
+    path: '/range/queue',
+    labelEn: 'Task Queue & Workers',
+    labelZh: '任务队列与 Worker',
+    icon: <CloudSyncOutlined />,
+    group: 'range',
+    sub: 'execution',
+    description: '持久化任务队列与 Worker 真实台账：入队、领取、租约续期、取消与重试、Worker 注册/心跳/停用/令牌轮换（数据来自 /api/v1/task-queue 与 /api/v1/workers）',
   },
   {
     key: 'range-results',

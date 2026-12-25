@@ -28,6 +28,7 @@ GROUP_LABELS = {
     "lab": "隔离靶场",
     "reverse": "逆向分析",
     "base": "基础环境",
+    "sca": "软件成分与漏洞（SCA）",
 }
 
 # 每个工具的版本探测参数：只跑只读的版本命令
@@ -54,6 +55,8 @@ VERSION_ARGS = {
     "python": ["--version"],
     "nodejs": ["--version"],
     "git": ["--version"],
+    "syft": ["version"],
+    "grype": ["version"],
 }
 
 PROBE_TIMEOUT = 5

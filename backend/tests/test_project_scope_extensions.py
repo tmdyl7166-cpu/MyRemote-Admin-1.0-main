@@ -995,10 +995,10 @@ def test_migration_0025_upgrade_downgrade_replay(tmp_path, world, db):
     with engine.connect() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(analysis_runs)"))}
         assert "project_id" in cols
-        assert conn.execute(text("SELECT count(*) FROM permissions")).scalar() == 47
-        assert conn.execute(text("SELECT count(*) FROM role_permissions")).scalar() == 94
-        # 回滚到 0024 再升到 head：head 已是 0026（PI-001 迁移），编号随迁移前进
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0026_project_source_profiles"
+        assert conn.execute(text("SELECT count(*) FROM permissions")).scalar() == 51
+        assert conn.execute(text("SELECT count(*) FROM role_permissions")).scalar() == 105
+        # 回滚到 0024 再升到 head：head 已随批次前进（当前 0030 执行节点注册与心跳），编号随迁移前进
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0031_task_queue_workers"
         rows_after_up = {
             name: conn.execute(text(f'SELECT count(*) FROM "{name}"')).scalar()
             for name in rows_before
@@ -1006,3 +1006,4 @@ def test_migration_0025_upgrade_downgrade_replay(tmp_path, world, db):
         # 不回填：升级后项目归属列仍然保留原值（历史行为 NULL，测试数据保留自己的值）
         assert rows_after_up == rows_before
     engine.dispose()
+
