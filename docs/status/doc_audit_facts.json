@@ -1,0 +1,1590 @@
+{
+  "generated_from": {
+    "snapshot": "docs/api/api_inventory_snapshot.json",
+    "database": "test_database.db"
+  },
+  "revision": "0025_project_scope_extensions",
+  "openapi_paths": 152,
+  "operations": 180,
+  "route_count": 180,
+  "table_count": 45,
+  "table_count_including_alembic": 46,
+  "core_counts": {
+    "permissions": 46,
+    "role_permissions": 93,
+    "roles": 4,
+    "project_memberships": 0,
+    "users": 5
+  },
+  "modules": {
+    "admin": {
+      "count": 17,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/dashboard",
+          "operation_id": "admin_dashboard_api_v1_admin_dashboard_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/limits",
+          "operation_id": "get_limits_api_v1_admin_limits_get"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/limits",
+          "operation_id": "update_limits_api_v1_admin_limits_patch"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/limits/reset",
+          "operation_id": "reset_limits_api_v1_admin_limits_reset_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/members",
+          "operation_id": "list_members_api_v1_admin_members_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/members",
+          "operation_id": "assign_member_api_v1_admin_members_post"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/members/{membership_id}",
+          "operation_id": "remove_member_api_v1_admin_members__membership_id__delete"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/members/{membership_id}",
+          "operation_id": "update_member_status_api_v1_admin_members__membership_id__patch"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/permissions",
+          "operation_id": "permission_catalog_api_v1_admin_permissions_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/project-scope/assign",
+          "operation_id": "assign_scope_owner_api_v1_admin_project_scope_assign_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/project-scope/handover",
+          "operation_id": "project_scope_handover_api_v1_admin_project_scope_handover_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/project-scope/unassigned",
+          "operation_id": "list_unassigned_scope_api_v1_admin_project_scope_unassigned_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/roles",
+          "operation_id": "list_roles_api_v1_admin_roles_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/system",
+          "operation_id": "admin_system_api_v1_admin_system_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/admin/users",
+          "operation_id": "list_admin_users_api_v1_admin_users_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/admin/users",
+          "operation_id": "create_admin_user_api_v1_admin_users_post"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/admin/users/{username}",
+          "operation_id": "update_admin_user_api_v1_admin_users__username__patch"
+        }
+      ]
+    },
+    "analysis": {
+      "count": 6,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/analysis/inputs",
+          "operation_id": "supported_inputs_api_v1_analysis_inputs_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/analysis/plans",
+          "operation_id": "create_plan_api_v1_analysis_plans_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/analysis/runs",
+          "operation_id": "list_runs_api_v1_analysis_runs_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/analysis/runs",
+          "operation_id": "create_run_api_v1_analysis_runs_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/analysis/runs/{run_ref}",
+          "operation_id": "get_run_api_v1_analysis_runs__run_ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/analysis/runs/{run_ref}/interpretation",
+          "operation_id": "interpret_run_api_v1_analysis_runs__run_ref__interpretation_get"
+        }
+      ]
+    },
+    "attack-tools": {
+      "count": 3,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/attack-tools",
+          "operation_id": "list_attack_tools_api_v1_attack_tools_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/attack-tools/detect",
+          "operation_id": "detect_attack_tools_api_v1_attack_tools_detect_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/attack-tools/summary",
+          "operation_id": "attack_tools_summary_api_v1_attack_tools_summary_get"
+        }
+      ]
+    },
+    "auth": {
+      "count": 4,
+      "items": [
+        {
+          "method": "POST",
+          "path": "/api/v1/auth/change-password",
+          "operation_id": "change_password_api_v1_auth_change_password_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auth/login",
+          "operation_id": "login_api_v1_auth_login_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/auth/me",
+          "operation_id": "read_current_user_api_v1_auth_me_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/auth/register",
+          "operation_id": "register_api_v1_auth_register_post"
+        }
+      ]
+    },
+    "capabilities": {
+      "count": 4,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/capabilities",
+          "operation_id": "list_capabilities_api_v1_capabilities_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/capabilities/inventory",
+          "operation_id": "capability_inventory_api_v1_capabilities_inventory_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/capabilities/{capability_key}",
+          "operation_id": "get_capability_api_v1_capabilities__capability_key__get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/capabilities/{capability_key}/invoke",
+          "operation_id": "invoke_capability_api_v1_capabilities__capability_key__invoke_post"
+        }
+      ]
+    },
+    "content": {
+      "count": 6,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/content/jobs",
+          "operation_id": "list_jobs_api_v1_content_jobs_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/content/jobs",
+          "operation_id": "create_job_api_v1_content_jobs_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/content/jobs/{ref}",
+          "operation_id": "get_job_api_v1_content_jobs__ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/content/jobs/{ref}/interpretation",
+          "operation_id": "interpret_job_api_v1_content_jobs__ref__interpretation_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/content/modes",
+          "operation_id": "list_modes_api_v1_content_modes_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/content/preview",
+          "operation_id": "preview_api_v1_content_preview_post"
+        }
+      ]
+    },
+    "crawler": {
+      "count": 6,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/crawler/guide",
+          "operation_id": "guide_api_v1_crawler_guide_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/crawler/preview",
+          "operation_id": "preview_api_v1_crawler_preview_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/crawler/runs",
+          "operation_id": "list_runs_api_v1_crawler_runs_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/crawler/runs",
+          "operation_id": "create_run_api_v1_crawler_runs_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/crawler/runs/{ref}",
+          "operation_id": "get_run_api_v1_crawler_runs__ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/crawler/runs/{ref}/interpretation",
+          "operation_id": "interpret_run_endpoint_api_v1_crawler_runs__ref__interpretation_get"
+        }
+      ]
+    },
+    "credentials": {
+      "count": 7,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/credentials",
+          "operation_id": "list_credentials_api_v1_credentials_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/credentials",
+          "operation_id": "create_credential_api_v1_credentials_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/credentials/{cred_ref}",
+          "operation_id": "get_credential_detail_api_v1_credentials__cred_ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/credentials/{cred_ref}/availability",
+          "operation_id": "credential_availability_api_v1_credentials__cred_ref__availability_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/credentials/{cred_ref}/disable",
+          "operation_id": "disable_credential_api_v1_credentials__cred_ref__disable_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/credentials/{cred_ref}/enable",
+          "operation_id": "enable_credential_api_v1_credentials__cred_ref__enable_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/credentials/{cred_ref}/rotate",
+          "operation_id": "rotate_credential_api_v1_credentials__cred_ref__rotate_post"
+        }
+      ]
+    },
+    "developer-center": {
+      "count": 11,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/audit",
+          "operation_id": "list_audit_api_v1_developer_center_audit_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/calls",
+          "operation_id": "list_calls_api_v1_developer_center_calls_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/endpoints",
+          "operation_id": "list_endpoints_api_v1_developer_center_endpoints_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/developer-center/endpoints/scan",
+          "operation_id": "scan_endpoints_api_v1_developer_center_endpoints_scan_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/endpoints/{endpoint_identity}",
+          "operation_id": "get_endpoint_api_v1_developer_center_endpoints__endpoint_identity__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/modules",
+          "operation_id": "list_modules_api_v1_developer_center_modules_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/overview",
+          "operation_id": "get_overview_api_v1_developer_center_overview_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/project/activity",
+          "operation_id": "project_activity_api_v1_developer_center_project_activity_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/project/logs",
+          "operation_id": "project_logs_api_v1_developer_center_project_logs_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/project/overview",
+          "operation_id": "project_overview_api_v1_developer_center_project_overview_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/developer-center/project/statistics",
+          "operation_id": "project_statistics_api_v1_developer_center_project_statistics_get"
+        }
+      ]
+    },
+    "egress": {
+      "count": 8,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/egress/exit-ip",
+          "operation_id": "exit_ip_api_v1_egress_exit_ip_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/egress/profiles",
+          "operation_id": "list_profiles_api_v1_egress_profiles_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/egress/profiles",
+          "operation_id": "create_profile_api_v1_egress_profiles_post"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/egress/profiles/{ref}",
+          "operation_id": "delete_profile_api_v1_egress_profiles__ref__delete"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/egress/profiles/{ref}",
+          "operation_id": "update_profile_api_v1_egress_profiles__ref__patch"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/egress/profiles/{ref}/activate",
+          "operation_id": "activate_profile_api_v1_egress_profiles__ref__activate_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/egress/profiles/{ref}/deactivate",
+          "operation_id": "deactivate_profile_api_v1_egress_profiles__ref__deactivate_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/egress/profiles/{ref}/test",
+          "operation_id": "test_profile_api_v1_egress_profiles__ref__test_post"
+        }
+      ]
+    },
+    "environments": {
+      "count": 14,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/environments",
+          "operation_id": "list_environments_api_v1_environments_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments",
+          "operation_id": "create_environment_api_v1_environments_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/environments/{env_id}",
+          "operation_id": "get_environment_api_v1_environments__env_id__get"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/environments/{env_id}",
+          "operation_id": "update_environment_api_v1_environments__env_id__put"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/check",
+          "operation_id": "check_environment_api_v1_environments__env_id__check_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/environments/{env_id}/checks",
+          "operation_id": "list_environment_checks_api_v1_environments__env_id__checks_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/connect-test",
+          "operation_id": "connect_test_api_v1_environments__env_id__connect_test_post"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/environments/{env_id}/credential",
+          "operation_id": "unbind_environment_credential_api_v1_environments__env_id__credential_delete"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/credential",
+          "operation_id": "bind_environment_credential_api_v1_environments__env_id__credential_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/disable",
+          "operation_id": "disable_environment_api_v1_environments__env_id__disable_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/enable",
+          "operation_id": "enable_environment_api_v1_environments__env_id__enable_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/recognize",
+          "operation_id": "recognize_environment_endpoint_api_v1_environments__env_id__recognize_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/environments/{env_id}/targets",
+          "operation_id": "register_target_api_v1_environments__env_id__targets_post"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/environments/{env_id}/targets/{target_id}",
+          "operation_id": "update_target_api_v1_environments__env_id__targets__target_id__put"
+        }
+      ]
+    },
+    "events": {
+      "count": 2,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/events",
+          "operation_id": "list_events_api_v1_events_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/events/{event_ref}",
+          "operation_id": "get_event_api_v1_events__event_ref__get"
+        }
+      ]
+    },
+    "evidence": {
+      "count": 4,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/evidence",
+          "operation_id": "list_evidence_api_v1_evidence_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/evidence/{evidence_ref}",
+          "operation_id": "get_evidence_api_v1_evidence__evidence_ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/evidence/{evidence_ref}/download",
+          "operation_id": "download_evidence_api_v1_evidence__evidence_ref__download_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/evidence/{evidence_ref}/verify",
+          "operation_id": "verify_evidence_api_v1_evidence__evidence_ref__verify_get"
+        }
+      ]
+    },
+    "health": {
+      "count": 2,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/health",
+          "operation_id": "api_health_check_api_v1_health_get"
+        },
+        {
+          "method": "GET",
+          "path": "/health",
+          "operation_id": "health_check_health_get"
+        }
+      ]
+    },
+    "laboratories": {
+      "count": 3,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/laboratories",
+          "operation_id": "list_laboratories_api_v1_laboratories_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/laboratories",
+          "operation_id": "create_laboratory_api_v1_laboratories_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/laboratories/{lab_ref}/restore-test",
+          "operation_id": "restore_test_api_v1_laboratories__lab_ref__restore_test_post"
+        }
+      ]
+    },
+    "operation-modes": {
+      "count": 3,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/operation-modes",
+          "operation_id": "list_operation_modes_api_v1_operation_modes_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/operation-modes/history",
+          "operation_id": "list_mode_history_api_v1_operation_modes_history_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/operation-modes/switch",
+          "operation_id": "switch_operation_mode_api_v1_operation_modes_switch_post"
+        }
+      ]
+    },
+    "platform": {
+      "count": 4,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/platform/api-matrix",
+          "operation_id": "get_api_matrix_api_v1_platform_api_matrix_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/platform/approval-policy",
+          "operation_id": "get_approval_policy_api_v1_platform_approval_policy_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/platform/approval-policy/preview",
+          "operation_id": "preview_approval_api_v1_platform_approval_policy_preview_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/platform/catalog",
+          "operation_id": "get_catalog_api_v1_platform_catalog_get"
+        }
+      ]
+    },
+    "projects": {
+      "count": 8,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/projects",
+          "operation_id": "list_projects_api_v1_projects_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects",
+          "operation_id": "create_project_api_v1_projects_post"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/projects/{project_id}",
+          "operation_id": "delete_project_api_v1_projects__project_id__delete"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{project_id}",
+          "operation_id": "get_project_api_v1_projects__project_id__get"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/projects/{project_id}",
+          "operation_id": "update_project_api_v1_projects__project_id__put"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/projects/{project_id}/authorization",
+          "operation_id": "get_project_authorization_api_v1_projects__project_id__authorization_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/{project_id}/authorization",
+          "operation_id": "register_project_authorization_api_v1_projects__project_id__authorization_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/projects/{project_id}/authorization/revoke",
+          "operation_id": "revoke_project_authorization_api_v1_projects__project_id__authorization_revoke_post"
+        }
+      ]
+    },
+    "range": {
+      "count": 10,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/range/observer-summary",
+          "operation_id": "observer_summary_api_v1_range_observer_summary_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/range/overview",
+          "operation_id": "range_overview_api_v1_range_overview_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/range/targets",
+          "operation_id": "list_targets_api_v1_range_targets_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/range/targets",
+          "operation_id": "create_target_api_v1_range_targets_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/range/targets/{target_ref}",
+          "operation_id": "get_target_api_v1_range_targets__target_ref__get"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/range/targets/{target_ref}",
+          "operation_id": "update_target_api_v1_range_targets__target_ref__patch"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/range/targets/{target_ref}/activate",
+          "operation_id": "activate_target_api_v1_range_targets__target_ref__activate_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/range/targets/{target_ref}/authorize",
+          "operation_id": "authorize_target_api_v1_range_targets__target_ref__authorize_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/range/targets/{target_ref}/check",
+          "operation_id": "check_target_api_v1_range_targets__target_ref__check_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/range/targets/{target_ref}/checks",
+          "operation_id": "list_target_checks_api_v1_range_targets__target_ref__checks_get"
+        }
+      ]
+    },
+    "redteam": {
+      "count": 19,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/activity-ledger",
+          "operation_id": "activity_ledger_api_v1_redteam_activity_ledger_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/devices",
+          "operation_id": "list_devices_api_v1_redteam_devices_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices",
+          "operation_id": "create_device_api_v1_redteam_devices_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/devices/{ref}",
+          "operation_id": "device_detail_api_v1_redteam_devices__ref__get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/consents",
+          "operation_id": "set_consent_api_v1_redteam_devices__ref__consents_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/consents/revoke-all",
+          "operation_id": "revoke_all_consents_api_v1_redteam_devices__ref__consents_revoke_all_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/heartbeat",
+          "operation_id": "device_heartbeat_api_v1_redteam_devices__ref__heartbeat_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/devices/{ref}/tasks",
+          "operation_id": "list_tasks_api_v1_redteam_devices__ref__tasks_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/tasks",
+          "operation_id": "create_task_api_v1_redteam_devices__ref__tasks_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/tasks/pull",
+          "operation_id": "pull_tasks_api_v1_redteam_devices__ref__tasks_pull_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete",
+          "operation_id": "complete_task_api_v1_redteam_devices__ref__tasks__task_ref__complete_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/events",
+          "operation_id": "recent_events_api_v1_redteam_events_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/guide",
+          "operation_id": "guide_api_v1_redteam_guide_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/info/capabilities",
+          "operation_id": "info_capabilities_overview_api_v1_redteam_info_capabilities_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/info/capabilities/{category_key}",
+          "operation_id": "info_capability_detail_api_v1_redteam_info_capabilities__category_key__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/info/records",
+          "operation_id": "info_capability_records_api_v1_redteam_info_records_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/portal/catalog",
+          "operation_id": "portal_catalog_api_v1_redteam_portal_catalog_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/portal/detect",
+          "operation_id": "portal_detect_api_v1_redteam_portal_detect_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/redteam/portal/download/{os_family}",
+          "operation_id": "portal_download_api_v1_redteam_portal_download__os_family__get"
+        }
+      ]
+    },
+    "reports": {
+      "count": 3,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/reports",
+          "operation_id": "list_reports_api_v1_reports_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/reports/{report_ref}",
+          "operation_id": "get_report_api_v1_reports__report_ref__get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/reports/{report_ref}/download",
+          "operation_id": "download_report_api_v1_reports__report_ref__download_get"
+        }
+      ]
+    },
+    "scenarios": {
+      "count": 5,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/scenarios",
+          "operation_id": "list_scenarios_api_v1_scenarios_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/scenarios",
+          "operation_id": "create_scenario_api_v1_scenarios_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/scenarios/categories",
+          "operation_id": "scenario_category_summary_api_v1_scenarios_categories_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/scenarios/{scenario_ref}",
+          "operation_id": "get_scenario_api_v1_scenarios__scenario_ref__get"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/scenarios/{scenario_ref}",
+          "operation_id": "update_scenario_api_v1_scenarios__scenario_ref__put"
+        }
+      ]
+    },
+    "status": {
+      "count": 1,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/status",
+          "operation_id": "api_status_api_v1_status_get"
+        }
+      ]
+    },
+    "tasks": {
+      "count": 21,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks",
+          "operation_id": "list_tasks_api_v1_tasks_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks",
+          "operation_id": "create_task_api_v1_tasks_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}",
+          "operation_id": "get_task_api_v1_tasks__task_ref__get"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/tasks/{task_ref}",
+          "operation_id": "update_task_api_v1_tasks__task_ref__put"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/approvals",
+          "operation_id": "list_task_approvals_api_v1_tasks__task_ref__approvals_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/approve",
+          "operation_id": "approve_task_api_v1_tasks__task_ref__approve_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/cancel",
+          "operation_id": "cancel_task_api_v1_tasks__task_ref__cancel_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/events",
+          "operation_id": "list_task_events_api_v1_tasks__task_ref__events_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/evidence",
+          "operation_id": "list_task_evidence_api_v1_tasks__task_ref__evidence_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/execute",
+          "operation_id": "execute_task_endpoint_api_v1_tasks__task_ref__execute_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/execute-async",
+          "operation_id": "execute_task_async_api_v1_tasks__task_ref__execute_async_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/executions",
+          "operation_id": "list_task_executions_api_v1_tasks__task_ref__executions_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/pause",
+          "operation_id": "pause_task_api_v1_tasks__task_ref__pause_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/policy-evaluations",
+          "operation_id": "list_task_policy_evaluations_api_v1_tasks__task_ref__policy_evaluations_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/reject",
+          "operation_id": "reject_task_api_v1_tasks__task_ref__reject_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/reports",
+          "operation_id": "create_task_report_api_v1_tasks__task_ref__reports_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/result",
+          "operation_id": "get_task_result_api_v1_tasks__task_ref__result_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/resume",
+          "operation_id": "resume_task_api_v1_tasks__task_ref__resume_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/status",
+          "operation_id": "get_task_status_api_v1_tasks__task_ref__status_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tasks/{task_ref}/steps",
+          "operation_id": "list_task_steps_api_v1_tasks__task_ref__steps_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tasks/{task_ref}/submit",
+          "operation_id": "submit_task_api_v1_tasks__task_ref__submit_post"
+        }
+      ]
+    },
+    "tools": {
+      "count": 9,
+      "items": [
+        {
+          "method": "GET",
+          "path": "/api/v1/tools",
+          "operation_id": "list_tools_api_v1_tools_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tools/imports",
+          "operation_id": "list_imports_api_v1_tools_imports_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tools/imports",
+          "operation_id": "create_import_api_v1_tools_imports_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tools/imports/{import_ref}",
+          "operation_id": "get_import_api_v1_tools_imports__import_ref__get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tools/imports/{import_ref}/health-check",
+          "operation_id": "run_health_check_api_v1_tools_imports__import_ref__health_check_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/tools/imports/{import_ref}/review",
+          "operation_id": "review_import_api_v1_tools_imports__import_ref__review_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tools/runners",
+          "operation_id": "registered_runners_api_v1_tools_runners_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/tools/{tool_ref}",
+          "operation_id": "get_tool_api_v1_tools__tool_ref__get"
+        },
+        {
+          "method": "PUT",
+          "path": "/api/v1/tools/{tool_ref}",
+          "operation_id": "update_tool_api_v1_tools__tool_ref__put"
+        }
+      ]
+    }
+  },
+  "pages": {
+    "AccessControlPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/admin"
+      ]
+    },
+    "AttackSimulationPage": {
+      "call_count": 4,
+      "prefixes": [
+        "/scenarios",
+        "/scenarios${text",
+        "/tools${text"
+      ]
+    },
+    "BlueTeamAreaPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/redteam"
+      ]
+    },
+    "BlueTeamCorrelationPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range",
+        "/redteam"
+      ]
+    },
+    "BlueTeamLogsPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "BlueTeamPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/platform",
+        "/range"
+      ]
+    },
+    "CapabilityCenterPage": {
+      "call_count": 11,
+      "prefixes": [
+        "/attack-tools",
+        "/attack-tools${suffix}",
+        "/capabilities",
+        "/environments${buildQuery({",
+        "/tools"
+      ]
+    },
+    "CarrierCenterPage": {
+      "call_count": 5,
+      "prefixes": [
+        "/attack-tools${suffix}",
+        "/capabilities",
+        "/projects${query}",
+        "/range",
+        "/redteam"
+      ]
+    },
+    "ContentMatchPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/content",
+        "/environments${buildQuery({"
+      ]
+    },
+    "ControlOverviewPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/evidence${text",
+        "/projects${query}",
+        "/range",
+        "/redteam",
+        "/tasks${buildQuery({"
+      ]
+    },
+    "CrawlerPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/crawler",
+        "/environments${buildQuery({"
+      ]
+    },
+    "DashboardPage": {
+      "call_count": 5,
+      "prefixes": [
+        "/admin",
+        "/events${text",
+        "/evidence${text",
+        "/projects${query}",
+        "/tasks${buildQuery({"
+      ]
+    },
+    "DeveloperCenterPage": {
+      "call_count": 8,
+      "prefixes": [
+        "/developer-center",
+        "/platform"
+      ]
+    },
+    "EgressPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/egress"
+      ]
+    },
+    "EnvironmentsPage": {
+      "call_count": 10,
+      "prefixes": [
+        "/environments",
+        "/environments${buildQuery({",
+        "/projects${query}"
+      ]
+    },
+    "EvidenceCenterPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/evidence",
+        "/evidence${text"
+      ]
+    },
+    "ObserverPage": {
+      "call_count": 6,
+      "prefixes": [
+        "/evidence${text",
+        "/range",
+        "/redteam"
+      ]
+    },
+    "OperationModesPage": {
+      "call_count": 6,
+      "prefixes": [
+        "/environments${buildQuery({",
+        "/laboratories",
+        "/operation-modes"
+      ]
+    },
+    "PlatformApiMatrixPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/platform"
+      ]
+    },
+    "PlatformHubPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/platform"
+      ]
+    },
+    "PolicyPage": {
+      "call_count": 4,
+      "prefixes": [
+        "/tasks",
+        "/tasks${buildQuery({"
+      ]
+    },
+    "ProjectMembersPage": {
+      "call_count": 8,
+      "prefixes": [
+        "/admin"
+      ]
+    },
+    "ProjectsPage": {
+      "call_count": 5,
+      "prefixes": [
+        "/projects",
+        "/projects${query}"
+      ]
+    },
+    "RangeAuthorizationPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "RangeChecksPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "RangeEvidencePage": {
+      "call_count": 2,
+      "prefixes": [
+        "/evidence${text",
+        "/range"
+      ]
+    },
+    "RangeOverviewPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "RangeReportsPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "RangeResultsPage": {
+      "call_count": 4,
+      "prefixes": [
+        "/analysis",
+        "/crawler",
+        "/evidence${text",
+        "/range"
+      ]
+    },
+    "RangeTargetDetailPage": {
+      "call_count": 4,
+      "prefixes": [
+        "/range"
+      ]
+    },
+    "RangeTargetNewPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/projects${query}",
+        "/range"
+      ]
+    },
+    "RangeTargetsPage": {
+      "call_count": 5,
+      "prefixes": [
+        "/projects${query}",
+        "/range"
+      ]
+    },
+    "RangeTasksPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/range",
+        "/tasks${buildQuery({"
+      ]
+    },
+    "RangeTestConfigPage": {
+      "call_count": 4,
+      "prefixes": [
+        "/attack-tools${suffix}",
+        "/capabilities",
+        "/projects${query}",
+        "/range"
+      ]
+    },
+    "RedteamActivityLedgerPage": {
+      "call_count": 3,
+      "prefixes": [
+        "/platform",
+        "/redteam"
+      ]
+    },
+    "RedteamDevicesPage": {
+      "call_count": 9,
+      "prefixes": [
+        "/redteam"
+      ]
+    },
+    "RedteamInfoCapabilityPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/redteam"
+      ]
+    },
+    "RedteamInfoCategoryPage": {
+      "call_count": 2,
+      "prefixes": [
+        "/redteam"
+      ]
+    },
+    "RedteamOverviewPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/attack-tools${suffix}",
+        "/capabilities",
+        "/range",
+        "/redteam"
+      ]
+    },
+    "RedteamSoftwareLibraryPage": {
+      "call_count": 1,
+      "prefixes": [
+        "/redteam"
+      ]
+    },
+    "ReportsPage": {
+      "call_count": 5,
+      "prefixes": [
+        "/projects${query}",
+        "/reports",
+        "/reports${buildQuery({",
+        "/tasks",
+        "/tasks${buildQuery({"
+      ]
+    },
+    "TargetAnalysisPage": {
+      "call_count": 7,
+      "prefixes": [
+        "/analysis",
+        "/environments${buildQuery({"
+      ]
+    },
+    "TasksPage": {
+      "call_count": 21,
+      "prefixes": [
+        "/environments",
+        "/environments${buildQuery({",
+        "/events${text",
+        "/projects${query}",
+        "/scenarios${text",
+        "/tasks",
+        "/tasks${buildQuery({",
+        "/tools${text"
+      ]
+    },
+    "ToolRegistryPage": {
+      "call_count": 3,
+      "prefixes": [
+        "/tools",
+        "/tools${text"
+      ]
+    }
+  },
+  "table_rows": {
+    "alembic_version": 1,
+    "analysis_runs": 14,
+    "api_calls": 1856,
+    "api_endpoints": 173,
+    "attack_scenarios": 8,
+    "attack_tools": 32,
+    "audit_log": 11,
+    "capability_catalog": 17,
+    "content_jobs": 3,
+    "content_matches": 10,
+    "crawl_runs": 5,
+    "credentials": 0,
+    "egress_profiles": 2,
+    "environment_checks": 7,
+    "environment_targets": 4,
+    "evidence_records": 4,
+    "info_capability_records": 0,
+    "lab_consents": 2,
+    "lab_devices": 1,
+    "lab_events": 11,
+    "lab_tasks": 2,
+    "laboratories": 1,
+    "mode_policy_versions": 2,
+    "network_evidence": 0,
+    "operation_mode_configs": 1,
+    "operation_mode_history": 2,
+    "permissions": 46,
+    "platform_limits": 1,
+    "policy_evaluations": 14,
+    "project_memberships": 0,
+    "range_checks": 2,
+    "range_targets": 2,
+    "reports": 1,
+    "role_permissions": 93,
+    "roles": 4,
+    "task_approvals": 4,
+    "task_events": 29,
+    "task_executions": 2,
+    "task_steps": 8,
+    "test_campaigns": 1,
+    "test_environments": 1,
+    "test_tasks": 3,
+    "test_tools": 3,
+    "tool_imports": 1,
+    "user_roles": 2,
+    "users": 5
+  },
+  "keyword_hits": {
+    "project_profile": [
+      "backend/api/v1/admin.py",
+      "backend/api/v1/auth.py",
+      "backend/api/v1/content_match.py",
+      "backend/api/v1/crawler.py",
+      "backend/api/v1/credentials.py",
+      "backend/api/v1/egress.py",
+      "backend/api/v1/environments.py",
+      "backend/api/v1/evidence.py",
+      "backend/api/v1/operation_modes.py",
+      "backend/api/v1/projects.py",
+      "backend/api/v1/scenarios.py",
+      "backend/api/v1/tasks.py",
+      "backend/api/v1/tool_intake.py",
+      "backend/api/v1/tools.py",
+      "backend/db/base.py",
+      "backend/developer_center/monitoring/call_log.py",
+      "backend/developer_center/registry/api_registry.py",
+      "backend/developer_center/security/audit.py",
+      "backend/range/registry.py",
+      "backend/redteam/authorization/consent_records.py",
+      "backend/redteam/device_manager/heartbeat.py",
+      "backend/redteam/device_manager/registration.py",
+      "backend/redteam/execution/queue.py",
+      "backend/redteam/info_capability.py",
+      "backend/redteam/telemetry/events.py",
+      "backend/scripts/create_initial_admin.py",
+      "backend/services/attack_tools.py",
+      "backend/services/content_match.py",
+      "backend/services/crawler/engine.py",
+      "backend/services/egress.py",
+      "backend/services/events.py",
+      "backend/services/evidence_service.py",
+      "backend/services/execution_runner.py",
+      "backend/services/executor.py",
+      "backend/services/operation_modes.py",
+      "backend/services/plan_analysis.py",
+      "backend/services/platform_limits.py",
+      "backend/services/policy_engine.py",
+      "backend/services/reports.py",
+      "backend/services/steps.py",
+      "backend/tests/conftest.py",
+      "backend/tests/factories.py",
+      "backend/tests/test_authz_rbac_isolation.py",
+      "backend/tests/test_capability_registry.py",
+      "backend/tests/test_crawler.py",
+      "backend/tests/test_developer_center.py",
+      "backend/tests/test_e2e_core_execution.py",
+      "backend/tests/test_egress_and_content_match.py",
+      "backend/tests/test_environment_isolation.py",
+      "backend/tests/test_environment_recognition.py",
+      "backend/tests/test_environment_scope.py",
+      "backend/tests/test_evidence_service.py",
+      "backend/tests/test_execution_defense.py",
+      "backend/tests/test_executor.py",
+      "backend/tests/test_info_capability.py",
+      "backend/tests/test_migrations.py",
+      "backend/tests/test_phase_1_2_2_hardening.py",
+      "backend/tests/test_phase_1_3_api_integration.py",
+      "backend/tests/test_platform_catalog.py",
+      "backend/tests/test_policy_engine.py",
+      "backend/tests/test_project_scope_extensions.py",
+      "backend/tests/test_range_registry.py",
+      "backend/tests/test_redteam_activity_ledger.py",
+      "backend/tests/test_reports.py",
+      "backend/tests/test_scenario_local_env.py",
+      "backend/tests/test_task_steps.py",
+      "backend/tests/test_task_workflow_api.py",
+      "frontend/src/pages/EvidenceCenterPage.tsx",
+      "frontend/src/pages/PolicyPage.tsx",
+      "frontend/src/pages/ProjectMembersPage.tsx",
+      "frontend/src/pages/ReportsPage.tsx",
+      "frontend/src/pages/TasksPage.tsx",
+      "frontend/src/services/admin.ts",
+      "frontend/src/test/pages.test.tsx",
+      "frontend/src/test/projectMembers.test.tsx",
+      "frontend/src/types/api.ts"
+    ],
+    "git": [
+      "backend/alembic/versions/0014_attack_tools_and_plans.py",
+      "backend/core/config.py",
+      "backend/main.py",
+      "backend/services/attack_tools.py",
+      "backend/tests/test_cloud_entry.py",
+      "backend/tests/test_phase_1_2_2_hardening.py",
+      "frontend/src/pages/CapabilityCenterPage.tsx",
+      "frontend/src/pages/CarrierCenterPage.tsx",
+      "frontend/src/pages/RedteamOverviewPage.tsx",
+      "frontend/src/pages/ReportsPage.tsx",
+      "frontend/src/services/capabilities.ts",
+      "frontend/src/test/pages.test.tsx",
+      "frontend/src/types/api.ts"
+    ],
+    "llm": [
+      "backend/api/v1/developer_center.py",
+      "frontend/src/pages/DashboardPage.tsx",
+      "frontend/src/pages/SettingsPage.tsx"
+    ],
+    "build": [
+      "backend/api/v1/developer_center.py",
+      "backend/redteam/portal/download_center.py"
+    ],
+    "deploy": [
+      "backend/api/v1/developer_center.py",
+      "backend/api/v1/operation_modes.py",
+      "backend/core/config.py",
+      "backend/scripts/create_initial_admin.py",
+      "backend/services/execution_runner.py",
+      "backend/tests/test_authz_rbac_isolation.py",
+      "backend/tests/test_e2e_core_execution.py",
+      "backend/tests/test_operation_modes.py",
+      "backend/tests/test_phase_1_2_2_hardening.py",
+      "backend/tests/test_project_scope_extensions.py",
+      "backend/tests/test_reports.py",
+      "frontend/src/config/navigation.tsx",
+      "frontend/src/pages/DeveloperCenterPage.tsx",
+      "frontend/src/pages/ProjectMembersPage.tsx",
+      "frontend/src/test/developerCenter.test.tsx"
+    ],
+    "schedule": [
+      "backend/developer_center/monitoring/call_log.py",
+      "frontend/src/pages/RangeTestConfigPage.tsx"
+    ],
+    "logs": [
+      "backend/api/v1/developer_center.py",
+      "backend/core/config.py"
+    ],
+    "monitor": [
+      "backend/alembic/versions/0010_capability_registry.py",
+      "backend/api/v1/admin.py",
+      "backend/api/v1/capabilities.py",
+      "backend/api/v1/developer_center.py",
+      "backend/api/v1/tool_intake.py",
+      "backend/db/models.py",
+      "backend/developer_center/monitoring/call_log.py",
+      "backend/developer_center/registry/api_registry.py",
+      "backend/main.py",
+      "backend/platform/catalog.py",
+      "backend/scripts/smoke_live_api.py",
+      "backend/services/capabilities.py",
+      "backend/services/plan_analysis.py",
+      "backend/services/recon_probes.py",
+      "backend/services/tool_intake.py",
+      "backend/tests/test_capability_registry.py",
+      "backend/tests/test_cloud_entry.py",
+      "backend/tests/test_developer_center.py",
+      "backend/tests/test_migrations.py",
+      "backend/tests/test_range_registry.py",
+      "frontend/src/contexts/BackendContext.tsx",
+      "frontend/src/pages/CapabilityCenterPage.tsx",
+      "frontend/src/pages/ControlOverviewPage.tsx",
+      "frontend/src/pages/DashboardPage.tsx",
+      "frontend/src/pages/DeveloperCenterPage.tsx",
+      "frontend/src/pages/EnvironmentsPage.tsx",
+      "frontend/src/pages/SettingsPage.tsx",
+      "frontend/src/services/api.ts",
+      "frontend/src/services/capabilities.ts",
+      "frontend/src/services/developerCenter.ts",
+      "frontend/src/test/developerCenter.test.tsx",
+      "frontend/src/test/frontendIa.test.tsx",
+      "frontend/src/test/infoCapability.test.tsx",
+      "frontend/src/test/pages.test.tsx",
+      "frontend/src/test/platform.test.tsx",
+      "frontend/src/test/projectMembers.test.tsx",
+      "frontend/src/test/range.test.tsx",
+      "frontend/src/test/redteam.test.tsx",
+      "frontend/src/test/redteamLedger.test.tsx",
+      "frontend/src/types/api.ts"
+    ]
+  }
+}

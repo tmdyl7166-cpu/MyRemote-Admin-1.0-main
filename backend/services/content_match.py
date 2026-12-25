@@ -472,6 +472,7 @@ def run_job(
 def job_to_dict(row: ContentJobs) -> Dict[str, Any]:
     return {
         "job_id": row.job_id,
+        "project_id": getattr(row, "project_id", None),
         "mode": row.mode,
         "query_text": row.query_text,
         "scope": row.scope,

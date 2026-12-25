@@ -1,16 +1,16 @@
 # 06 · API 实现状态与差距清单
 
 > 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
-> 时点：2026-12-25（0024 之后），`0024_auth_rbac_project_scope`，46 表 / 173 操作 / 145 路径。
+> 时点：2026-12-25（TASK-AUTH-002 之后），`0025_project_scope_extensions`，46 表 / 180 操作 / 152 路径。
 
 ## 1. 当前一致性核对（代码生成，可直接复现）
 
 | 检查项 | 结果 | 说明 |
 | --- | --- | --- |
 | 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
-| 页面有服务调用 | 43 / 55 个页面 | 其余 12 个是纯结构预览或静态说明页 |
-| 后端注册但服务层未静态引用 | 31 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
-| OpenAPI 路径 / 操作 | 145 / 173 | 启动快照 `api_endpoints` 173 行（0024 新增 5 个管理员 RBAC 端点） |
+| 页面有服务调用 | 32 / 44 个页面 | 其余 12 个是纯结构预览或静态说明页（`gen_api_docs.py` → `44 pages, missing 0, uncalled 35, no-service pages 12`） |
+| 后端注册但服务层未静态引用 | 35 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
+| OpenAPI 路径 / 操作 | 152 / 180 | 启动快照 `api_endpoints` 180 行（0025 新增 4 条开发中心项目监控 + 3 条项目范围管理） |
 | 真实调用记录 | `api_calls` 1832 行 | 证明"被调用过"，不证明业务完成 |
 
 ## 2. 31 条服务层未引用接口的分类
@@ -145,17 +145,24 @@
 | `/admin`(14) | `dashboard/system/limits` 保持旧 admin 口径（全局计数）；`members/roles` 仅超管，分配 scope 校验 + 审计 | TESTED | `test_member_cannot_assign_roles_or_escalate`、`test_assign_and_remove_member_real_flow` |
 | `/auth`(4)、`/health`、`/status` | 与项目无关 | BY_DESIGN | — |
 | `/capabilities`(4)、`/scenarios`(5)、`/tools`(9)、`/attack-tools`(3) | 全局能力/场景/工具目录 | BY_DESIGN | 目录不含项目业务数据 |
-| `/analysis`(6)、`/crawler`(6)、`/content`(6)、`/egress`(8) | 只有 `created_by`，**没有** `project_id` 列，列表当前不做项目过滤 | **OPEN** | 属历史"按创建者"模型；见第 9 节遗留 |
-| `/laboratories`(3) | 通过 `environment_id → test_environments.project_id` 可归属，但本轮未接 `ensure_*` | **OPEN** | 同上 |
-| `/developer-center`(7) | 调用/审计计数仍全局 | **OPEN**（口径未定） | 见第 9 节遗留 |
-| `/operation-modes`(3) | 全局模式配置 | BY_DESIGN | 只有 1 份全局配置 |
+| `/analysis`(6) | 迁移 `0025` 加 `project_id`；列表 SQL 过滤（`scope_query` 或 `?project_id=`）；创建走 `ensure_environment_access` + `resolve_write_project`；详情/解读走 `ensure_analysis_run_access`；写 `workspace.redteam.write` | TESTED | `test_analysis_runs_are_project_scoped`、`test_cross_project_analysis_run_is_404` |
+| `/crawler`(6) | 同上（`crawl_runs.project_id`）；写 `workspace.redteam.write` | TESTED | `test_crawler_runs_are_project_scoped`、`test_cross_project_write_is_rejected` |
+| `/content`(6) | 同上（`content_jobs.project_id`）；`preview` 不落库但同样校验项目成员 | TESTED | `test_content_jobs_are_project_scoped`、`test_cross_project_preview_is_rejected` |
+| `/egress`(8) | `egress_profiles.project_id`；列表＝自己项目 + `project_id IS NULL` 全局公共出口；写 `tool.manage`；`/exit-ip` 支持 `project_id` | TESTED | `test_egress_profiles_scope_and_global_items` |
+| `/laboratories`(3)、`/operation-modes`(3) | `laboratories.project_id`（空时经 `environment_id → test_environments.project_id` 推导）；写 `range.manage`；`/operation-modes/switch` 仍仅超管（全局模式配置 BY_DESIGN） | TESTED | `test_laboratory_inherits_environment_project` |
+| `/developer-center`(11) | 全局 7 条 `developer.center.read`；新增 4 条 `/project/{overview,activity,logs,statistics}` 按 `campaign_id` 在 SQL 阶段过滤；`/audit` 双模（`scope=system` / `scope=project`） | TESTED | `test_developer_center_project_logs_are_scoped`、`test_developer_center_audit_dual_scope`、`test_global_developer_center_endpoints_reject_project_role` |
+| `/admin/project-scope`(3) | 待归属清单 / 显式归属 / 授权初始化清单，全部 `require_superadmin`，归属动作写 `audit_log(project_scope.assign)` | TESTED | `test_unassigned_records_flow_and_assignment_audit`、`test_handover_is_read_only` |
+| `/projects/{id}/profile`(2)、`/projects/{id}/source-scans`(3) | PI-001（0026）：读复用 `project.read`、写用 `developer.center.project.manage`；全部 `ctx.ensure_project()`，非成员 404；`credential_ref` 只存短引用且不回显；响应内置 6 项 `implemented` + 6 项 `NOT_IMPLEMENTED` 能力清单 | TESTED | `test_project_profile.py`（44 条）、`scripts/audit/probe_pi001_api.py`（26/26 PASS） |
 
 ## 9. 遗留（本轮未做，必须写明）
 
-1. `/analysis`、`/crawler`、`/content`、`/egress`、`/laboratories` 仍是"按创建者/无隔离"的历史模型，表里没有 `project_id`。要真正项目化必须先加列+迁移，属于新一批工作。
-2. `/developer-center` 的调用计数、审计计数是否按项目过滤，涉及产品口径（运维观测 vs 项目数据），未拍板前保持全局，仅超管/旧 admin 可看。
-3. 现库 `project_memberships` 为 0 行：`yeling-view`、`yeling-user`、`dev-observer` 这些旧账号在严格模式下看不到任何项目数据，需要管理员在 `/admin/members` 显式分配（这是有意的安全默认，不是缺陷）。
-4. 前端尚无"项目成员/角色"管理界面（本轮范围禁止改前端），只能用 API 分配。
+1. 五组模块的历史数据（analysis 14 / crawl 5 / content 3 / egress 2 / laboratory 1）**仍在待归属**：迁移不回填、不猜归属，需管理员在 `/access-control/members`（或 `POST /admin/project-scope/assign`）逐条确认。
+2. 现库 `project_memberships` 为 0 行：`yeling-view`、`yeling-user`、`dev-observer` 这些旧账号在严格模式下看不到任何项目数据，需要管理员显式分配（有意的安全默认，不是缺陷）。`GET /admin/project-scope/handover` 已输出「需管理员确认的账号 × 项目」清单，`auto_assignment=false`。
+3. `egress` 保留"全局公共出口（`project_id IS NULL`）+ 项目专属出口"双通道，因为爬虫（`services/crawler/fetch.py`）与内容匹配（`services/content_match.py`）运行时仍调 `egress.active_proxy(db)`；改成纯项目化会打断既有执行链路，需单独评估。
+4. 开发中心 8 类能力里，**源码分析与项目情报已落地只读 MVP**（TASK-PI-001 / 迁移 0026：`project_profiles` + `project_source_scans` + 5 条接口 + `/projects/:id` 页面，只读 Git 与静态扫描，不执行仓库代码）；**LLM 调用 / 构建 / 测试调度 / 部署 / 运行日志 / 错误日志 / 定时任务仍 `NOT_IMPLEMENTED`**，无表无接口，未伪造。
+5. `analysis_runs` 语义固定为**目标方案分析记录**（输入 HTTP 地址），**不是**源码静态分析记录；源码静态扫描结果只落 `project_source_scans`，两套完成度分开统计（用户已拍板，未改名、未合并）。
+6. 远端仓库（`repo_url`）本轮**只登记不拉取**：要开放必须补来源/目标校验与受控凭据引用，不能把 Git 读取能力变成任意网络访问入口。
+7. 前端成员管理页与项目档案页只做到 `tsc` / `vitest` / `build` + 真实接口契约探针；真实库无项目成员、超管 `yeling` 密码未知，**没有浏览器点选验收**。
 
 ## 10. 完成度纪律
 

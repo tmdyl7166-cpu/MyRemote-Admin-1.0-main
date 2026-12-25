@@ -495,7 +495,8 @@ def test_roles_matrix_endpoint_matches_seed(client, world):
     assert set(data) >= {"superadmin", "redteam", "blueteam", "observer"}
     assert data["superadmin"]["scope"] == "GLOBAL"
     assert data["redteam"]["scope"] == "PROJECT"
-    assert data["observer"]["permission_count"] == 13
+    # 0025（TASK-AUTH-002）给三个项目角色各加 1 个只读码 developer.center.project.read
+    assert data["observer"]["permission_count"] == 14
     assert not [p for p in data["observer"]["permissions"] if p.endswith(".write") or
                 p in ("task.create", "task.update", "task.approve", "execution.run")]
 
@@ -631,10 +632,10 @@ def test_migration_downgrade_and_replay(tmp_path, world, db):
             for name in ("roles", "permissions", "role_permissions", "project_memberships")
         }
         assert counts["roles"] == 4, counts
-        assert counts["permissions"] == 44, counts
-        assert counts["role_permissions"] == 88, counts  # superadmin 44 + red 18 + blue 13 + observer 13
+        assert counts["permissions"] == 47, counts  # 0026 新增 developer.center.project.manage（PI-001）
+        assert counts["role_permissions"] == 94, counts  # 46 + red 19 + blue 14 + observer 14 + superadmin 新码
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert revision == "0024_auth_rbac_project_scope"
+        assert revision == "0026_project_source_profiles"
         # 旧用户数据与项目成员关系在回滚→重放后仍然只有一份
         assert conn.execute(text("SELECT count(*) FROM project_memberships")).scalar() == 0
     engine.dispose()

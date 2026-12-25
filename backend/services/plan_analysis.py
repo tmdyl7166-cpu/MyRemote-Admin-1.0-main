@@ -552,6 +552,7 @@ def execute_plan(
     operator: Users,
     input_type: Optional[str] = None,
     operation_mode: Optional[str] = None,
+    project_id: Optional[str] = None,
 ) -> AnalysisRuns:
     """构建方案并执行可执行步骤，落一条运行记录。"""
     plan = build_plan(db, value, input_type=input_type, environment=environment)
@@ -559,6 +560,7 @@ def execute_plan(
     run = AnalysisRuns(
         id=str(uuid.uuid4()),
         run_id=f"RUN-{uuid.uuid4().hex[:10].upper()}",
+        project_id=project_id or getattr(environment, "project_id", None),
         input_type=plan["input_type"],
         input_value=value[:500],
         environment_id=environment.id,
@@ -637,6 +639,7 @@ def run_to_dict(run: AnalysisRuns) -> Dict[str, Any]:
     payload = json.dumps(run.results or [], ensure_ascii=False, sort_keys=True, default=str)
     return {
         "run_id": run.run_id,
+        "project_id": getattr(run, "project_id", None),
         "input_type": run.input_type,
         "input_value": run.input_value,
         "environment_ref": run.environment_ref,

@@ -8,6 +8,7 @@ import AdminLayout from '../layouts/AdminLayout'
 const LoginPage = lazy(() => import('../pages/LoginPage'))
 const DashboardPage = lazy(() => import('../pages/DashboardPage'))
 const ProjectsPage = lazy(() => import('../pages/ProjectsPage'))
+const ProjectProfilePage = lazy(() => import('../pages/ProjectProfilePage'))
 const TasksPage = lazy(() => import('../pages/TasksPage'))
 const EnvironmentsPage = lazy(() => import('../pages/EnvironmentsPage'))
 const AttackSimulationPage = lazy(() => import('../pages/AttackSimulationPage'))
@@ -22,6 +23,7 @@ const ContentMatchPage = lazy(() => import('../pages/ContentMatchPage'))
 const CrawlerPage = lazy(() => import('../pages/CrawlerPage'))
 const RedteamDevicesPage = lazy(() => import('../pages/RedteamDevicesPage'))
 const AccessControlPage = lazy(() => import('../pages/AccessControlPage'))
+const ProjectMembersPage = lazy(() => import('../pages/ProjectMembersPage'))
 const EvidenceCenterPage = lazy(() => import('../pages/EvidenceCenterPage'))
 const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPage'))
 const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
@@ -103,6 +105,7 @@ export default function AppRoutes() {
           <Route path="control/overview" element={<ControlOverviewPage />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="projects" element={<ProjectsPage />} />
+          <Route path="projects/:id" element={<ProjectProfilePage />} />
           <Route path="tasks" element={<TasksPage />} />
           <Route path="environments" element={<EnvironmentsPage />} />
           <Route path="attack-simulation" element={<AttackSimulationPage />} />
@@ -116,6 +119,7 @@ export default function AppRoutes() {
           <Route path="crawler" element={<CrawlerPage />} />
           <Route path="redteam" element={<RedteamDevicesPage />} />
           <Route path="access-control" element={<AccessControlPage />} />
+          <Route path="access-control/members" element={<ProjectMembersPage />} />
           <Route path="tools" element={<ToolRegistryPage />} />
           <Route path="evidence" element={<EvidenceCenterPage />} />
           <Route path="optimization" element={<OptimizationCenterPage />} />

@@ -464,6 +464,7 @@ def run_crawl(db: Session, run: CrawlRuns, *, environment: Optional[TestEnvironm
 def run_to_dict(row: CrawlRuns) -> Dict[str, Any]:
     return {
         "run_id": row.run_id,
+        "project_id": getattr(row, "project_id", None),
         "seed_url": row.seed_url,
         "keyword": row.keyword,
         "environment_ref": row.environment_ref,

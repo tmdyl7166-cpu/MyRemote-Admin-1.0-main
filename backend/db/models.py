@@ -588,6 +588,10 @@ class AnalysisRuns(Base):
 
     id = Column(String, primary_key=True, default=_new_uuid)
     run_id = Column(String(50), unique=True, nullable=False, index=True)
+    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属（历史数据不自动猜测，由全局管理员确认归属）
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     input_type = Column(String(20), nullable=False)  # url / domain / ip / cidr / region
     input_value = Column(String(500), nullable=False)
     environment_id = Column(String, nullable=True)
@@ -692,6 +696,10 @@ class Laboratories(Base):
 
     id = Column(String, primary_key=True, default=_new_uuid)
     laboratory_id = Column(String(50), unique=True, nullable=False, index=True)
+    # TASK-AUTH-002 / 0025：项目归属（同时可从 environment_id 推导，NULL = 待归属）
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name = Column(String, nullable=False)
     description = Column(Text, nullable=True)
     environment_id = Column(String, ForeignKey("test_environments.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -769,6 +777,10 @@ class EgressProfiles(Base):
 
     id = Column(String, primary_key=True, default=_new_uuid)
     profile_id = Column(String(50), unique=True, nullable=False, index=True)
+    # TASK-AUTH-002 / 0025：NULL = 全局出口（所有项目共用）或待归属；有值 = 该项目专属出口
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     name = Column(String(120), nullable=False)
     kind = Column(String(30), nullable=False, index=True)  # proxy / proxy_pool_api / ip_lookup / certificate
     endpoint = Column(String(500), nullable=True)
@@ -802,6 +814,10 @@ class ContentJobs(Base):
 
     id = Column(String, primary_key=True, default=_new_uuid)
     job_id = Column(String(50), unique=True, nullable=False, index=True)
+    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     mode = Column(String(20), nullable=False, index=True)  # image / keyword
     query_text = Column(String(500), nullable=True)
     scope = Column(String(500), nullable=True)
@@ -858,6 +874,10 @@ class CrawlRuns(Base):
 
     id = Column(String, primary_key=True, default=_new_uuid)
     run_id = Column(String(50), unique=True, nullable=False, index=True)
+    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     environment_id = Column(String, nullable=True)
     environment_ref = Column(String(50), nullable=True)
     seed_url = Column(String(500), nullable=False)
@@ -1062,6 +1082,10 @@ class AuditLog(Base):
     action = Column(String(80), nullable=False, index=True)
     target_type = Column(String(60), nullable=False)
     target_ref = Column(String(200), nullable=True, index=True)
+    # TASK-AUTH-002 / 0025：项目维度审计（NULL = 平台级操作，不属于任何项目）
+    campaign_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     before_json = Column(JSON, nullable=True)
     after_json = Column(JSON, nullable=True)
     result = Column(String(20), nullable=False, default="success", index=True)
@@ -1172,3 +1196,89 @@ class InfoCapabilityRecords(Base):
     created_by = Column(String, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
     updated_at = Column(DateTime, nullable=True)
+
+
+# --- 项目源码档案与静态情报（迁移 0026 / TASK-PI-001） ---
+
+class ProjectProfiles(Base):
+    """项目源码档案（1:1 挂 `test_campaigns`，迁移 0026）
+
+    设计约束（TASK-PI-001 批准范围）：
+
+    - **只增不改**：`test_campaigns` 一个字段都不动，档案独立成表，靠
+      `project_id`（UNIQUE）一对一指向项目；
+    - **只读来源**：`repo_path` 必须是本机已存在的目录；`repo_url` 只做登记与
+      来源校验，**不**由本表触发任何网络访问（远程克隆不在本轮范围）；
+    - **不落凭据**：`credential_ref` 只存凭据引用标识（指向受控凭据存储），
+      禁止写 Token / 密码 / 私钥明文，日志与 API 响应同样不回显；
+    - `profile_status`：`draft`（仅登记）/ `scanned`（至少有一次成功扫描）/
+      `pending_owner`（存在但无法判定归属或识别失败，等待人工处理）/
+      `failed`（最近一次扫描失败）。
+    """
+    __tablename__ = "project_profiles"
+    __table_args__ = (
+        UniqueConstraint("project_id", name="uq_project_profile_project"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    source_kind = Column(String(24), nullable=False, default="local_repo")
+    repo_url = Column(String(512), nullable=True)
+    repo_path = Column(String(512), nullable=True)
+    branch = Column(String(128), nullable=True)
+    commit_sha = Column(String(64), nullable=True)
+    credential_ref = Column(String(200), nullable=True)
+    tech_stack = Column(JSON, nullable=True)
+    entrypoints = Column(JSON, nullable=True)
+    build_hint = Column(String(256), nullable=True)
+    run_hint = Column(String(256), nullable=True)
+    profile_status = Column(String(24), nullable=False, default="draft", index=True)
+    pending_reason = Column(Text, nullable=True)
+    last_scan_id = Column(String(32), nullable=True)
+    last_scanned_at = Column(DateTime, nullable=True)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+class ProjectSourceScans(Base):
+    """项目源码静态扫描记录（迁移 0026）
+
+    只记录**静态读取**结果：语言构成、依赖清单、配置、入口、模块、静态风险。
+
+    明确不做（本轮范围外，且表中不留任何"待执行"字段）：
+    执行仓库脚本、安装依赖、运行用户源码、构建、测试、部署。
+
+    `status`：PENDING / RUNNING / SUCCEEDED / FAILED / BLOCKED。
+    `BLOCKED` 表示扫描前置条件不满足（如路径不存在、越界、非仓库目录），
+    这类结果同样入库并留 `error` 说明，便于项目详情页如实展示。
+    """
+    __tablename__ = "project_source_scans"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    scan_id = Column(String(32), unique=True, nullable=False, index=True)
+    trigger = Column(String(24), nullable=False, default="manual")
+    status = Column(String(16), nullable=False, default="PENDING", index=True)
+    source_path = Column(String(512), nullable=True)
+    commit_sha = Column(String(64), nullable=True)
+    branch = Column(String(128), nullable=True)
+    file_total = Column(Integer, nullable=True)
+    languages = Column(JSON, nullable=True)
+    dependencies = Column(JSON, nullable=True)
+    configs = Column(JSON, nullable=True)
+    entrypoints = Column(JSON, nullable=True)
+    modules = Column(JSON, nullable=True)
+    risks = Column(JSON, nullable=True)
+    build_hint = Column(String(256), nullable=True)
+    run_hint = Column(String(256), nullable=True)
+    evidence_id = Column(String(64), nullable=True)
+    error = Column(Text, nullable=True)
+    created_by = Column(String, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

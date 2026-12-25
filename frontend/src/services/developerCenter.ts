@@ -271,3 +271,22 @@ export function listDeveloperAudit(params: {
     })}`,
   )
 }
+
+/** GET /developer-center/project/overview —— 单项目业务监控计数（需项目读权限 + 项目成员关系） */
+export interface ProjectMonitorOverview {
+  generated_at: string
+  campaign_id: string
+  scope: string
+  counts: Record<string, number>
+  recent_events: Array<Record<string, unknown>>
+  recent_audits: Array<Record<string, unknown>>
+  data_sources: Record<string, string>
+  not_available: string[]
+  note: string
+}
+
+export function getDeveloperProjectOverview(campaignId: string): Promise<ProjectMonitorOverview> {
+  return apiRequest<ProjectMonitorOverview>(
+    `/developer-center/project/overview?campaign_id=${encodeURIComponent(campaignId)}`,
+  )
+}

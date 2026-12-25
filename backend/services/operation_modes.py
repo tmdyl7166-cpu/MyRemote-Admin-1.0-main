@@ -502,6 +502,7 @@ def laboratory_to_dict(db: Session, laboratory: Laboratories) -> Dict[str, Any]:
     return {
         "id": laboratory.id,
         "laboratory_id": laboratory.laboratory_id,
+        "project_id": getattr(laboratory, "project_id", None),
         "name": laboratory.name,
         "description": laboratory.description,
         "environment_id": laboratory.environment_id,

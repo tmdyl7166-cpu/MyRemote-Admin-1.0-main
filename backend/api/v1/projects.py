@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -13,6 +13,8 @@ from backend.core.authz import AuthzContext, NOT_FOUND_DETAIL, get_authz
 from backend.core.security import get_current_user, get_current_active_superuser
 from backend.db.base import get_db
 from backend.db.models import Users, TestCampaigns, TestTasks
+from backend.services.project_profile import git_reader
+from backend.services.project_profile import profile as profile_service
 
 router = APIRouter(prefix="/projects", tags=["projects"])
 
@@ -321,3 +323,186 @@ async def revoke_project_authorization(
     db.commit()
     db.refresh(project)
     return _project_to_dict(project)
+
+
+# --- 项目源码档案与静态情报（TASK-PI-001）---
+#
+# 权限口径（用户批准）：
+#   * 读：复用 project.read（不新增重复读权限码）；
+#   * 写：developer.center.project.manage（0026 新增，仅 superadmin）；
+#   * 项目范围：两个入口都经 ctx.ensure_project()，非全局管理员在目标项目上没有
+#     有效成员关系即 404，因此"持有全局管理码"并不能管理其他项目。
+#
+# 能力边界（写在响应里，避免前端把未实现能力显示成已实现）：
+#   本轮只做只读 Git、静态识别、静态扫描；不做 AI 推理、构建、测试执行、部署、
+#   运行/错误日志、定时任务。
+
+PROFILE_CAPABILITIES = {
+    "implemented": [
+        {"key": "source_association", "label": "项目源码关联（项目 → 仓库/目录）", "evidence": "project_profiles"},
+        {"key": "git_readonly", "label": "只读 Git 读取（分支/Commit/文件清单）", "evidence": "project_source_scans"},
+        {"key": "tech_stack_detect", "label": "静态技术栈识别（12 类）", "evidence": "project_source_scans.tech_stack"},
+        {"key": "static_scan", "label": "静态扫描（语言/依赖/配置/入口/模块/风险）", "evidence": "project_source_scans"},
+        {"key": "scan_evidence", "label": "扫描结果作为证据留存（sha256 + 文件）", "evidence": "evidence_records"},
+        {"key": "project_isolation", "label": "跨项目隔离（非成员 404）", "evidence": "backend/tests/test_project_profile.py"},
+    ],
+    "not_implemented": [
+        {"key": "ai_inference", "label": "llama.cpp / AI 模型推理接入", "status": "NOT_IMPLEMENTED"},
+        {"key": "build", "label": "真实构建（安装依赖 / 编译）", "status": "NOT_IMPLEMENTED"},
+        {"key": "test_execution", "label": "测试调度与执行", "status": "NOT_IMPLEMENTED"},
+        {"key": "deploy", "label": "部署与回滚", "status": "NOT_IMPLEMENTED"},
+        {"key": "runtime_logs", "label": "运行日志 / 错误日志收集", "status": "NOT_IMPLEMENTED"},
+        {"key": "scheduled_tasks", "label": "定时任务调度", "status": "NOT_IMPLEMENTED"},
+    ],
+}
+
+
+class ProjectProfileUpsert(BaseModel):
+    """项目源码档案写入（只保存配置与引用，不保存任何凭据明文）。"""
+
+    source_kind: Optional[str] = Field(None, description="local_repo / remote_git / archive / external_system")
+    repo_path: Optional[str] = Field(None, max_length=512, description="本地仓库绝对路径（只读扫描用）")
+    repo_url: Optional[str] = Field(None, max_length=512, description="远端仓库地址（仅登记，本轮不拉取）")
+    branch: Optional[str] = Field(None, max_length=200)
+    credential_ref: Optional[str] = Field(
+        None, max_length=120, description="凭据引用标识（如 secret 管理器中的 key 名），禁止填入明文 Token"
+    )
+    tech_stack: Optional[List[str]] = None
+    entrypoints: Optional[List[Dict[str, Any]]] = None
+    build_hint: Optional[str] = Field(None, max_length=256)
+    run_hint: Optional[str] = Field(None, max_length=256)
+
+
+class ProjectScanRequest(BaseModel):
+    path: Optional[str] = Field(None, max_length=512, description="可选：本次扫描使用的本地路径（默认取档案 repo_path）")
+    trigger: str = Field("manual", description="manual / task")
+
+
+def _validate_credential_ref(value: Optional[str]) -> Optional[str]:
+    """凭据引用只接受短标识；疑似明文令牌直接拒绝，避免把密钥写进数据库。"""
+    if value is None:
+        return None
+    text = value.strip()
+    if not text:
+        return None
+    if any(ch.isspace() for ch in text) or len(text) > 120:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="credential_ref 只能是不含空白的短引用标识，禁止填入 Token 等明文凭据",
+        )
+    return text
+
+
+@router.get("/{project_id}/profile")
+async def get_project_profile(
+    project_id: str,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """读取项目源码档案（未建立档案时 exists=false，不伪造字段）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.read")
+    profile = profile_service.get_profile(db, project.id)
+    payload = profile_service.profile_to_dict(profile, project)
+    payload["capabilities"] = PROFILE_CAPABILITIES
+    return payload
+
+
+@router.put("/{project_id}/profile")
+async def upsert_project_profile(
+    project_id: str,
+    payload: ProjectProfileUpsert,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """建立/更新项目源码档案（需要该项目上的 developer.center.project.manage）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "developer.center.project.manage")
+
+    data = payload.model_dump(exclude_unset=True)
+    if "credential_ref" in data:
+        data["credential_ref"] = _validate_credential_ref(data.get("credential_ref"))
+    if data.get("repo_path"):
+        data["repo_path"] = str(data["repo_path"]).strip()
+        try:
+            git_reader.validate_repo_path(data["repo_path"])
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"repo_path 不可用：{exc}")
+    if data.get("repo_url"):
+        data["repo_url"] = str(data["repo_url"]).strip()
+        if "://" not in data["repo_url"]:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail="repo_url 必须是完整地址（如 https://…）；本轮只登记，不拉取远端仓库",
+            )
+
+    try:
+        profile = profile_service.upsert_profile(db, project=project, payload=data, actor=current_user)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+
+    result = profile_service.profile_to_dict(profile, project)
+    result["capabilities"] = PROFILE_CAPABILITIES
+    return result
+
+
+@router.post("/{project_id}/source-scans", status_code=status.HTTP_201_CREATED)
+async def create_project_source_scan(
+    project_id: str,
+    request: Request,
+    payload: Optional[ProjectScanRequest] = None,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """对项目源码执行一次**静态**扫描（只读文件，不执行任何仓库代码）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "developer.center.project.manage")
+
+    path_override = (payload.path if payload else None) or None
+    if path_override:
+        path_override = path_override.strip()
+        try:
+            git_reader.validate_repo_path(path_override)
+        except ValueError as exc:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"扫描路径不可用：{exc}")
+
+    scan = profile_service.run_scan(
+        db,
+        project=project,
+        actor=current_user,
+        trigger=(payload.trigger if payload else "manual") or "manual",
+        path_override=path_override,
+        request=request,
+    )
+    return profile_service.scan_to_dict(scan)
+
+
+@router.get("/{project_id}/source-scans")
+async def list_project_source_scans(
+    project_id: str,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """扫描历史（列表不含明细，避免列表响应过大）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.read")
+    rows = profile_service.list_scans(db, project.id, limit=limit)
+    return {"project_id": project.id, "total": len(rows), "items": [profile_service.scan_to_dict(r, include_detail=False) for r in rows]}
+
+
+@router.get("/{project_id}/source-scans/{scan_ref}")
+async def get_project_source_scan(
+    project_id: str,
+    scan_ref: str,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """扫描明细（跨项目或不存在统一 404）。"""
+    ctx = AuthzContext(db=db, user=current_user)
+    project = ctx.ensure_project(project_id, "project.read")
+    scan = profile_service.get_scan(db, project.id, scan_ref)
+    if scan is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    return profile_service.scan_to_dict(scan)

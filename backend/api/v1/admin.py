@@ -17,6 +17,12 @@ from backend.core.authz import AuthzContext, require_superadmin
 from backend.core.security import get_current_user, hash_password, is_admin_user
 from backend.db.base import get_db
 from backend.db.models import (
+    AnalysisRuns,
+    AuditLog,
+    ContentJobs,
+    CrawlRuns,
+    EgressProfiles,
+    Laboratories,
     Permissions,
     ProjectMemberships,
     Reports,
@@ -756,3 +762,262 @@ async def remove_member(
         request=http_request,
     )
     return
+
+
+# --- 待归属数据与授权初始化清单（TASK-AUTH-002 / 0025） ------------------------
+#
+# 口径（与任务书一致）：
+# - 0025 迁移**不回填**历史数据的 project_id，历史记录一律 NULL = 待归属；
+# - 不猜、不默认归入某个项目、不删除任何记录；
+# - 归属动作只能由全局管理员显式发起（本文件的 `/admin/project-scope/assign`），
+#   每次归属写审计并保留 before/after；
+# - 授权初始化只输出清单，不自动创建 `project_memberships`（不给旧账号批量开项目）。
+
+#: 待归属清单覆盖的五组业务表
+SCOPE_RESOURCE_MODELS = {
+    "analysis_run": (AnalysisRuns, "run_id"),
+    "crawl_run": (CrawlRuns, "run_id"),
+    "content_job": (ContentJobs, "job_id"),
+    "egress_profile": (EgressProfiles, "profile_id"),
+    "laboratory": (Laboratories, "laboratory_id"),
+}
+
+
+class ScopeAssignRequest(BaseModel):
+    resource: str = Field(..., description="analysis_run / crawl_run / content_job / egress_profile / laboratory")
+    ref: str = Field(..., description="该资源的业务编号或内部 id")
+    campaign_id: str = Field(..., description="归属到的项目（内部 id 或业务编号）")
+
+
+def _scope_row_summary(resource: str, row) -> Dict[str, Any]:
+    if resource == "analysis_run":
+        return {
+            "ref": row.run_id,
+            "label": f"{row.input_type}:{row.input_value}",
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "environment_id": row.environment_id,
+            "derivable_project_hint": None,
+        }
+    if resource == "crawl_run":
+        return {
+            "ref": row.run_id,
+            "label": row.seed_url,
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "environment_id": row.environment_ref or row.environment_id,
+            "derivable_project_hint": None,
+        }
+    if resource == "content_job":
+        return {
+            "ref": row.job_id,
+            "label": f"{row.mode}:{row.query_text or row.scope or ''}",
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "environment_id": row.environment_ref or row.environment_id,
+            "derivable_project_hint": None,
+        }
+    if resource == "egress_profile":
+        return {
+            "ref": row.profile_id,
+            "label": f"{row.kind}:{row.name}",
+            "created_at": row.created_at.isoformat() if row.created_at else None,
+            "environment_id": None,
+            "derivable_project_hint": None,
+        }
+    return {
+        "ref": row.laboratory_id,
+        "label": row.name,
+        "created_at": row.created_at.isoformat() if row.created_at else None,
+        "environment_id": row.environment_id,
+        "derivable_project_hint": None,
+    }
+
+
+@router.get("/project-scope/unassigned")
+async def list_unassigned_scope(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """待归属数据清单（`project_id IS NULL`）。
+
+    每类资源单独返回计数与最近记录，同时给出"能从环境推导出的项目提示"
+    （只作为提示，不被系统自动采用；归属仍需管理员显式确认）。
+    """
+    require_superadmin(AuthzContext(db=db, user=current_user))
+
+    projects = {p.id: p for p in db.scalars(select(TestCampaigns)).all()}
+    env_project = {
+        env.id: env.project_id for env in db.scalars(select(TestEnvironments)).all()
+    }
+
+    groups: List[Dict[str, Any]] = []
+    total_unassigned = 0
+    for resource, (model, _ref_col) in SCOPE_RESOURCE_MODELS.items():
+        rows = db.scalars(
+            select(model).where(model.project_id.is_(None)).order_by(model.created_at.desc())
+        ).all()
+        items = []
+        for row in rows[:50]:
+            item = _scope_row_summary(resource, row)
+            hint_id = env_project.get(getattr(row, "environment_id", None))
+            if hint_id and hint_id in projects:
+                item["derivable_project_hint"] = {
+                    "campaign_id": hint_id,
+                    "campaign_code": projects[hint_id].campaign_id,
+                    "project_name": projects[hint_id].name,
+                    "note": "仅提示：该系统不会自动采用，需管理员显式归属",
+                }
+            items.append(item)
+        total_unassigned += len(rows)
+        groups.append(
+            {
+                "resource": resource,
+                "table": model.__tablename__,
+                "unassigned": len(rows),
+                "items": items,
+            }
+        )
+
+    return {
+        "total_unassigned": total_unassigned,
+        "groups": groups,
+        "policy": "历史数据不自动猜测归属、不归入默认项目、不删除；归属只能由全局管理员显式发起",
+    }
+
+
+@router.post("/project-scope/assign", status_code=status.HTTP_200_OK)
+async def assign_scope_owner(
+    request_body: ScopeAssignRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """把一条待归属记录显式归属到某个项目（全局管理员操作，写审计）。"""
+    require_superadmin(AuthzContext(db=db, user=current_user))
+    entry = SCOPE_RESOURCE_MODELS.get(request_body.resource)
+    if entry is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"resource 只能是 {'/'.join(SCOPE_RESOURCE_MODELS)}",
+        )
+    model, ref_col = entry
+    project = db.scalar(
+        select(TestCampaigns).where(
+            (TestCampaigns.id == request_body.campaign_id)
+            | (TestCampaigns.campaign_id == request_body.campaign_id)
+        )
+    )
+    if project is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
+    row = db.scalar(
+        select(model).where((getattr(model, ref_col) == request_body.ref) | (model.id == request_body.ref))
+    )
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="记录不存在")
+    before_project = row.project_id
+    row.project_id = project.id
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    audit_service.write_audit(
+        action="project_scope.assign",
+        target_type=request_body.resource,
+        target_ref=request_body.ref,
+        actor=current_user,
+        before={"project_id": before_project},
+        after={
+            "project_id": project.id,
+            "campaign_code": project.campaign_id,
+            "table": model.__tablename__,
+        },
+        risk="high",
+        request=http_request,
+        campaign_id=project.id,
+    )
+    return {
+        "resource": request_body.resource,
+        "ref": request_body.ref,
+        "project_id": project.id,
+        "campaign_code": project.campaign_id,
+        "previous_project_id": before_project,
+    }
+
+
+@router.get("/project-scope/handover")
+async def project_scope_handover(
+    db: Session = Depends(get_db),
+    current_user: Users = Depends(get_current_user),
+):
+    """项目成员授权初始化清单（**只输出清单，不做任何分配**）。
+
+    列出：项目清单、用户清单、现有成员关系、没有任何项目归属的账号，
+    以及按身份给出的"建议但需管理员确认"的候选关系。
+    """
+    require_superadmin(AuthzContext(db=db, user=current_user))
+
+    projects = db.scalars(select(TestCampaigns).order_by(TestCampaigns.created_at)).all()
+    users = db.scalars(select(Users).order_by(Users.username)).all()
+    memberships = db.scalars(select(ProjectMemberships)).all()
+    roles = {r.id: r for r in db.scalars(select(Roles)).all()}
+
+    member_rows = [
+        {
+            "membership_id": m.id,
+            "campaign_id": m.campaign_id,
+            "username": next((u.username for u in users if u.id == m.user_id), None),
+            "role_code": roles[m.role_id].code if m.role_id in roles else None,
+            "is_active": bool(m.is_active),
+        }
+        for m in memberships
+    ]
+    assigned_user_ids = {m.user_id for m in memberships if m.is_active}
+    unassigned_users = [
+        {
+            "user_id": u.id,
+            "username": u.username,
+            "display_name": getattr(u, "display_name", None),
+            "legacy_role": u.role,
+            "is_superuser": bool(u.is_superuser),
+            "is_active": bool(u.is_active),
+            "reason": (
+                "超级管理员是 GLOBAL 作用域，不需要项目成员关系"
+                if u.is_superuser
+                else "没有有效的项目成员关系：登录后看不到任何项目业务数据"
+            ),
+        }
+        for u in users
+        if u.id not in assigned_user_ids
+    ]
+
+    return {
+        "projects": [
+            {
+                "campaign_id": p.id,
+                "campaign_code": p.campaign_id,
+                "name": p.name,
+                "status": p.status,
+                "member_count": len([m for m in memberships if m.campaign_id == p.id and m.is_active]),
+            }
+            for p in projects
+        ],
+        "users": [
+            {
+                "user_id": u.id,
+                "username": u.username,
+                "display_name": getattr(u, "display_name", None),
+                "legacy_role": u.role,
+                "is_superuser": bool(u.is_superuser),
+                "is_active": bool(u.is_active),
+            }
+            for u in users
+        ],
+        "memberships": member_rows,
+        "users_without_project": unassigned_users,
+        "requires_admin_confirmation": [
+            {
+                "what": "为下列账号选择项目与角色",
+                "candidates": [u["username"] for u in unassigned_users if not u["is_superuser"]],
+                "how": "POST /admin/members {campaign_id, username, role_code}，每条都会写审计",
+            }
+        ],
+        "auto_assignment": False,
+        "note": "本接口只输出清单：系统不会自动给旧账号分配任何项目，也不会直接改数据库",
+    }

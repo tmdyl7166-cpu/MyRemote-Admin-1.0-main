@@ -33,7 +33,11 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     # + 信息获取能力 3 条
     # + 远程靶场 10 条（overview / targets CRUD / activate / check / checks / authorize / observer-summary）
     # 0024（TASK-AUTH-001）新增 5 个管理员 RBAC 端点：168 + 5 = 173
-    assert total == 173, f"expected 173 method-level endpoints, got {total}"
+    # 0025（TASK-AUTH-002）新增 7 条：/admin/project-scope/{unassigned,assign,handover}
+    # + /developer-center/project/{overview,activity,logs,statistics} = 173 + 7 = 180
+    # 0026（TASK-PI-001）新增 5 条：/projects/{id}/profile(GET,PUT)
+    # + /projects/{id}/source-scans(POST,GET) + /projects/{id}/source-scans/{scan_ref} = 180 + 5 = 185
+    assert total == 185, f"expected 185 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"

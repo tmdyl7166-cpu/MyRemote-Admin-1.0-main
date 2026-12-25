@@ -19,6 +19,7 @@ import {
   type TableColumnsType,
 } from 'antd'
 import { FolderAddOutlined, ProjectOutlined, ReloadOutlined, SafetyCertificateOutlined } from '@ant-design/icons'
+import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader'
 import StatCard from '../components/StatCard'
 import PanelCard from '../components/PanelCard'
@@ -246,6 +247,9 @@ export default function ProjectsPage() {
       fixed: 'right',
       render: (_, r) => (
         <Space size={4}>
+          <Link to={`/projects/${r.id}`}>
+            <Button type="link" size="small">档案</Button>
+          </Link>
           <Button type="link" size="small" onClick={() => setDetailId(r.id)}>详情</Button>
           <Button type="link" size="small" onClick={() => openEdit(r)}>编辑</Button>
           <Popconfirm

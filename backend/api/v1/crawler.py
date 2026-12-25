@@ -21,12 +21,23 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.core.security import get_current_admin_user, get_current_user
+from backend.core.authz import (
+    AuthzContext,
+    ensure_crawl_run_access,
+    ensure_environment_access,
+    get_authz,
+    resolve_write_project,
+)
+from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import CrawlRuns, TestEnvironments, Users
 from backend.services import crawler, interpret
 
 router = APIRouter(prefix="/crawler", tags=["crawler"])
+
+#: 读采集记录需要的权限码；新建采集任务需要写码（TASK-AUTH-002）
+READ_PERMISSION = "workspace.redteam.read"
+WRITE_PERMISSION = "workspace.redteam.write"
 
 CAPABILITY_GUIDE = {
     "label": "爬虫采集（页面 / 图片 / 名称线索）",
@@ -59,6 +70,7 @@ class PreviewRequest(BaseModel):
     max_depth: int = Field(1, ge=0, le=crawler.MAX_DEPTH)
     delay_ms: int = Field(crawler.DEFAULT_DELAY_MS, ge=0, le=crawler.MAX_DELAY_MS)
     respect_robots: bool = True
+    project_id: Optional[str] = Field(None, max_length=80)
 
 
 class RunRequest(PreviewRequest):
@@ -104,9 +116,10 @@ async def guide(current_user: Users = Depends(get_current_user)) -> Dict[str, An
 async def preview(
     payload: PreviewRequest,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    env = _resolve_env(db, payload.environment_id)
+    _resolve_env(db, payload.environment_id)
+    env = ensure_environment_access(ctx, payload.environment_id, permission=READ_PERMISSION)
     host = _scope_host(payload.seed_url)
     if not host:
         raise HTTPException(
@@ -164,9 +177,16 @@ async def preview(
 async def create_run(
     payload: RunRequest,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_admin_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    env = _resolve_env(db, payload.environment_id)
+    _resolve_env(db, payload.environment_id)
+    env = ensure_environment_access(ctx, payload.environment_id, permission=WRITE_PERMISSION)
+    project_id = resolve_write_project(
+        ctx,
+        payload.project_id,
+        WRITE_PERMISSION,
+        fallback_project_id=getattr(env, "project_id", None),
+    )
     seed = crawler.normalize_seed(payload.seed_url)
     if not seed:
         raise HTTPException(
@@ -182,6 +202,7 @@ async def create_run(
 
     run = CrawlRuns(
         run_id="CR-" + uuid.uuid4().hex[:10].upper(),
+        project_id=project_id,
         environment_id=env.id,
         environment_ref=env.environment_id,
         seed_url=seed,
@@ -191,7 +212,7 @@ async def create_run(
         delay_ms=limits.delay_ms,
         respect_robots=limits.respect_robots,
         status="PLANNED",
-        created_by=getattr(current_user, "username", None),
+        created_by=getattr(ctx.user, "username", None),
     )
     db.add(run)
     db.commit()
@@ -206,10 +227,17 @@ async def create_run(
 @router.get("/runs")
 async def list_runs(
     limit: int = Query(20, ge=1, le=100),
+    project_id: Optional[str] = Query(None, max_length=80),
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> List[Dict[str, Any]]:
-    rows = db.scalars(select(CrawlRuns).order_by(CrawlRuns.created_at.desc()).limit(limit)).all()
+    query = select(CrawlRuns)
+    if project_id:
+        project = ctx.ensure_project(project_id, READ_PERMISSION)
+        query = query.where(CrawlRuns.project_id == project.id)
+    else:
+        query = ctx.scope_query(query, CrawlRuns.project_id)
+    rows = db.scalars(query.order_by(CrawlRuns.created_at.desc()).limit(limit)).all()
     return [crawler.run_to_dict(row) for row in rows]
 
 
@@ -224,15 +252,17 @@ def _resolve_run(db: Session, ref: str) -> CrawlRuns:
 async def get_run(
     ref: str,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    return crawler.run_to_dict(_resolve_run(db, ref))
+    run = ensure_crawl_run_access(ctx, ref, permission=READ_PERMISSION)
+    return crawler.run_to_dict(run)
 
 
 @router.get("/runs/{ref}/interpretation")
 async def interpret_run_endpoint(
     ref: str,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    return interpret.interpret_crawl_run(crawler.run_to_dict(_resolve_run(db, ref)))
+    run = ensure_crawl_run_access(ctx, ref, permission=READ_PERMISSION)
+    return interpret.interpret_crawl_run(crawler.run_to_dict(run))

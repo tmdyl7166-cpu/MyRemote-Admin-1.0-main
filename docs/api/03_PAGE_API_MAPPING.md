@@ -2,12 +2,12 @@
 
 > 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。
 > 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。
-> 页面（有服务调用）43 个；被前端引用的接口 120 个；后端注册 173 个操作（归一化后 172 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
+> 页面（有服务调用）45 个；被前端引用的接口 134 个；后端注册 185 个操作（归一化后 184 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
 
 ## 一致性核对
 
 - 前端调用了但后端没有注册：**0 个**
-- 后端注册但前端服务层没有引用：**36 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
+- 后端注册但前端服务层没有引用：**34 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
 
 ## 页面映射
 
@@ -219,6 +219,31 @@
 | `tasks.listTaskPolicyEvaluations` | GET | `/tasks/${encodeURIComponent(taskRef)}/policy-evaluations` | **否** |
 | `tasks.listTasks` | GET | `/tasks${buildQuery({` | **否** |
 | `tasks.rejectTask` | POST | `/tasks/${encodeURIComponent(taskRef)}/reject` | **否** |
+
+### ProjectMembersPage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `admin.assignProjectMember` | POST | `/admin/members` | 是 |
+| `admin.assignScopeOwner` | POST | `/admin/project-scope/assign` | 是 |
+| `admin.getProjectScopeHandover` | GET | `/admin/project-scope/handover` | 是 |
+| `admin.listAdminRoles` | GET | `/admin/roles` | 是 |
+| `admin.listProjectMembers` | GET | `/admin/members${query}` | **否** |
+| `admin.listUnassignedScope` | GET | `/admin/project-scope/unassigned` | 是 |
+| `admin.removeProjectMember` | DELETE | `/admin/members/${encodeURIComponent(membershipId)}` | **否** |
+| `admin.setProjectMemberActive` | PATCH | `/admin/members/${encodeURIComponent(membershipId)}` | **否** |
+
+### ProjectProfilePage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `projectProfile.createProjectSourceScan` | POST | `/projects/${encodeURIComponent(projectId)}/source-scans` | **否** |
+| `projectProfile.getProjectProfile` | GET | `/projects/${encodeURIComponent(projectId)}/profile` | **否** |
+| `projectProfile.getProjectSourceScan` | GET | `/projects/${encodeURIComponent(projectId)}/source-scans/${encodeURIComponent(scanId)}` | **否** |
+| `projectProfile.listProjectSourceScans` | GET | `/projects/${encodeURIComponent(projectId)}/source-scans` | **否** |
+| `projectProfile.saveProjectProfile` | PUT | `/projects/${encodeURIComponent(projectId)}/profile` | **否** |
+| `admin.listProjectMembers` | GET | `/admin/members${query}` | **否** |
+| `developerCenter.getDeveloperProjectOverview` | GET | `/developer-center/project/overview` | 是 |
 
 ### ProjectsPage
 

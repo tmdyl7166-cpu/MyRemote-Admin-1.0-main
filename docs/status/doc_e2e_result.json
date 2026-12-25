@@ -1,0 +1,278 @@
+{
+  "head": "8bdac5b5a12879f4b04b8609ca272b62db6579c2",
+  "db_copy": "C:\\Users\\Y\\AppData\\Local\\Temp\\doc_e2e_50hdun6y\\doc_e2e.db",
+  "project": {
+    "id": "fed93d62-26af-4be0-8021-869300852694",
+    "campaign_id": "DOC-E2E-A1E406"
+  },
+  "counts": {
+    "VERIFIED": 24,
+    "FAILED": 0,
+    "NOT_AVAILABLE": 10
+  },
+  "steps": [
+    {
+      "step": "1.create_project",
+      "status": "VERIFIED",
+      "detail": "project=DOC-E2E-A1E406 id=fed93d62-26af-4be0-8021-869300852694",
+      "evidence": {},
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "2.read_project",
+      "status": "VERIFIED",
+      "detail": "项目档案字段：campaign_id, created_at, created_by, description, end_date, id, name, scope, start_date, status",
+      "evidence": {
+        "fields": [
+          "campaign_id",
+          "created_at",
+          "created_by",
+          "description",
+          "end_date",
+          "id",
+          "name",
+          "scope",
+          "start_date",
+          "status"
+        ]
+      },
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "3.register_authorization",
+      "status": "VERIFIED",
+      "detail": "HTTP 200: {\"id\":\"fed93d62-26af-4be0-8021-869300852694\",\"campaign_id\":\"DOC-E2E-A1E406\",\"name\":\"DOC 闭环项目 A1E406\",\"description\":\"TASK-DOC-001 端到端闭环探针创建（副本库）\",\"scope\":{\"purpo",
+      "evidence": {},
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "4.create_environment",
+      "status": "VERIFIED",
+      "detail": "env=ENV-61CC3C05 status=pending_check isolation_verified=False",
+      "evidence": {},
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "5.register_target",
+      "status": "VERIFIED",
+      "detail": "target=TGT-2AE397A5 address=127.0.0.1:52411",
+      "evidence": {},
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "6.environment_check",
+      "status": "VERIFIED",
+      "detail": "check.status=passed verified=True",
+      "evidence": {
+        "checks": [
+          "environment_authorization",
+          "isolation_level",
+          "environment_type",
+          "network_cidr",
+          "targets_registered",
+          "targets_dns_resolution",
+          "targets_in_network_scope",
+          "targets_reachable",
+          "isolation_verification"
+        ]
+      },
+      "at": "2026-12-25T09:32:15+00:00"
+    },
+    {
+      "step": "7.environment_recognize",
+      "status": "VERIFIED",
+      "detail": "HTTP 200: {\"environment\":{\"id\":\"c7acfe3c-2666-47cf-93ab-42a2c3bb9011\",\"environment_id\":\"ENV-61CC3C05\",\"name\":\"DOC E2E 环境 A1E406\",\"env_type\":\"container\",\"isolation_level\":\"strict\",\"project_id\":\"fed93d62-26af-4be",
+      "evidence": {},
+      "at": "2026-12-25T09:32:16+00:00"
+    },
+    {
+      "step": "8.analysis_run",
+      "status": "VERIFIED",
+      "detail": "run=RUN-93E85233B8 status=EXECUTED project_id=fed93d62-26af-4be0-8021-869300852694",
+      "evidence": {},
+      "at": "2026-12-25T09:32:17+00:00"
+    },
+    {
+      "step": "9.crawler_run",
+      "status": "VERIFIED",
+      "detail": "run=CR-888DEF7410 status=EXECUTED pages=None project_id=fed93d62-26af-4be0-8021-869300852694",
+      "evidence": {},
+      "at": "2026-12-25T09:32:18+00:00"
+    },
+    {
+      "step": "10.create_task",
+      "status": "VERIFIED",
+      "detail": "task=TASK-7EC9D10D status=PLANNED",
+      "evidence": {},
+      "at": "2026-12-25T09:32:18+00:00"
+    },
+    {
+      "step": "11.task_submit",
+      "status": "VERIFIED",
+      "detail": "HTTP 200: {\"id\":\"c8cd99e6-2904-4f11-a018-4b2f900697cd\",\"task_id\":\"TASK-7EC9D10D\",\"name\":\"DOC E2E 任务 A1E406\",\"description\":null,\"campaign_id\":\"fed93d62-26af-4be0-8021-869300852694\",\"campaign_code\":\"DOC-E2E-A1E40",
+      "evidence": {},
+      "at": "2026-12-25T09:32:18+00:00"
+    },
+    {
+      "step": "12.task_approve",
+      "status": "VERIFIED",
+      "detail": "HTTP 200: {\"id\":\"c8cd99e6-2904-4f11-a018-4b2f900697cd\",\"task_id\":\"TASK-7EC9D10D\",\"name\":\"DOC E2E 任务 A1E406\",\"description\":null,\"campaign_id\":\"fed93d62-26af-4be0-8021-869300852694\",\"campaign_code\":\"DOC-E2E-A1E40",
+      "evidence": {},
+      "at": "2026-12-25T09:32:18+00:00"
+    },
+    {
+      "step": "13.task_execute",
+      "status": "VERIFIED",
+      "detail": "HTTP 200: {\"task\":{\"id\":\"c8cd99e6-2904-4f11-a018-4b2f900697cd\",\"task_id\":\"TASK-7EC9D10D\",\"name\":\"DOC E2E 任务 A1E406\",\"description\":null,\"campaign_id\":\"fed93d62-26af-4be0-8021-869300852694\",\"campaign_code\":\"DOC-E",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "14.task_result",
+      "status": "VERIFIED",
+      "detail": "executed=True status=None",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "15.create_report",
+      "status": "VERIFIED",
+      "detail": "report=RPT-0D5D072879 integrity=None",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "16.report_download",
+      "status": "VERIFIED",
+      "detail": "HTTP 200 bytes=3006",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "17.evidence_list",
+      "status": "VERIFIED",
+      "detail": "evidence items=2",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "18.task_events",
+      "status": "VERIFIED",
+      "detail": "events=13",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "20.assign_member",
+      "status": "VERIFIED",
+      "detail": "membership=a7e0716c-daf7-4e89-bf57-f707cca131ba role=redteam",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "21.member_scope_list",
+      "status": "VERIFIED",
+      "detail": "visible=1 own_project_visible=True",
+      "evidence": {},
+      "at": "2026-12-25T09:32:19+00:00"
+    },
+    {
+      "step": "22.cross_project_read",
+      "status": "VERIFIED",
+      "detail": "HTTP 404: {\"detail\":\"对象不存在或无权访问\"}",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "22b.cross_project_filter",
+      "status": "VERIFIED",
+      "detail": "HTTP 404: {\"detail\":\"对象不存在或无权访问\"}",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "23.doc_project_overview",
+      "status": "VERIFIED",
+      "detail": "counts={\"tasks\": 1, \"task_executions\": 1, \"task_events\": 9, \"evidence\": 2, \"reports\": 1, \"analysis_runs\": 1, \"crawl_runs\": 1, \"content_jobs\": 0}",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "24.deactivate_member",
+      "status": "VERIFIED",
+      "detail": "patch=200 member_projects_http=403 member_visible_projects=None",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "25.git_repository.关联 Git 仓库 / 识别当前 Commit",
+      "status": "NOT_AVAILABLE",
+      "detail": "项目表无 repository/commit 字段，全仓无 git 读取服务（仅工具探测用 shutil.which('git')）",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "26.tech_stack_scan.源码目录与技术栈识别",
+      "status": "NOT_AVAILABLE",
+      "detail": "无源码根目录配置、无扫描服务、无对应表",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "27.model_service.llama.cpp / OpenAI 兼容模型服务连接与健康检查",
+      "status": "NOT_AVAILABLE",
+      "detail": "后端全仓无 llama/openai/ollama 代码；Settings 页只有 disabled 占位",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "28.model_invoke.模型调用与请求响应日志",
+      "status": "NOT_AVAILABLE",
+      "detail": "无 Provider 接入、无 llm 调用表，DOC 里 llm_call_records 明确 NOT_IMPLEMENTED",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "29.build_jobs.构建任务（构建记录/状态）",
+      "status": "NOT_AVAILABLE",
+      "detail": "无 build_jobs 表与接口",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "30.test_jobs.平台自测调度任务",
+      "status": "NOT_AVAILABLE",
+      "detail": "无 test_jobs 表与调度器",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "31.deploy_management.部署配置 / 发布记录 / 回滚状态",
+      "status": "NOT_AVAILABLE",
+      "detail": "仅 migrate verify/upgrade 脚本，无部署表与接口",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "32.runtime_logs.进程/容器运行日志采集",
+      "status": "NOT_AVAILABLE",
+      "detail": "无日志采集通道与 runtime_logs 表",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "33.error_logs.异常聚合日志",
+      "status": "NOT_AVAILABLE",
+      "detail": "无异常聚合表与接口",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    },
+    {
+      "step": "34.scheduler.定时/事件触发任务调度",
+      "status": "NOT_AVAILABLE",
+      "detail": "无调度器实现（全仓无 apscheduler/cron 实现）",
+      "evidence": {},
+      "at": "2026-12-25T09:32:20+00:00"
+    }
+  ]
+}

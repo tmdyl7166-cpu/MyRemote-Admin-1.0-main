@@ -272,6 +272,7 @@ class AuthzContext:
                 result="failure",
                 risk="medium",
                 request=self.request,
+                campaign_id=campaign_id or None,
             )
         except Exception:  # noqa: BLE001 - 审计失败不能把 403/404 变成 500
             pass
@@ -476,3 +477,144 @@ def environment_ids_of(ctx: AuthzContext) -> Optional[Set[str]]:
 def require_superadmin(ctx: AuthzContext) -> None:
     if not ctx.is_superadmin:
         raise _deny_403("需要超级管理员权限")
+
+
+# --- 五组业务模块（TASK-AUTH-002 / 0025）-----------------------------------
+#
+# /analysis、/crawler、/content、/egress、/laboratories 在 0025 之前没有项目维度。
+# 这里统一提供「对象 → 项目」解析与「项目范围 → SQL 条件」两件事，路由不再各写一套。
+#
+# `project_id IS NULL` 一律表示**待归属**：项目成员看不到（他无权访问任何项目），
+# 只有全局管理员能在「待归属」清单里看到并显式归属，避免历史数据被自动塞进默认项目。
+
+
+def campaign_of_analysis_run(run) -> Optional[str]:
+    return run.project_id
+
+
+def campaign_of_crawl_run(run) -> Optional[str]:
+    return run.project_id
+
+
+def campaign_of_content_job(job) -> Optional[str]:
+    return job.project_id
+
+
+def campaign_of_egress_profile(profile) -> Optional[str]:
+    return profile.project_id
+
+
+def campaign_of_laboratory(db: Session, laboratory) -> Optional[str]:
+    """实验室 → 项目：优先看自己的列，缺失时经 environment_id 推导（不改数据）。"""
+    if laboratory.project_id:
+        return laboratory.project_id
+    if laboratory.environment_id:
+        env = db.get(TestEnvironments, laboratory.environment_id)
+        if env is not None:
+            return env.project_id
+    return None
+
+
+def _ensure_row_access(ctx: AuthzContext, row, campaign_id: Optional[str], permission: str):
+    """对象级检查：不属于任何项目（待归属）时只对全局管理员开放。"""
+    if campaign_id is None:
+        if not ctx.is_global_admin:
+            ctx.audit_denial(permission=permission, campaign_id=None)
+            raise _deny_404()
+    elif not ctx.can_access_campaign(campaign_id):
+        ctx.audit_denial(permission=permission, campaign_id=campaign_id)
+        raise _deny_404()
+    if permission:
+        ctx.require(permission, campaign_id)
+    return row
+
+
+def ensure_analysis_run_access(ctx: AuthzContext, run_ref: str, permission: str = "workspace.redteam.read"):
+    from backend.db.models import AnalysisRuns
+
+    run = ctx.db.scalar(
+        select(AnalysisRuns).where((AnalysisRuns.run_id == run_ref) | (AnalysisRuns.id == run_ref))
+    )
+    if run is None:
+        raise _deny_404()
+    return _ensure_row_access(ctx, run, campaign_of_analysis_run(run), permission)
+
+
+def ensure_crawl_run_access(ctx: AuthzContext, run_ref: str, permission: str = "workspace.redteam.read"):
+    from backend.db.models import CrawlRuns
+
+    run = ctx.db.scalar(
+        select(CrawlRuns).where((CrawlRuns.run_id == run_ref) | (CrawlRuns.id == run_ref))
+    )
+    if run is None:
+        raise _deny_404()
+    return _ensure_row_access(ctx, run, campaign_of_crawl_run(run), permission)
+
+
+def ensure_content_job_access(ctx: AuthzContext, job_ref: str, permission: str = "workspace.redteam.read"):
+    from backend.db.models import ContentJobs
+
+    job = ctx.db.scalar(
+        select(ContentJobs).where((ContentJobs.job_id == job_ref) | (ContentJobs.id == job_ref))
+    )
+    if job is None:
+        raise _deny_404()
+    return _ensure_row_access(ctx, job, campaign_of_content_job(job), permission)
+
+
+def ensure_egress_profile_access(
+    ctx: AuthzContext, profile_ref: str, permission: str = "tool.read"
+):
+    from backend.db.models import EgressProfiles
+
+    profile = ctx.db.scalar(
+        select(EgressProfiles).where(
+            (EgressProfiles.profile_id == profile_ref) | (EgressProfiles.id == profile_ref)
+        )
+    )
+    if profile is None:
+        raise _deny_404()
+    return _ensure_row_access(ctx, profile, campaign_of_egress_profile(profile), permission)
+
+
+def ensure_laboratory_access(ctx: AuthzContext, lab_ref: str, permission: str = "range.read"):
+    from backend.db.models import Laboratories
+
+    lab = ctx.db.scalar(
+        select(Laboratories).where(
+            (Laboratories.laboratory_id == lab_ref) | (Laboratories.id == lab_ref)
+        )
+    )
+    if lab is None:
+        raise _deny_404()
+    return _ensure_row_access(ctx, lab, campaign_of_laboratory(ctx.db, lab), permission)
+
+
+def resolve_write_project(
+    ctx: AuthzContext,
+    project_ref: Optional[str],
+    permission: str,
+    *,
+    fallback_project_id: Optional[str] = None,
+) -> Optional[str]:
+    """写入时的项目归属判定（五组模块共用）。
+
+    - 显式给了项目：必须是成员且具备该权限码，否则统一 404（不泄露项目是否存在）。
+    - 没给项目、但能从关联对象推导（如环境自带 project_id）：用推导值，仍要做成员校验。
+    - 都没有：全局管理员可以写入「待归属」（project_id = NULL，稍后显式归属）；
+      项目成员不允许，返回 422 说明必须指定项目 —— 否则他建完自己都看不见。
+    """
+    ref = (project_ref or "").strip() or (fallback_project_id or "").strip() or None
+    if ref:
+        project = ctx.ensure_project(ref, permission)
+        return project.id
+    if ctx.is_global_admin:
+        return None
+    ctx.audit_denial(permission=permission, campaign_id=None, detail="写入未指定项目")
+    from fastapi import HTTPException
+
+    raise HTTPException(
+        status_code=422,
+        detail="必须指定项目（project_id）：项目成员不能创建不属于任何项目的数据",
+    )
+

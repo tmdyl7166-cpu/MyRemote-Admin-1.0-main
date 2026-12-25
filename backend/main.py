@@ -173,6 +173,15 @@ RBAC_WRITE_PREFIXES = (
     "/api/v1/platform",
     "/api/v1/admin/members",
     "/api/v1/admin/roles",
+    # TASK-AUTH-002：五组业务模块与待归属归属接口已接入项目级鉴权，
+    # 不能再被旧闸门以"尚未接入"为由拦下（否则项目成员永远写不了自己项目的数据）。
+    "/api/v1/analysis",
+    "/api/v1/crawler",
+    "/api/v1/content",
+    "/api/v1/egress",
+    "/api/v1/laboratories",
+    "/api/v1/operation-modes",
+    "/api/v1/admin/project-scope",
 )
 
 

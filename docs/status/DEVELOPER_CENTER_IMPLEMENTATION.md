@@ -827,3 +827,61 @@ $env:PYTHONPATH="."
 - 两者都复用控制中心已有的鉴权、审计与请求观测基础设施，未新建服务、未新建表、未新增迁移。
 
 详细证据与未做项见 `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md`。
+
+## 17. TASK-AUTH-002：开发中心权限联动（2026-12-25 第六批）
+
+### 17.1 权限模型：从"管理员"改为"全局 + 项目"两层
+
+| 层 | 权限码 | 语义 | 谁能拿到 |
+|---|---|---|---|
+| 全局系统监控 | `developer.center.read` | 端点清单、模块统计、全量调用记录、全量审计、启动扫描 | `superadmin`（46 码全集） |
+| 项目业务监控 | `developer.center.project.read` | 只看自己可访问项目内的活动 / 日志 / 统计 / 审计 | `superadmin` + `redteam` / `blueteam` / `observer`（各 1 个只读码） |
+
+- 本轮 `rbac_catalog` 权限码 44 → **46**，`role_permissions` 88 → **93**（redteam 19 / blueteam 14 / observer 14）；
+- 所有开发中心端点从 `get_current_admin_user` 改为 `get_authz` + `AuthzContext`，`actor=ctx.user`，不再使用旧的 `current_user` 旁路；
+- **没有第二套项目权限机制**：项目可见范围一律来自 `AuthzContext.campaign_ids`（`resolve_identity()` 已算好，含"停用成员立即失效"语义）。
+
+### 17.2 端点矩阵（本轮后 11 条）
+
+| 端点 | 权限 | 项目过滤 |
+|---|---|---|
+| `GET /developer-center/overview` | `developer.center.read` | 全局计数（系统级） |
+| `GET /developer-center/endpoints` | 同上 | 无（端点注册表是系统级） |
+| `GET /developer-center/endpoints/{identity}` | 同上 | 无 |
+| `POST /developer-center/endpoints/scan` | 同上 | 无（进程内锁，写 `audit_log`） |
+| `GET /developer-center/modules` | 同上 | 无 |
+| `GET /developer-center/calls` | 同上 | 无（全局调用观测） |
+| `GET /developer-center/audit` | 全局码 → `scope=system`；否则 `developer.center.project.read` → `scope=project` | 项目分支强制 `AuditLog.campaign_id.in_(可访问项目)` |
+| `GET /developer-center/project/overview` | `developer.center.project.read` | **必需** `campaign_id`（成员 1 项目自动定位） |
+| `GET /developer-center/project/activity` | 同上 | 同上 |
+| `GET /developer-center/project/logs` | 同上 | 同上 |
+| `GET /developer-center/project/statistics` | 同上 | 同上 |
+
+`_require_project_scope(authz, campaign_id)` 的判定顺序：全局管理员不传 → **422**（要求显式指定，避免拿"全局数字"冒充项目数字）；成员 0 个项目 → **404**；成员 1 个项目且未传 → 自动定位；成员多个项目未传 → **422** 且返回 `accessible` 列表供前端选择；显式传了但不是自己项目 → **404**（不泄露项目是否存在）。
+
+### 17.3 项目业务监控的真实数据源
+
+`GET /project/overview` 的 11 类计数全部来自真实表，并附 `data_sources` 供核对：
+
+| 计数 | 数据源 |
+|---|---|
+| tasks / environments / targets | `test_tasks` / `test_environments` / `range_targets`（按 `campaign_id`） |
+| analysis_runs / crawl_runs / content_jobs / egress_profiles / labs | 五组模块表（`project_id`） |
+| task_events / documents / credentials | `task_events`→task 所属项目 / `documents` / `credentials` |
+| lab_devices | `lab_devices.environment_id → test_environments.project_id`（该表**没有** `project_id`，本轮修正过的真实缺陷） |
+
+`/project/logs` 用 `task_events` 作数据源（`severity=all|error|info`）；`/project/statistics` 输出任务状态分布、执行结果分布、事件分类、按天趋势、审计动作 top。**没有任何一条返回编造数字**：表里没有就返回 0 并在 `not_available` 里说明。
+
+### 17.4 仍然未实现（如实保留 `NOT_IMPLEMENTED`）
+
+`source_analysis`（项目源码分析）、`project_intelligence`（项目情报）、`llm_call_records`（LLM 调用记录）、`build_jobs`、`test_jobs`、`deploy_jobs`、`runtime_logs`、`error_logs` —— 仓库中**没有对应表、没有对应接口**，`GET /developer-center/overview` 的 `NOT_IMPLEMENTED` 列表与前端页面继续按"未实现"展示，本轮没有为此新增任何假端点或假表。
+
+### 17.5 前端
+
+开发中心页面（`/developer-center`）本轮**未改动**：它的 7 个全局 Tab 对没有 `developer.center.read` 的账号会自然收到 403，页面按既有错误处理展示后端真实文案。项目成员与角色管理的界面挂在 `/access-control/members`（见 `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` §11.7），没有塞进开发中心，避免把"系统监控"和"人员授权"混成一个模块。
+
+### 17.6 验证
+
+- 专项 `backend/tests/test_project_scope_extensions.py`：DOC 相关 4 条（项目日志隔离 / 项目统计隔离 / 审计双模 / 全局端点对项目角色 403）+ 多项目必传 `campaign_id` 1 条；
+- 既有 `backend/tests/test_developer_center.py` 14 条按新权限口径同步（端点基线 173 → 180）后全绿；
+- 真实库探针：`GET /developer-center/audit?action=member` → 200；`operator` / `observer` 旧账号访问全局端点 → 403。

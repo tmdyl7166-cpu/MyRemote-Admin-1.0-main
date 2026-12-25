@@ -213,25 +213,48 @@ def ip_lookup(db: Session, proxy_profile: Optional[EgressProfiles]) -> Dict[str,
 # --------------------------------------------------------------------------- 查询 / 校验
 
 
-def active_profile(db: Session, kind: str) -> Optional[EgressProfiles]:
+def active_profile(db: Session, kind: str, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
+    """取当前生效的某类出口配置。
+
+    `project_id` 为 None 时保持迁移前的行为（全局唯一启用项），
+    这样爬虫/内容匹配这些没有项目上下文的执行链路不受影响；
+    传入 project_id 时优先该项目自己的出口，找不到再回落到全局出口。
+    """
+    if project_id is None:
+        return db.scalar(
+            select(EgressProfiles).where(
+                EgressProfiles.kind == kind, EgressProfiles.is_active.is_(True)
+            )
+        )
+    scoped = db.scalar(
+        select(EgressProfiles).where(
+            EgressProfiles.kind == kind,
+            EgressProfiles.is_active.is_(True),
+            EgressProfiles.project_id == project_id,
+        )
+    )
+    if scoped is not None:
+        return scoped
     return db.scalar(
         select(EgressProfiles).where(
-            EgressProfiles.kind == kind, EgressProfiles.is_active.is_(True)
+            EgressProfiles.kind == kind,
+            EgressProfiles.is_active.is_(True),
+            EgressProfiles.project_id.is_(None),
         )
     )
 
 
-def active_proxy(db: Session) -> Optional[EgressProfiles]:
-    return active_profile(db, "proxy")
+def active_proxy(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
+    return active_profile(db, "proxy", project_id)
 
 
-def active_certificate(db: Session) -> Optional[EgressProfiles]:
-    return active_profile(db, "certificate")
+def active_certificate(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
+    return active_profile(db, "certificate", project_id)
 
 
-def effective_egress(db: Session) -> Optional[EgressProfiles]:
+def effective_egress(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
     """实际参与请求的配置：代理优先（证书配置同时随代理生效）。"""
-    return active_proxy(db) or active_certificate(db)
+    return active_proxy(db, project_id) or active_certificate(db, project_id)
 
 
 def validate_endpoint(kind: str, endpoint: Optional[str]) -> None:
@@ -256,6 +279,7 @@ def profile_to_dict(row: EgressProfiles) -> Dict[str, Any]:
     """给前端的视图：不含任何密钥，endpoint 去掉 userinfo。"""
     return {
         "profile_id": row.profile_id,
+        "project_id": row.project_id,
         "name": row.name,
         "kind": row.kind,
         "kind_label": KIND_LABELS.get(row.kind, row.kind),
@@ -360,12 +384,19 @@ def test_profile(db: Session, row: EgressProfiles, target_url: str) -> Dict[str,
 
 
 def deactivate_others(db: Session, row: EgressProfiles) -> None:
-    """同 kind 只保留一个启用项。"""
-    others = db.scalars(
-        select(EgressProfiles).where(
-            EgressProfiles.kind == row.kind, EgressProfiles.id != row.id
-        )
-    ).all()
+    """同一个作用域（全局或同一个项目）内同 kind 只保留一个启用项。
+
+    项目专属出口不会互相抢全局出口：把 A 项目的代理设为生效，
+    不会关掉 B 项目的代理，也不会关掉全局代理。
+    """
+    query = select(EgressProfiles).where(
+        EgressProfiles.kind == row.kind, EgressProfiles.id != row.id
+    )
+    if row.project_id is None:
+        query = query.where(EgressProfiles.project_id.is_(None))
+    else:
+        query = query.where(EgressProfiles.project_id == row.project_id)
+    others = db.scalars(query).all()
     for other in others:
         if other.is_active:
             other.is_active = False
@@ -373,8 +404,20 @@ def deactivate_others(db: Session, row: EgressProfiles) -> None:
     db.commit()
 
 
-def summary(db: Session) -> Dict[str, Any]:
-    rows = db.scalars(select(EgressProfiles)).all()
+def summary(db: Session, project_ids: Optional[Iterable[str]] = None) -> Dict[str, Any]:
+    """出口配置统计。
+
+    `project_ids=None` 时统计全部（全局管理员视角）；
+    否则只统计这些项目 + 全局公共配置，用于项目成员看到的真实数量。
+    """
+    query = select(EgressProfiles)
+    if project_ids is not None:
+        ids = list(project_ids)
+        allowed = EgressProfiles.project_id.is_(None)
+        if ids:
+            allowed = allowed | EgressProfiles.project_id.in_(ids)
+        query = query.where(allowed)
+    rows = db.scalars(query).all()
     proxy = active_proxy(db)
     cert = active_certificate(db)
     ip_row = active_profile(db, "ip_lookup")

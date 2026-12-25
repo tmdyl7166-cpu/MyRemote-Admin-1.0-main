@@ -1,0 +1,57 @@
+ M backend/api/v1/admin.py
+ M backend/api/v1/analysis.py
+ M backend/api/v1/content_match.py
+ M backend/api/v1/crawler.py
+ M backend/api/v1/developer_center.py
+ M backend/api/v1/egress.py
+ M backend/api/v1/operation_modes.py
+ M backend/core/authz.py
+ M backend/core/rbac_catalog.py
+ M backend/db/models.py
+ M backend/developer_center/security/audit.py
+ M backend/main.py
+ M backend/services/content_match.py
+ M backend/services/crawler/engine.py
+ M backend/services/egress.py
+ M backend/services/operation_modes.py
+ M backend/services/plan_analysis.py
+ M backend/tests/test_authz_rbac_isolation.py
+ M backend/tests/test_developer_center.py
+ M backend/tests/test_migrations.py
+ M docs/api/02_API_INTERFACE_CATALOG.md
+ M docs/api/03_PAGE_API_MAPPING.md
+ M docs/api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md
+ M docs/api/api_inventory_snapshot.json
+ M docs/architecture/DATABASE_SCHEMA.md
+ M docs/status/CURRENT_PROJECT_STATE.md
+ M docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md
+ M docs/status/FEATURE_ACCEPTANCE_MATRIX.md
+ M docs/status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md
+ M frontend/src/config/navigation.tsx
+ M frontend/src/router/index.tsx
+ M frontend/src/services/admin.ts
+?? backend/alembic/versions/0025_project_scope_extensions.py
+?? backend/tests/test_project_scope_extensions.py
+?? docs/status/DOC_CURRENT_IMPLEMENTATION_AUDIT.md
+?? docs/status/DOC_END_TO_END_TEST_REPORT.md
+?? docs/status/DOC_INTEGRATION_GAP_REPORT.md
+?? docs/status/DOC_MISSING_FEATURES.md
+?? docs/status/DOC_MODULE_REUSE_MATRIX.md
+?? docs/status/TASK-AUTH-002_IMPLEMENTATION_REPORT.md
+?? docs/status/TASK-AUTH-002_working_tree.diff
+?? docs/status/TASK-DOC-001_IMPLEMENTATION_REPORT.md
+?? docs/status/TASK-DOC-001_untracked_list.txt
+?? docs/status/TASK-DOC-001_working_tree.diff
+?? docs/status/TASK-PI-001_IMPLEMENTATION_PLAN.md
+?? docs/status/doc_audit_facts.json
+?? docs/status/doc_e2e_result.json
+?? frontend/src/pages/ProjectMembersPage.tsx
+?? frontend/src/test/projectMembers.test.tsx
+?? scripts/audit/count_tables.py
+?? scripts/audit/doc_capability_audit.py
+?? scripts/audit/doc_e2e_closure.py
+?? scripts/audit/probe_0025_migration.py
+?? scripts/audit/probe_members_api.py
+?? scripts/audit/run_vitest_serial.ps1
+?? "\347\272\242\346\226\271\345\256\236\346\227\266\345\206\205\345\256\271\345\221\210\347\216\260\347\263\273\347\273\237md"
+?? "\351\241\271\347\233\256\346\234\200\347\273\210\346\225\210\346\236\234\345\205\250\350\257\264\346\230\216.md"

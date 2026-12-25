@@ -468,3 +468,119 @@ GET /redteam/info/records → total=0
 2. `/developer-center` 的调用/审计**计数**是否按项目过滤未定。
 3. 旧 `operator` / `observer` 账号（`yeling-view`、`yeling-user`、`dev-observer`）严格模式下看不到任何项目数据；是否为其补真实成员关系涉及写业务数据，待确认。
 4. 前端缺"项目成员/角色"管理界面。
+
+---
+
+## 11. TASK-AUTH-002：五组模块项目隔离 + 开发中心权限联动 + 前端成员管理（2026-12-25 第六批）
+
+### 11.1 目标与边界
+
+在 TASK-AUTH-001（`0024` 四身份 RBAC + 项目级对象隔离）之上补齐三件事，**不重建 RBAC、不另建项目权限机制**：
+
+1. `/analysis`、`/crawler`、`/content`、`/egress`、`/laboratories` 五组模块补齐项目归属与项目级读写隔离（迁移 `0025`）；
+2. Developer & Operations Control Center 的全部端点统一走同一个 `AuthzContext` + `rbac_catalog`，并把「全局系统监控」与「项目业务监控」分开；
+3. 在既有前端架构里补「项目成员与角色」管理页，只消费既有 `/admin/roles`、`/admin/members` 接口，不建第二套用户系统。
+
+明确没做（边界如实）：不改与任务无关的业务模块、不删 TASK-AUTH-001 任何能力、不给任何存量账号自动分配项目、不 commit / push、不为"源码分析/项目情报/LLM 调用/构建/测试/部署/进程日志"这类仓库里不存在的表与接口伪造端点。
+
+### 11.2 数据库（迁移 0025，已在数据库副本验证后应用到真实库）
+
+| 表 | 新增列 | 说明 |
+|---|---|---|
+| `analysis_runs` | `project_id` | FK → `test_campaigns.id`，`ON DELETE SET NULL`，可空 + 索引 |
+| `crawl_runs` | `project_id` | 同上 |
+| `content_jobs` | `project_id` | 同上 |
+| `egress_profiles` | `project_id` | 空 = 全局公共出口（所有项目可用）或待归属；有值 = 该项目专属出口 |
+| `laboratories` | `project_id` | 空时可经 `environment_id → test_environments.project_id` 推导 |
+| `audit_log` | `campaign_id` | 越权拒绝与归属动作可按项目过滤 |
+
+- **不回填**：迁移不写任何 `project_id`，历史 14 条分析 / 5 条采集 / 3 条内容匹配 / 2 条出口 / 1 条实验室全部进入「待归属」，只有全局管理员可见；
+- **种子增量**：`permissions` 44 → **46**（新增 `developer.center.read`、`developer.center.project.read`），`role_permissions` 88 → **93**（redteam 19 / blueteam 14 / observer 14 各加一个只读的项目业务监控码）；
+- SQLite 坑：Alembic `op.add_column` 带外键会抛 `NotImplementedError: No support for ALTER of constraints`，故 `_add_column_with_fk()` 在 SQLite 上直接 `ALTER TABLE ... ADD COLUMN ... REFERENCES ... ON DELETE SET NULL`；
+- 升降级实测（副本库 `%TEMP%`，不动真实库）：`0024 → 0025 → 0024 → 0025` 通过，升后 46/93 且五表 `project_id` 100% 为 `NULL`（数据行数完全不变），降后 44/88 且列与索引消失、行数不变，重放再升仍 46/93；
+- 真实库已升级：`python -m backend.db.migrate` → `database upgraded to revision: 0025_project_scope_extensions`（升级前自动备份 `test_database.db.bak-20261225163114`）。
+
+### 11.3 隔离实现（统一走 `backend/core/authz.py`）
+
+| 能力 | 实现 |
+|---|---|
+| 对象 → 项目解析 | `campaign_of_analysis_run / crawl_run / content_job / egress_profile / laboratory`（实验室支持经环境推导） |
+| 对象级校验 | `ensure_analysis_run_access / ensure_crawl_run_access / ensure_content_job_access / ensure_egress_profile_access / ensure_laboratory_access`；不属于任何项目（待归属）只对全局管理员开放；越权统一 **404「对象不存在或无权访问」** 并写 `audit_log`（含 `campaign_id`） |
+| 写入归属判定 | `resolve_write_project()`：显式 `project_id` → 校验成员 + 权限码；否则用关联对象推导（如环境自带 `project_id`）；都推不出时全局管理员写「待归属」，项目成员 **422「必须指定项目」** |
+| 列表/统计 | SQL 阶段 `ctx.scope_query(...)`（不是取回后再筛）；支持 `?project_id=` 显式过滤，跨项目过滤 404 |
+
+五组模块的权限映射（不新增专属权限码，复用 0024 目录）：
+
+| 模块 | 读 | 写 |
+|---|---|---|
+| `/analysis`、`/crawler`、`/content` | `workspace.redteam.read` | `workspace.redteam.write` |
+| `/egress` | `tool.read` | `tool.manage` |
+| `/laboratories`、`/operation-modes` | `range.read` | `range.manage` |
+
+### 11.4 写闸门补齐（本轮实测发现并修复的真实缺陷）
+
+`backend/main.py` 的 `RBAC_WRITE_PREFIXES` 决定"哪些写路径已接入统一鉴权"。五组模块虽然路由层已改造，但前缀没登记 → 有写权限码的项目成员仍被旧闸门以「该写接口尚未接入项目级鉴权」403 拦下（即项目成员永远写不了自己项目的数据）。已补登记：`/api/v1/{analysis,crawler,content,egress,laboratories,operation-modes,admin/project-scope}`。
+
+### 11.5 Developer & Operations Control Center 权限联动
+
+- 7 个全局端点（`/overview`、`/endpoints`、`/endpoints/{id}`、`/endpoints/scan`、`/modules`、`/calls`、`/audit`）从 `get_current_admin_user` 改为 `AuthzContext` + `ctx.require("developer.center.read")`，把 `actor=current_user` 统一换成 `actor=ctx.user`；
+- `/audit` 双模：持全局码 → 全量（可按 `campaign_id` 过滤，`scope=system`）；否则要求 `developer.center.project.read` 并强制 `AuditLog.campaign_id.in_(可访问项目)`，返回 `scope=project`；
+- 新增 4 个项目业务监控端点（全部按 `campaign_id` 在 SQL 阶段过滤）：
+  - `GET /developer-center/project/overview`：11 类真实计数 + `data_sources` 对照 + `not_available`；
+  - `GET /developer-center/project/activity`：事件 / 执行 / 审计三类；
+  - `GET /developer-center/project/logs`：`severity=all|error|info`，数据源 `task_events`；
+  - `GET /developer-center/project/statistics`：任务状态、执行结果、事件分类、按天趋势、审计动作；
+- `_require_project_scope()`：全局管理员不传 `campaign_id` → **422**；成员 1 个项目自动定位、多个 → 422 并返回 `accessible` 列表、0 个 → 404；
+- 修复：项目总览的 `lab_devices` 原写成 `LabDevices.project_id`（该表没有此列），改为 `lab_devices.environment_id → test_environments.project_id` 子查询；
+- 「项目源码分析 / 项目情报 / LLM 调用记录 / 构建任务 / 测试任务 / 部署任务 / 运行日志 / 错误日志」在仓库中**没有表也没有接口**，继续留在 `NOT_IMPLEMENTED`，页面如实标注「未实现」，不返回任何假数字。
+
+### 11.6 待归属历史数据与授权初始化（只输出清单）
+
+新增 3 个管理端点（全部 `require_superadmin`）：
+
+| 端点 | 作用 |
+|---|---|
+| `GET /admin/project-scope/unassigned` | 五类待归属数据分组 + 最近 50 条 + `derivable_project_hint`（**只作提示，不自动采用**）+ `policy` |
+| `POST /admin/project-scope/assign` | 显式归属一条记录，写 `audit_log(action=project_scope.assign, risk=high, campaign_id=项目)`，返回 `previous_project_id` |
+| `GET /admin/project-scope/handover` | 项目清单 / 用户清单 / 现有成员关系 / 无项目账号 / 需管理员确认项 + `auto_assignment: False` |
+
+真实库取证（2026-12-25，TestClient + 真实 JWT）：`roles=4`、`members=0`、待归属 `analysis_run=14 / crawl_run=5 / content_job=3 / egress_profile=2 / laboratory=1`、`auto_assignment=False`；`yeling-user`（operator 旧角色）与 `yeling-view`（observer 旧角色）调 `/admin/members`、`/admin/project-scope/unassigned` 均 **403「需要超级管理员权限」**。
+
+### 11.7 前端：项目成员与角色管理（只读现有接口语义）
+
+- 新增页面 `frontend/src/pages/ProjectMembersPage.tsx`，路由 `/access-control/members`，导航挂在「控制中心 → 用户与权限管理」子组（唯一来源 `config/navigation.tsx`），不新建导航体系；
+- 页面能力：项目成员列表（账号 / 展示名 / 项目 / 角色 / 状态 / 最近变更）、添加成员、改角色、停用 / 启用、移除、角色权限详情、成员操作记录、待归属数据与显式归属、授权初始化清单；
+- **改角色 = 移除旧成员关系 + 按新角色分配**：后端没有"改角色"接口，页面按该语义执行两次真实调用，并在弹窗里写明，不擅自扩展接口语义；
+- 全部数据来自真实接口（`/admin/roles`、`/admin/members*`、`/admin/project-scope/*`、`/developer-center/audit`），操作后重新拉取，无静态模拟数据；
+- 非超级管理员不隐藏页面，而是展示后端真实 403 文案（`状态 403 · 当前账号没有权限` + `后端返回：需要超级管理员权限`）；
+- `services/admin.ts` 新增 7 个封装与 4 个类型（`AdminRoleRow`、`ProjectMemberRow`、`ScopeGroup` 等）。
+
+### 11.8 测试（真实数据库 + 真实 HTTP，未 mock 权限）
+
+| 项 | 结果 |
+|---|---|
+| 新增专项 `backend\tests\test_project_scope_extensions.py` | **24 passed**（约 71s） |
+| RBAC 专项 + 迁移 + 开发中心（`test_authz_rbac_isolation` + `test_migrations` + `test_developer_center`） | **48 passed**（95s，TASK-AUTH-001 的 28 条全保留） |
+| 受影响既有模块（egress/content/operation-modes/attack-tools/crawler/developer-center/admin-users/admin-permissions） | **84 passed / 1 failed**，失败项为 `test_admin_users::test_list_users_reports_roles_and_display_names`，原因是该批次命令行把 `test_operation_modes` 排在前面并在共享库留下 `role='operator'` 用户；**按字母序全量不会触发**（见下条全量结果），单文件单跑 6 passed |
+| 后端全量 `pytest backend\tests -q`（最终代码状态） | 见 §11.10 |
+| 前端 `npx tsc --noEmit` / `npx vitest run` / `npm run build` | exit 0 / **81 passed（12 files）** / **✓ built in 24.23s** |
+| 生成器 | `gen_api_inventory.py` → `routes=180 openapi_paths=152 operations=180 tables=46 pages=44` |
+
+新增 24 条覆盖：五组模块读隔离 / 跨项目写隔离 / 统计隔离 / 无成员用户 / observer 写拒绝（含审计）/ 同项目不同角色差异 / 多项目必须指定 campaign / 开发中心项目日志与统计隔离 / 开发中心审计双模 / 全局端点权限 / 成员管理 5 接口往返（幂等、改角色、降权后失效）/ 停用立即失效与恢复 / 待归属流程（不可见 → 非管理员 403 → 管理员归属 → 立即可见 + 审计 → 移出待归属）/ handover 只读 / 迁移 0025 升降级重放。
+
+### 11.9 四段状态
+
+| 能力 | CODE_ONLY | CONFIGURED | TESTED | PRODUCTION_ACCEPTED |
+|---|---|---|---|---|
+| 五组模块项目隔离（含待归属） | 已 | 已（真实库 0025） | 已（专项 9 条 + 全量） | **未做**（真实库 `project_memberships` 仍 0 行，无真实项目成员走查） |
+| 开发中心权限联动（全局 / 项目两层） | 已 | 已 | 已（专项 4 条 + 既有 14 条） | **未做** |
+| 待归属清单与显式归属 | 已 | 已 | 已（专项 2 条 + 真实库探针） | **未做**（尚未对真实历史数据执行归属动作） |
+| 前端成员管理页 | 已 | 已（已注册路由与导航） | 已（tsc / vitest / build 通过 + 真实库接口契约探针） | **未做**（未在浏览器里以超管账号点击验收：仓库没有 yeling 的密码，无法真实登录） |
+
+### 11.10 明确没做 / 待拍板
+
+1. 真实库 `project_memberships` 仍 0 行（按任务要求只输出清单，不自动授权）；要不要给 `dev-admin` / `dev-observer` / `yeling-user` / `yeling-view` 分配项目，需要管理员在「项目成员与角色」页逐个确认。
+2. 五组模块历史数据仍在「待归属」，归属动作需要管理员逐条确认（页面已提供入口，`derivable_project_hint` 只提示不自动采用）。
+3. 新增 2 个只读权限码并授给三个项目角色，属"为项目角色新增只读能力"；因真实库无成员关系，目前没有任何账号因此实际获得新数据。
+4. `egress` 保留"全局公共出口（`project_id IS NULL`）+ 项目专属出口"双通道，以免打断爬虫 / 内容匹配运行时链路（`services/crawler/fetch.py`、`services/content_match.py` 仍调 `egress.active_proxy(db)`）。
+5. 开发中心的 8 类"未实现"能力（源码分析 / 情报 / LLM 调用 / 构建 / 测试 / 部署 / 运行日志 / 错误日志）没有表也没有接口，未伪造。

@@ -1,0 +1,3784 @@
+diff --git a/backend/api/v1/admin.py b/backend/api/v1/admin.py
+index 54a7dfad..023c0573 100644
+--- a/backend/api/v1/admin.py
++++ b/backend/api/v1/admin.py
+@@ -17,6 +17,12 @@ from backend.core.authz import AuthzContext, require_superadmin
+ from backend.core.security import get_current_user, hash_password, is_admin_user
+ from backend.db.base import get_db
+ from backend.db.models import (
++    AnalysisRuns,
++    AuditLog,
++    ContentJobs,
++    CrawlRuns,
++    EgressProfiles,
++    Laboratories,
+     Permissions,
+     ProjectMemberships,
+     Reports,
+@@ -756,3 +762,262 @@ async def remove_member(
+         request=http_request,
+     )
+     return
++
++
++# --- 待归属数据与授权初始化清单（TASK-AUTH-002 / 0025） ------------------------
++#
++# 口径（与任务书一致）：
++# - 0025 迁移**不回填**历史数据的 project_id，历史记录一律 NULL = 待归属；
++# - 不猜、不默认归入某个项目、不删除任何记录；
++# - 归属动作只能由全局管理员显式发起（本文件的 `/admin/project-scope/assign`），
++#   每次归属写审计并保留 before/after；
++# - 授权初始化只输出清单，不自动创建 `project_memberships`（不给旧账号批量开项目）。
++
++#: 待归属清单覆盖的五组业务表
++SCOPE_RESOURCE_MODELS = {
++    "analysis_run": (AnalysisRuns, "run_id"),
++    "crawl_run": (CrawlRuns, "run_id"),
++    "content_job": (ContentJobs, "job_id"),
++    "egress_profile": (EgressProfiles, "profile_id"),
++    "laboratory": (Laboratories, "laboratory_id"),
++}
++
++
++class ScopeAssignRequest(BaseModel):
++    resource: str = Field(..., description="analysis_run / crawl_run / content_job / egress_profile / laboratory")
++    ref: str = Field(..., description="该资源的业务编号或内部 id")
++    campaign_id: str = Field(..., description="归属到的项目（内部 id 或业务编号）")
++
++
++def _scope_row_summary(resource: str, row) -> Dict[str, Any]:
++    if resource == "analysis_run":
++        return {
++            "ref": row.run_id,
++            "label": f"{row.input_type}:{row.input_value}",
++            "created_at": row.created_at.isoformat() if row.created_at else None,
++            "environment_id": row.environment_id,
++            "derivable_project_hint": None,
++        }
++    if resource == "crawl_run":
++        return {
++            "ref": row.run_id,
++            "label": row.seed_url,
++            "created_at": row.created_at.isoformat() if row.created_at else None,
++            "environment_id": row.environment_ref or row.environment_id,
++            "derivable_project_hint": None,
++        }
++    if resource == "content_job":
++        return {
++            "ref": row.job_id,
++            "label": f"{row.mode}:{row.query_text or row.scope or ''}",
++            "created_at": row.created_at.isoformat() if row.created_at else None,
++            "environment_id": row.environment_ref or row.environment_id,
++            "derivable_project_hint": None,
++        }
++    if resource == "egress_profile":
++        return {
++            "ref": row.profile_id,
++            "label": f"{row.kind}:{row.name}",
++            "created_at": row.created_at.isoformat() if row.created_at else None,
++            "environment_id": None,
++            "derivable_project_hint": None,
++        }
++    return {
++        "ref": row.laboratory_id,
++        "label": row.name,
++        "created_at": row.created_at.isoformat() if row.created_at else None,
++        "environment_id": row.environment_id,
++        "derivable_project_hint": None,
++    }
++
++
++@router.get("/project-scope/unassigned")
++async def list_unassigned_scope(
++    db: Session = Depends(get_db),
++    current_user: Users = Depends(get_current_user),
++):
++    """待归属数据清单（`project_id IS NULL`）。
++
++    每类资源单独返回计数与最近记录，同时给出"能从环境推导出的项目提示"
++    （只作为提示，不被系统自动采用；归属仍需管理员显式确认）。
++    """
++    require_superadmin(AuthzContext(db=db, user=current_user))
++
++    projects = {p.id: p for p in db.scalars(select(TestCampaigns)).all()}
++    env_project = {
++        env.id: env.project_id for env in db.scalars(select(TestEnvironments)).all()
++    }
++
++    groups: List[Dict[str, Any]] = []
++    total_unassigned = 0
++    for resource, (model, _ref_col) in SCOPE_RESOURCE_MODELS.items():
++        rows = db.scalars(
++            select(model).where(model.project_id.is_(None)).order_by(model.created_at.desc())
++        ).all()
++        items = []
++        for row in rows[:50]:
++            item = _scope_row_summary(resource, row)
++            hint_id = env_project.get(getattr(row, "environment_id", None))
++            if hint_id and hint_id in projects:
++                item["derivable_project_hint"] = {
++                    "campaign_id": hint_id,
++                    "campaign_code": projects[hint_id].campaign_id,
++                    "project_name": projects[hint_id].name,
++                    "note": "仅提示：该系统不会自动采用，需管理员显式归属",
++                }
++            items.append(item)
++        total_unassigned += len(rows)
++        groups.append(
++            {
++                "resource": resource,
++                "table": model.__tablename__,
++                "unassigned": len(rows),
++                "items": items,
++            }
++        )
++
++    return {
++        "total_unassigned": total_unassigned,
++        "groups": groups,
++        "policy": "历史数据不自动猜测归属、不归入默认项目、不删除；归属只能由全局管理员显式发起",
++    }
++
++
++@router.post("/project-scope/assign", status_code=status.HTTP_200_OK)
++async def assign_scope_owner(
++    request_body: ScopeAssignRequest,
++    http_request: Request,
++    db: Session = Depends(get_db),
++    current_user: Users = Depends(get_current_user),
++):
++    """把一条待归属记录显式归属到某个项目（全局管理员操作，写审计）。"""
++    require_superadmin(AuthzContext(db=db, user=current_user))
++    entry = SCOPE_RESOURCE_MODELS.get(request_body.resource)
++    if entry is None:
++        raise HTTPException(
++            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
++            detail=f"resource 只能是 {'/'.join(SCOPE_RESOURCE_MODELS)}",
++        )
++    model, ref_col = entry
++    project = db.scalar(
++        select(TestCampaigns).where(
++            (TestCampaigns.id == request_body.campaign_id)
++            | (TestCampaigns.campaign_id == request_body.campaign_id)
++        )
++    )
++    if project is None:
++        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="项目不存在")
++    row = db.scalar(
++        select(model).where((getattr(model, ref_col) == request_body.ref) | (model.id == request_body.ref))
++    )
++    if row is None:
++        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="记录不存在")
++    before_project = row.project_id
++    row.project_id = project.id
++    db.add(row)
++    db.commit()
++    db.refresh(row)
++    audit_service.write_audit(
++        action="project_scope.assign",
++        target_type=request_body.resource,
++        target_ref=request_body.ref,
++        actor=current_user,
++        before={"project_id": before_project},
++        after={
++            "project_id": project.id,
++            "campaign_code": project.campaign_id,
++            "table": model.__tablename__,
++        },
++        risk="high",
++        request=http_request,
++        campaign_id=project.id,
++    )
++    return {
++        "resource": request_body.resource,
++        "ref": request_body.ref,
++        "project_id": project.id,
++        "campaign_code": project.campaign_id,
++        "previous_project_id": before_project,
++    }
++
++
++@router.get("/project-scope/handover")
++async def project_scope_handover(
++    db: Session = Depends(get_db),
++    current_user: Users = Depends(get_current_user),
++):
++    """项目成员授权初始化清单（**只输出清单，不做任何分配**）。
++
++    列出：项目清单、用户清单、现有成员关系、没有任何项目归属的账号，
++    以及按身份给出的"建议但需管理员确认"的候选关系。
++    """
++    require_superadmin(AuthzContext(db=db, user=current_user))
++
++    projects = db.scalars(select(TestCampaigns).order_by(TestCampaigns.created_at)).all()
++    users = db.scalars(select(Users).order_by(Users.username)).all()
++    memberships = db.scalars(select(ProjectMemberships)).all()
++    roles = {r.id: r for r in db.scalars(select(Roles)).all()}
++
++    member_rows = [
++        {
++            "membership_id": m.id,
++            "campaign_id": m.campaign_id,
++            "username": next((u.username for u in users if u.id == m.user_id), None),
++            "role_code": roles[m.role_id].code if m.role_id in roles else None,
++            "is_active": bool(m.is_active),
++        }
++        for m in memberships
++    ]
++    assigned_user_ids = {m.user_id for m in memberships if m.is_active}
++    unassigned_users = [
++        {
++            "user_id": u.id,
++            "username": u.username,
++            "display_name": getattr(u, "display_name", None),
++            "legacy_role": u.role,
++            "is_superuser": bool(u.is_superuser),
++            "is_active": bool(u.is_active),
++            "reason": (
++                "超级管理员是 GLOBAL 作用域，不需要项目成员关系"
++                if u.is_superuser
++                else "没有有效的项目成员关系：登录后看不到任何项目业务数据"
++            ),
++        }
++        for u in users
++        if u.id not in assigned_user_ids
++    ]
++
++    return {
++        "projects": [
++            {
++                "campaign_id": p.id,
++                "campaign_code": p.campaign_id,
++                "name": p.name,
++                "status": p.status,
++                "member_count": len([m for m in memberships if m.campaign_id == p.id and m.is_active]),
++            }
++            for p in projects
++        ],
++        "users": [
++            {
++                "user_id": u.id,
++                "username": u.username,
++                "display_name": getattr(u, "display_name", None),
++                "legacy_role": u.role,
++                "is_superuser": bool(u.is_superuser),
++                "is_active": bool(u.is_active),
++            }
++            for u in users
++        ],
++        "memberships": member_rows,
++        "users_without_project": unassigned_users,
++        "requires_admin_confirmation": [
++            {
++                "what": "为下列账号选择项目与角色",
++                "candidates": [u["username"] for u in unassigned_users if not u["is_superuser"]],
++                "how": "POST /admin/members {campaign_id, username, role_code}，每条都会写审计",
++            }
++        ],
++        "auto_assignment": False,
++        "note": "本接口只输出清单：系统不会自动给旧账号分配任何项目，也不会直接改数据库",
++    }
+diff --git a/backend/api/v1/analysis.py b/backend/api/v1/analysis.py
+index 589dc890..b5f6a46e 100644
+--- a/backend/api/v1/analysis.py
++++ b/backend/api/v1/analysis.py
+@@ -1,39 +1,62 @@
+-"""目标分析执行 API
++"""目标分析执行 API（TASK-AUTH-002：项目级隔离）
+ 
+-- GET  /analysis/inputs        支持的输入类型与示例（自然语言）
+-- POST /analysis/plans         只生成方案（不执行、不发网络请求）
+-- POST /analysis/runs          生成方案并真实执行可执行步骤（管理员）
+-- GET  /analysis/runs          最近的运行记录
++- GET  /analysis/inputs        支持的输入类型与示例（自然语言，纯静态目录）
++- POST /analysis/plans         只生成方案（不执行、不发网络请求；有环境时校验环境归属）
++- POST /analysis/runs          生成方案并真实执行可执行步骤（需项目写权限）
++- GET  /analysis/runs          最近的运行记录（只返回有权项目的数据）
+ - GET  /analysis/runs/{ref}    单次运行详情（方案 + 逐步结果）
++- GET  /analysis/runs/{ref}/interpretation  自然语言解读
+ 
+-约定：读者（观察者）可以看方案与历史，但不能触发执行；执行前必须选择已授权环境。
++项目隔离口径（与 `/crawler`、`/content`、`/egress`、`/laboratories` 一致）：
++
++- 列表/统计/详情一律在 SQL 阶段按项目过滤（`AuthzContext.scope_query`），
++  不在 Python 里二次过滤，也不允许"先查全表再筛"。
++- 越权读详情统一 404（`对象不存在或无权访问`），不泄露记录是否存在，并写 `audit_log`。
++- 新建记录必须能确定项目：优先用显式 `project_id`，其次从所选环境推导；
++  都确定不了时，全局管理员写入「待归属」（`project_id = NULL`），
++  项目成员则 422（不能创建自己都看不见的数据）。
++- 待归属记录只有全局管理员可见，归属动作走 `POST /admin/project-scope/assign`。
+ """
+ 
+ from typing import Any, Dict, List, Optional
+ 
+-from fastapi import APIRouter, Depends, HTTPException, Query, status
++from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+ from pydantic import BaseModel, Field
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+-from backend.core.security import get_current_admin_user, get_current_user
++from backend.core.authz import (
++    AuthzContext,
++    ensure_analysis_run_access,
++    ensure_environment_access,
++    get_authz,
++    resolve_write_project,
++)
++from backend.core.security import get_current_user
+ from backend.db.base import get_db
+ from backend.db.models import AnalysisRuns, TestEnvironments, Users
+ from backend.services import plan_analysis
+ 
+ router = APIRouter(prefix="/analysis", tags=["analysis"])
+ 
++#: 读这一类数据需要的权限码（红方工作区读取）
++READ_PERMISSION = "workspace.redteam.read"
++#: 发起真实执行需要的权限码
++WRITE_PERMISSION = "workspace.redteam.write"
++
+ 
+ class PlanRequest(BaseModel):
+     input_value: str = Field(..., min_length=1, max_length=500)
+     input_type: Optional[str] = Field(None, max_length=20)
+     environment_id: Optional[str] = Field(None, max_length=80)
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ class RunRequest(BaseModel):
+     input_value: str = Field(..., min_length=1, max_length=500)
+     environment_id: str = Field(..., min_length=1, max_length=80)
+     input_type: Optional[str] = Field(None, max_length=20)
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ def _resolve_env(db: Session, ref: Optional[str]) -> Optional[TestEnvironments]:
+@@ -55,11 +78,15 @@ async def supported_inputs(current_user: Users = Depends(get_current_user)) -> L
+ async def create_plan(
+     payload: PlanRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    env = _resolve_env(db, payload.environment_id)
+-    if payload.environment_id and env is None:
+-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
++    env = None
++    if payload.environment_id:
++        env = _resolve_env(db, payload.environment_id)
++        if env is None:
++            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
++        # 环境对象级校验：不是自己项目的环境按"不存在"处理
++        env = ensure_environment_access(ctx, payload.environment_id, permission=READ_PERMISSION)
+     plan = plan_analysis.build_plan(
+         db, payload.input_value, input_type=payload.input_type, environment=env
+     )
+@@ -72,11 +99,18 @@ async def create_plan(
+ async def create_run(
+     payload: RunRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    env = _resolve_env(db, payload.environment_id)
+-    if env is None:
++    env_row = _resolve_env(db, payload.environment_id)
++    if env_row is None:
+         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
++    env = ensure_environment_access(ctx, payload.environment_id, permission=WRITE_PERMISSION)
++    project_id = resolve_write_project(
++        ctx,
++        payload.project_id,
++        WRITE_PERMISSION,
++        fallback_project_id=getattr(env, "project_id", None),
++    )
+     preview = plan_analysis.build_plan(
+         db, payload.input_value, input_type=payload.input_type, environment=env
+     )
+@@ -86,8 +120,9 @@ async def create_run(
+         db,
+         value=payload.input_value,
+         environment=env,
+-        operator=current_user,
++        operator=ctx.user,
+         input_type=payload.input_type,
++        project_id=project_id,
+     )
+     return plan_analysis.run_to_dict(run)
+ 
+@@ -95,12 +130,17 @@ async def create_run(
+ @router.get("/runs")
+ async def list_runs(
+     limit: int = Query(20, ge=1, le=100),
++    project_id: Optional[str] = Query(None, max_length=80),
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> List[Dict[str, Any]]:
+-    rows = db.scalars(
+-        select(AnalysisRuns).order_by(AnalysisRuns.created_at.desc()).limit(limit)
+-    ).all()
++    query = select(AnalysisRuns)
++    if project_id:
++        project = ctx.ensure_project(project_id, READ_PERMISSION)
++        query = query.where(AnalysisRuns.project_id == project.id)
++    else:
++        query = ctx.scope_query(query, AnalysisRuns.project_id)
++    rows = db.scalars(query.order_by(AnalysisRuns.created_at.desc()).limit(limit)).all()
+     return [plan_analysis.run_to_dict(row) for row in rows]
+ 
+ 
+@@ -108,15 +148,9 @@ async def list_runs(
+ async def get_run(
+     run_ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    run = db.scalar(
+-        select(AnalysisRuns).where(
+-            (AnalysisRuns.run_id == run_ref) | (AnalysisRuns.id == run_ref)
+-        )
+-    )
+-    if run is None:
+-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="运行记录不存在")
++    run = ensure_analysis_run_access(ctx, run_ref, permission=READ_PERMISSION)
+     return plan_analysis.run_to_dict(run)
+ 
+ 
+@@ -124,16 +158,10 @@ async def get_run(
+ async def interpret_run(
+     run_ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+     """把这次执行的证据翻译成「拿到了什么 / 能用来做什么 / 还差什么」。"""
+     from backend.services import interpret as interpret_service
+ 
+-    run = db.scalar(
+-        select(AnalysisRuns).where(
+-            (AnalysisRuns.run_id == run_ref) | (AnalysisRuns.id == run_ref)
+-        )
+-    )
+-    if run is None:
+-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="运行记录不存在")
++    run = ensure_analysis_run_access(ctx, run_ref, permission=READ_PERMISSION)
+     return interpret_service.interpret_run(plan_analysis.run_to_dict(run))
+diff --git a/backend/api/v1/content_match.py b/backend/api/v1/content_match.py
+index 630e82b4..8e894e12 100644
+--- a/backend/api/v1/content_match.py
++++ b/backend/api/v1/content_match.py
+@@ -21,13 +21,24 @@ from pydantic import BaseModel, Field
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+-from backend.core.security import get_current_admin_user, get_current_user
++from backend.core.authz import (
++    AuthzContext,
++    ensure_content_job_access,
++    ensure_environment_access,
++    get_authz,
++    resolve_write_project,
++)
++from backend.core.security import get_current_user
+ from backend.db.base import get_db
+ from backend.db.models import ContentJobs, ContentMatches, TestEnvironments, Users
+ from backend.services import content_match, interpret
+ 
+ router = APIRouter(prefix="/content", tags=["content-match"])
+ 
++#: 读内容匹配结果需要的权限码；新建匹配任务需要写码（TASK-AUTH-002）
++READ_PERMISSION = "workspace.redteam.read"
++WRITE_PERMISSION = "workspace.redteam.write"
++
+ MODE_GUIDE = [
+     {
+         "mode": "image",
+@@ -53,6 +64,7 @@ class PreviewRequest(BaseModel):
+     region: Optional[str] = Field(None, max_length=200)
+     threshold: Optional[float] = Field(None, ge=0.0, le=1.0)
+     environment_id: str = Field(..., max_length=80)
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ class JobRequest(PreviewRequest):
+@@ -110,10 +122,11 @@ async def list_modes(current_user: Users = Depends(get_current_user)) -> Dict[st
+ async def preview(
+     payload: PreviewRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+     _validate_mode(payload.mode)
+-    env = _resolve_env(db, payload.environment_id)
++    _resolve_env(db, payload.environment_id)
++    env = ensure_environment_access(ctx, payload.environment_id, permission=READ_PERMISSION)
+     scope_host = content_match.resolve_scope_host(payload.scope)
+     if not payload.scope and payload.region:
+         return {
+@@ -150,10 +163,17 @@ async def preview(
+ async def create_job(
+     payload: JobRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+     _validate_mode(payload.mode)
+-    env = _resolve_env(db, payload.environment_id)
++    _resolve_env(db, payload.environment_id)
++    env = ensure_environment_access(ctx, payload.environment_id, permission=WRITE_PERMISSION)
++    project_id = resolve_write_project(
++        ctx,
++        payload.project_id,
++        WRITE_PERMISSION,
++        fallback_project_id=getattr(env, "project_id", None),
++    )
+     if payload.mode == "image" and not payload.image_base64:
+         raise HTTPException(
+             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="图片模式必须上传一张参考图片"
+@@ -179,6 +199,7 @@ async def create_job(
+ 
+     job = ContentJobs(
+         job_id="CJ-" + uuid.uuid4().hex[:10].upper(),
++        project_id=project_id,
+         mode=payload.mode,
+         query_text=(payload.query_text or None),
+         scope=(payload.scope or None),
+@@ -186,7 +207,7 @@ async def create_job(
+         threshold=payload.threshold if payload.mode == "image" else None,
+         environment_id=env.id,
+         environment_ref=env.environment_id,
+-        created_by=getattr(current_user, "username", None),
++        created_by=getattr(ctx.user, "username", None),
+         status="PLANNED",
+     )
+     db.add(job)
+@@ -203,12 +224,17 @@ async def create_job(
+ @router.get("/jobs")
+ async def list_jobs(
+     limit: int = Query(20, ge=1, le=100),
++    project_id: Optional[str] = Query(None, max_length=80),
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> List[Dict[str, Any]]:
+-    rows = db.scalars(
+-        select(ContentJobs).order_by(ContentJobs.created_at.desc()).limit(limit)
+-    ).all()
++    query = select(ContentJobs)
++    if project_id:
++        project = ctx.ensure_project(project_id, READ_PERMISSION)
++        query = query.where(ContentJobs.project_id == project.id)
++    else:
++        query = ctx.scope_query(query, ContentJobs.project_id)
++    rows = db.scalars(query.order_by(ContentJobs.created_at.desc()).limit(limit)).all()
+     return [content_match.job_to_dict(row) for row in rows]
+ 
+ 
+@@ -225,9 +251,9 @@ def _resolve_job(db: Session, ref: str) -> ContentJobs:
+ async def get_job(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    job = _resolve_job(db, ref)
++    job = ensure_content_job_access(ctx, ref, permission=READ_PERMISSION)
+     data = content_match.job_to_dict(job)
+     matches = db.scalars(
+         select(ContentMatches)
+@@ -254,7 +280,7 @@ async def get_job(
+ async def interpret_job(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    job = _resolve_job(db, ref)
++    job = ensure_content_job_access(ctx, ref, permission=READ_PERMISSION)
+     return interpret.interpret_content_job(content_match.job_to_dict(job))
+diff --git a/backend/api/v1/crawler.py b/backend/api/v1/crawler.py
+index 3a78bd55..da04220c 100644
+--- a/backend/api/v1/crawler.py
++++ b/backend/api/v1/crawler.py
+@@ -21,13 +21,24 @@ from pydantic import BaseModel, Field
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+-from backend.core.security import get_current_admin_user, get_current_user
++from backend.core.authz import (
++    AuthzContext,
++    ensure_crawl_run_access,
++    ensure_environment_access,
++    get_authz,
++    resolve_write_project,
++)
++from backend.core.security import get_current_user
+ from backend.db.base import get_db
+ from backend.db.models import CrawlRuns, TestEnvironments, Users
+ from backend.services import crawler, interpret
+ 
+ router = APIRouter(prefix="/crawler", tags=["crawler"])
+ 
++#: 读采集记录需要的权限码；新建采集任务需要写码（TASK-AUTH-002）
++READ_PERMISSION = "workspace.redteam.read"
++WRITE_PERMISSION = "workspace.redteam.write"
++
+ CAPABILITY_GUIDE = {
+     "label": "爬虫采集（页面 / 图片 / 名称线索）",
+     "what_it_does": (
+@@ -59,6 +70,7 @@ class PreviewRequest(BaseModel):
+     max_depth: int = Field(1, ge=0, le=crawler.MAX_DEPTH)
+     delay_ms: int = Field(crawler.DEFAULT_DELAY_MS, ge=0, le=crawler.MAX_DELAY_MS)
+     respect_robots: bool = True
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ class RunRequest(PreviewRequest):
+@@ -104,9 +116,10 @@ async def guide(current_user: Users = Depends(get_current_user)) -> Dict[str, An
+ async def preview(
+     payload: PreviewRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    env = _resolve_env(db, payload.environment_id)
++    _resolve_env(db, payload.environment_id)
++    env = ensure_environment_access(ctx, payload.environment_id, permission=READ_PERMISSION)
+     host = _scope_host(payload.seed_url)
+     if not host:
+         raise HTTPException(
+@@ -164,9 +177,16 @@ async def preview(
+ async def create_run(
+     payload: RunRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    env = _resolve_env(db, payload.environment_id)
++    _resolve_env(db, payload.environment_id)
++    env = ensure_environment_access(ctx, payload.environment_id, permission=WRITE_PERMISSION)
++    project_id = resolve_write_project(
++        ctx,
++        payload.project_id,
++        WRITE_PERMISSION,
++        fallback_project_id=getattr(env, "project_id", None),
++    )
+     seed = crawler.normalize_seed(payload.seed_url)
+     if not seed:
+         raise HTTPException(
+@@ -182,6 +202,7 @@ async def create_run(
+ 
+     run = CrawlRuns(
+         run_id="CR-" + uuid.uuid4().hex[:10].upper(),
++        project_id=project_id,
+         environment_id=env.id,
+         environment_ref=env.environment_id,
+         seed_url=seed,
+@@ -191,7 +212,7 @@ async def create_run(
+         delay_ms=limits.delay_ms,
+         respect_robots=limits.respect_robots,
+         status="PLANNED",
+-        created_by=getattr(current_user, "username", None),
++        created_by=getattr(ctx.user, "username", None),
+     )
+     db.add(run)
+     db.commit()
+@@ -206,10 +227,17 @@ async def create_run(
+ @router.get("/runs")
+ async def list_runs(
+     limit: int = Query(20, ge=1, le=100),
++    project_id: Optional[str] = Query(None, max_length=80),
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> List[Dict[str, Any]]:
+-    rows = db.scalars(select(CrawlRuns).order_by(CrawlRuns.created_at.desc()).limit(limit)).all()
++    query = select(CrawlRuns)
++    if project_id:
++        project = ctx.ensure_project(project_id, READ_PERMISSION)
++        query = query.where(CrawlRuns.project_id == project.id)
++    else:
++        query = ctx.scope_query(query, CrawlRuns.project_id)
++    rows = db.scalars(query.order_by(CrawlRuns.created_at.desc()).limit(limit)).all()
+     return [crawler.run_to_dict(row) for row in rows]
+ 
+ 
+@@ -224,15 +252,17 @@ def _resolve_run(db: Session, ref: str) -> CrawlRuns:
+ async def get_run(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    return crawler.run_to_dict(_resolve_run(db, ref))
++    run = ensure_crawl_run_access(ctx, ref, permission=READ_PERMISSION)
++    return crawler.run_to_dict(run)
+ 
+ 
+ @router.get("/runs/{ref}/interpretation")
+ async def interpret_run_endpoint(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    return interpret.interpret_crawl_run(crawler.run_to_dict(_resolve_run(db, ref)))
++    run = ensure_crawl_run_access(ctx, ref, permission=READ_PERMISSION)
++    return interpret.interpret_crawl_run(crawler.run_to_dict(run))
+diff --git a/backend/api/v1/developer_center.py b/backend/api/v1/developer_center.py
+index eb7dc700..f8ad31b9 100644
+--- a/backend/api/v1/developer_center.py
++++ b/backend/api/v1/developer_center.py
+@@ -5,8 +5,25 @@
+ - 手动扫描（`POST /endpoints/scan`）只做"重新发现 + 写快照"，不执行任何业务动作，
+   并且只允许管理员触发、同一时刻只允许一个扫描在跑（避免并发扫描把库写乱）；
+ - 不提供 Provider 管理、工具执行、工作流执行、部署操作等任何按钮式接口；
+-- 未实现能力在 `capabilities` 里显式列出，前端据此标注，不造假数据；
+-- 权限：仅管理员（`is_admin_user`：superuser 或 role=admin）可读/可扫描。
++- 未实现能力在 `capabilities` 里显式列出，前端据此标注，不造假数据。
++
++权限（TASK-AUTH-002 起统一走 `AuthzContext` + `rbac_catalog`，不再用 `get_current_admin_user`）：
++
++1. **全局系统监控**（平台级，无项目维度）：`developer.center.read`
++   - `/overview`、`/endpoints`、`/endpoints/scan`、`/endpoints/{id}`、`/calls`、`/audit`（全局视图）
++   - 默认只有 superadmin 持有；旧 `admin` 账号按 `LEGACY_ADMIN_PERMISSIONS` 也持有。
++2. **项目业务监控**（项目级，按项目范围过滤）：`developer.center.project.read`
++   - `/project/overview`、`/project/activity`、`/project/logs`、`/project/statistics`
++   - redteam / blueteam / observer 通过项目成员关系获得，只能看自己被分配的项目；
++   - 数据源全部是真实业务表（任务、执行、事件、证据、报告、分析、采集、内容匹配、
++     设备、靶场目标、项目审计），不做任何 Mock。
++
++明确的设计边界（写进文档，不是缺陷）：
++- `api_calls` 表没有项目维度（只有 path / actor），因此"调用记录"属于**系统监控**，
++  只对持有 `developer.center.read` 的人可见；项目级的"调用/执行记录"用 `task_executions`
++  与 `task_events` 表达，这两张表都能落到项目。
++- 项目源码分析、项目情报、LLM 调用记录、构建/测试/部署任务、运行日志、错误日志
++  等能力在本仓库尚未实现（仍在 `NOT_IMPLEMENTED`），本文件不伪造这些接口。
+ """
+ 
+ from __future__ import annotations
+@@ -16,19 +33,51 @@ from datetime import datetime, timedelta, timezone
+ from typing import Any, Dict, List, Optional
+ 
+ from fastapi import APIRouter, Depends, HTTPException, Query, Request
+-from sqlalchemy import func
++from sqlalchemy import func, select
+ from sqlalchemy.orm import Session
+ 
+-from backend.core.security import get_current_admin_user
++from backend.core.authz import AuthzContext, get_authz
+ from backend.db.base import get_db
+-from backend.db.models import ApiCalls, ApiEndpoints, AuditLog, Users
++from backend.db.models import (
++    AnalysisRuns,
++    ApiCalls,
++    ApiEndpoints,
++    AuditLog,
++    ContentJobs,
++    CrawlRuns,
++    EvidenceRecords,
++    LabDevices,
++    RangeTargets,
++    Reports,
++    TaskEvents,
++    TaskExecutions,
++    TestEnvironments,
++    TestTasks,
++    Users,
++)
+ from backend.developer_center.monitoring import call_log
+ from backend.developer_center.registry import api_registry
+ from backend.developer_center.security import audit as audit_service
+ 
+ router = APIRouter()
+ 
+-IMPLEMENTED = ["overview", "endpoints", "modules", "scan", "calls", "audit"]
++#: 全局系统监控权限码（平台级数据）
++SYSTEM_PERMISSION = "developer.center.read"
++#: 项目业务监控权限码（只返回自己项目的数据）
++PROJECT_PERMISSION = "developer.center.project.read"
++
++IMPLEMENTED = [
++    "overview",
++    "endpoints",
++    "modules",
++    "scan",
++    "calls",
++    "audit",
++    "project_overview",
++    "project_activity",
++    "project_logs",
++    "project_statistics",
++]
+ NOT_IMPLEMENTED = [
+     "providers",  # P2：OpenAI 兼容 + 本机 LLM.CC，含凭据/模型/连通性/预算
+     "tools",  # P3：工具注册与受控执行
+@@ -41,6 +90,14 @@ NOT_IMPLEMENTED = [
+     "runtime_diagnostics",  # P12
+     "deploy_management",  # P6：仅 migration verify/upgrade + 白名单重启，尚未接入
+     "external_projects",  # UDA-Manager 等：仅登记，未接入
++    "source_analysis",  # 项目源码分析：无表、无接口，未实现
++    "project_intelligence",  # 项目情报：无数据源，未实现
++    "llm_call_records",  # LLM 调用记录：无 Provider 接入，未实现
++    "build_jobs",  # 构建任务：无表，未实现
++    "test_jobs",  # 测试任务（平台自测调度）：无表，未实现
++    "deploy_jobs",  # 部署任务：无表，未实现
++    "runtime_logs",  # 运行日志（进程/容器级）：无采集通道，未实现
++    "error_logs",  # 错误日志（异常聚合）：无采集通道，未实现
+ ]
+ 
+ 
+@@ -89,10 +146,11 @@ def _count(db: Session, model, *filters) -> int:
+ 
+ @router.get("/overview")
+ def get_overview(
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+ ) -> Dict[str, Any]:
+-    """控制中心总览：全部数字来自数据库真实记录。"""
++    """控制中心总览：全部数字来自数据库真实记录（全局系统监控）。"""
++    ctx.require(SYSTEM_PERMISSION)
+     active = ApiEndpoints.is_active.is_(True)
+     endpoint_total = _count(db, ApiEndpoints, active)
+     unique_paths = int(
+@@ -270,7 +328,7 @@ def get_overview(
+ 
+ @router.get("/endpoints")
+ def list_endpoints(
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+     method: Optional[str] = Query(default=None, description="按 HTTP 方法过滤"),
+     module: Optional[str] = Query(default=None, description="按模块名前缀过滤"),
+@@ -283,6 +341,7 @@ def list_endpoints(
+     limit: int = Query(default=200, ge=1, le=500),
+     offset: int = Query(default=0, ge=0),
+ ) -> Dict[str, Any]:
++    ctx.require(SYSTEM_PERMISSION)
+     query = db.query(ApiEndpoints)
+     if method:
+         query = query.filter(ApiEndpoints.method == method.upper())
+@@ -323,11 +382,12 @@ def list_endpoints(
+ 
+ @router.get("/modules")
+ def list_modules(
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+     include_inactive: bool = Query(default=False, description="是否包含已失效接口"),
+ ) -> Dict[str, Any]:
+     """按模块统计（模块 = 处理函数所在的 Python 模块，如 backend.api.v1.tasks）。"""
++    ctx.require(SYSTEM_PERMISSION)
+     query = db.query(
+         ApiEndpoints.module,
+         func.count(ApiEndpoints.id),
+@@ -375,10 +435,11 @@ def list_modules(
+ @router.post("/endpoints/scan")
+ def scan_endpoints(
+     http_request: Request,
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+ ) -> Dict[str, Any]:
+-    """手动重新扫描（仅管理员）。只重新发现路由并写快照，不执行业务动作。"""
++    """手动重新扫描（需全局系统监控权限）。只重新发现路由并写快照，不执行业务动作。"""
++    ctx.require(SYSTEM_PERMISSION)
+     if not _scan_lock.acquire(blocking=False):
+         raise HTTPException(status_code=409, detail="已有扫描在执行，请稍后再试")
+     try:
+@@ -392,7 +453,7 @@ def scan_endpoints(
+         action="developer_center.scan",
+         target_type="api_registry",
+         target_ref="endpoints",
+-        actor=current_user,
++        actor=ctx.user,
+         before=None,
+         after={
+             "ok": result.get("ok"),
+@@ -414,9 +475,10 @@ def scan_endpoints(
+ @router.get("/endpoints/{endpoint_identity:path}")
+ def get_endpoint(
+     endpoint_identity: str,
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+ ) -> Dict[str, Any]:
++    ctx.require(SYSTEM_PERMISSION)
+     raw = endpoint_identity.strip()
+     if " " in raw:
+         method_part, path_part = raw.split(" ", 1)
+@@ -456,7 +518,7 @@ def get_endpoint(
+ 
+ @router.get("/calls")
+ def list_calls(
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+     method: Optional[str] = Query(default=None),
+     status_code: Optional[int] = Query(default=None, ge=100, le=599),
+@@ -467,6 +529,7 @@ def list_calls(
+     limit: int = Query(default=50, ge=1, le=200),
+     offset: int = Query(default=0, ge=0),
+ ) -> Dict[str, Any]:
++    ctx.require(SYSTEM_PERMISSION)
+     query = db.query(ApiCalls)
+     if method:
+         query = query.filter(ApiCalls.method == method.upper())
+@@ -517,15 +580,38 @@ def list_calls(
+ 
+ @router.get("/audit")
+ def list_audit(
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+     db: Session = Depends(get_db),
+     action: Optional[str] = Query(default=None, description="动作前缀"),
+     result: Optional[str] = Query(default=None, description="success / failure"),
+     actor_type: Optional[str] = Query(default=None, description="user / device / system"),
++    campaign_id: Optional[str] = Query(default=None, description="按项目过滤（仅项目业务监控）"),
+     limit: int = Query(default=50, ge=1, le=200),
+     offset: int = Query(default=0, ge=0),
+ ) -> Dict[str, Any]:
+-    query = db.query(AuditLog)
++    """审计记录。
++
++    - 持有 `developer.center.read`（全局系统监控）：可看全部审计，可选按 `campaign_id` 过滤；
++    - 只有 `developer.center.project.read`（项目业务监控）：强制按自己可访问的项目过滤，
++      指定不属于自己的 `campaign_id` 按"不存在"处理（404）。
++    """
++    system_view = ctx.has(SYSTEM_PERMISSION)
++    scope_note = "system"
++    if system_view:
++        query = db.query(AuditLog)
++        if campaign_id:
++            project = ctx.ensure_project(campaign_id)
++            query = query.filter(AuditLog.campaign_id == project.id)
++    else:
++        ctx.require(PROJECT_PERMISSION)
++        scope_note = "project"
++        allowed = ctx.campaign_ids or set()
++        if campaign_id:
++            project = ctx.ensure_project(campaign_id, PROJECT_PERMISSION)
++            allowed = {project.id}
++        elif not allowed:
++            return {"total": 0, "limit": limit, "offset": offset, "items": [], "scope": scope_note}
++        query = db.query(AuditLog).filter(AuditLog.campaign_id.in_(allowed))
+     if action:
+         query = query.filter(AuditLog.action.like(f"{action}%"))
+     if result:
+@@ -538,6 +624,7 @@ def list_audit(
+         "total": total,
+         "limit": limit,
+         "offset": offset,
++        "scope": scope_note,
+         "items": [
+             {
+                 "audit_id": row.audit_id,
+@@ -547,6 +634,7 @@ def list_audit(
+                 "action": row.action,
+                 "target_type": row.target_type,
+                 "target_ref": row.target_ref,
++                "campaign_id": row.campaign_id,
+                 "before": row.before_json,
+                 "after": row.after_json,
+                 "result": row.result,
+@@ -559,4 +647,351 @@ def list_audit(
+         ],
+         "write_failures": audit_service.failures(),
+         "retention_note": "审计记录只追加；普通管理员无修改/删除接口，保留策略由部署侧统一执行。",
++        "scope_note": (
++            "全局系统监控：可看平台级与所有项目审计"
++            if system_view
++            else "项目业务监控：只返回自己所属项目的审计（campaign_id 非空的记录）"
++        ),
++    }
++
++
++# --- 项目业务监控（TASK-AUTH-002 / 项目级，数据全部来自真实业务表） -------------
++#
++# 这里的每个数字都能在对应业务表里查到；没有数据源的能力（源码分析、项目情报、
++# LLM 调用、构建/测试/部署任务、进程级运行/错误日志）不提供接口，统一列在
++# `NOT_IMPLEMENTED`，前端如实标注为"未实现"。
++#
++# 与全局系统监控的边界：
++# - 全局：`/overview`、`/endpoints*`、`/calls`（`api_calls` 无项目维度）
++# - 项目：`/project/*`（任务、执行、事件、证据、报告、分析、采集、内容匹配、设备、
++#   靶场目标、项目审计），全部按 `campaign_id` 在 SQL 阶段过滤。
++
++#: 视为"错误/失败"的事件状态与类型（用于项目级错误日志筛选）
++ERROR_STATUSES = ("failed", "failure", "error", "blocked", "timeout")
++
++
++def _require_project_scope(ctx: AuthzContext, campaign_id: Optional[str]) -> str:
++    """确定本次请求的项目：显式指定就校验成员关系，否则在唯一可访问项目上自动定位。"""
++    if campaign_id:
++        return ctx.ensure_project(campaign_id, PROJECT_PERMISSION).id
++    allowed = ctx.campaign_ids
++    if allowed is None:
++        raise HTTPException(
++            status_code=422,
++            detail="全局管理员查看项目业务监控时必须指定 campaign_id（项目内部 id 或业务编号）",
++        )
++    if not allowed:
++        ctx.audit_denial(permission=PROJECT_PERMISSION, campaign_id=None, detail="没有任何项目归属")
++        raise HTTPException(status_code=404, detail="对象不存在或无权访问")
++    if len(allowed) == 1:
++        return next(iter(allowed))
++    raise HTTPException(
++        status_code=422,
++        detail={"message": "你属于多个项目，请指定 campaign_id", "accessible": sorted(allowed)},
++    )
++
++
++def _task_ids_of_project(db: Session, campaign_id: str):
++    return select(TestTasks.id).where(TestTasks.campaign_id == campaign_id)
++
++
++def _count_where(db: Session, model, *conditions) -> int:
++    query = db.query(func.count(model.id))
++    for condition in conditions:
++        query = query.filter(condition)
++    return int(query.scalar() or 0)
++
++
++@router.get("/project/overview")
++def project_overview(
++    ctx: AuthzContext = Depends(get_authz),
++    db: Session = Depends(get_db),
++    campaign_id: Optional[str] = Query(default=None, description="项目内部 id 或业务编号"),
++) -> Dict[str, Any]:
++    """单个项目的业务监控总览（只统计该项目真实存在的记录）。"""
++    ctx.require(PROJECT_PERMISSION)
++    project_id = _require_project_scope(ctx, campaign_id)
++    task_ids = _task_ids_of_project(db, project_id)
++
++    counts = {
++        "tasks": _count_where(db, TestTasks, TestTasks.campaign_id == project_id),
++        "task_executions": _count_where(db, TaskExecutions, TaskExecutions.task_id.in_(task_ids)),
++        "task_events": _count_where(db, TaskEvents, TaskEvents.campaign_id == project_id),
++        "evidence": _count_where(db, EvidenceRecords, EvidenceRecords.task_id.in_(task_ids)),
++        "reports": _count_where(db, Reports, Reports.project_id == project_id),
++        "analysis_runs": _count_where(db, AnalysisRuns, AnalysisRuns.project_id == project_id),
++        "crawl_runs": _count_where(db, CrawlRuns, CrawlRuns.project_id == project_id),
++        "content_jobs": _count_where(db, ContentJobs, ContentJobs.project_id == project_id),
++        "range_targets": _count_where(db, RangeTargets, RangeTargets.project_id == project_id),
++        "lab_devices": _count_where(
++            db,
++            LabDevices,
++            LabDevices.environment_id.in_(
++                select(TestEnvironments.id).where(TestEnvironments.project_id == project_id)
++            ),
++        ),
++        "audit_records": _count_where(db, AuditLog, AuditLog.campaign_id == project_id),
++    }
++
++    recent_events = (
++        db.query(TaskEvents)
++        .filter(TaskEvents.campaign_id == project_id)
++        .order_by(TaskEvents.created_at.desc())
++        .limit(5)
++        .all()
++    )
++    recent_audits = (
++        db.query(AuditLog)
++        .filter(AuditLog.campaign_id == project_id)
++        .order_by(AuditLog.created_at.desc())
++        .limit(5)
++        .all()
++    )
++
++    return {
++        "generated_at": _iso(datetime.now(timezone.utc)),
++        "campaign_id": project_id,
++        "scope": "project",
++        "counts": counts,
++        "recent_events": [
++            {
++                "event_id": row.event_id,
++                "event_category": row.event_category,
++                "event_type": row.event_type,
++                "status": row.status,
++                "action": row.action,
++                "message": row.message,
++                "created_at": _iso(row.created_at),
++            }
++            for row in recent_events
++        ],
++        "recent_audits": [
++            {
++                "audit_id": row.audit_id,
++                "action": row.action,
++                "target_type": row.target_type,
++                "target_ref": row.target_ref,
++                "actor_name": row.actor_name,
++                "result": row.result,
++                "created_at": _iso(row.created_at),
++            }
++            for row in recent_audits
++        ],
++        "data_sources": {
++            "tasks": "test_tasks.campaign_id",
++            "task_executions": "task_executions.task_id → test_tasks.campaign_id",
++            "task_events": "task_events.campaign_id",
++            "evidence": "evidence_records.task_id → test_tasks.campaign_id",
++            "reports": "reports.project_id",
++            "analysis_runs": "analysis_runs.project_id",
++            "crawl_runs": "crawl_runs.project_id",
++            "content_jobs": "content_jobs.project_id",
++            "range_targets": "range_targets.project_id",
++            "lab_devices": "lab_devices.environment_id → test_environments.project_id",
++            "audit_records": "audit_log.campaign_id",
++        },
++        "not_available": NOT_IMPLEMENTED,
++        "note": "项目业务监控只统计该项目真实存在的记录；未实现的能力不在本接口返回任何数字。",
++    }
++
++
++@router.get("/project/activity")
++def project_activity(
++    ctx: AuthzContext = Depends(get_authz),
++    db: Session = Depends(get_db),
++    campaign_id: Optional[str] = Query(default=None),
++    limit: int = Query(default=20, ge=1, le=100),
++) -> Dict[str, Any]:
++    """项目最近活动：事件、执行、审计三类，各自按时间倒序，全部限定在该项目。"""
++    ctx.require(PROJECT_PERMISSION)
++    project_id = _require_project_scope(ctx, campaign_id)
++    task_ids = _task_ids_of_project(db, project_id)
++
++    events = (
++        db.query(TaskEvents)
++        .filter(TaskEvents.campaign_id == project_id)
++        .order_by(TaskEvents.created_at.desc())
++        .limit(limit)
++        .all()
++    )
++    executions = (
++        db.query(TaskExecutions)
++        .filter(TaskExecutions.task_id.in_(task_ids))
++        .order_by(TaskExecutions.created_at.desc())
++        .limit(limit)
++        .all()
++    )
++    audits = (
++        db.query(AuditLog)
++        .filter(AuditLog.campaign_id == project_id)
++        .order_by(AuditLog.created_at.desc())
++        .limit(limit)
++        .all()
++    )
++
++    return {
++        "campaign_id": project_id,
++        "scope": "project",
++        "events": [
++            {
++                "event_id": row.event_id,
++                "event_category": row.event_category,
++                "event_type": row.event_type,
++                "status": row.status,
++                "action": row.action,
++                "message": row.message,
++                "created_at": _iso(row.created_at),
++            }
++            for row in events
++        ],
++        "executions": [
++            {
++                "execution_id": row.execution_id,
++                "task_id": row.task_id,
++                "runner_key": row.runner_key,
++                "status": row.status,
++                "attempt_number": row.attempt_number,
++                "started_at": _iso(row.started_at),
++                "finished_at": _iso(row.finished_at),
++                "error": row.error,
++                "created_at": _iso(row.created_at),
++            }
++            for row in executions
++        ],
++        "audits": [
++            {
++                "audit_id": row.audit_id,
++                "action": row.action,
++                "target_type": row.target_type,
++                "target_ref": row.target_ref,
++                "actor_name": row.actor_name,
++                "result": row.result,
++                "risk": row.risk,
++                "created_at": _iso(row.created_at),
++            }
++            for row in audits
++        ],
++        "note": "活动只来自本项目；跨项目记录不会出现在任何一类的列表里。",
++    }
++
++
++@router.get("/project/logs")
++def project_logs(
++    ctx: AuthzContext = Depends(get_authz),
++    db: Session = Depends(get_db),
++    campaign_id: Optional[str] = Query(default=None),
++    severity: str = Query(default="all", description="all / error / info"),
++    limit: int = Query(default=50, ge=1, le=200),
++    offset: int = Query(default=0, ge=0),
++) -> Dict[str, Any]:
++    """项目级运行/错误日志。
++
++    数据源是 `task_events`（进程级运行日志与异常聚合通道在本仓库尚未实现）：
++    - `severity=error`：状态属于 failed/failure/error/blocked/timeout 的事件；
++    - `severity=info`：其余事件。
++    """
++    ctx.require(PROJECT_PERMISSION)
++    project_id = _require_project_scope(ctx, campaign_id)
++    if severity not in ("all", "error", "info"):
++        raise HTTPException(status_code=422, detail="severity 只能是 all / error / info")
++
++    query = db.query(TaskEvents).filter(TaskEvents.campaign_id == project_id)
++    if severity == "error":
++        query = query.filter(TaskEvents.status.in_(ERROR_STATUSES))
++    elif severity == "info":
++        query = query.filter(
++            (TaskEvents.status.is_(None)) | (TaskEvents.status.notin_(ERROR_STATUSES))
++        )
++    total = query.count()
++    rows = (
++        query.order_by(TaskEvents.created_at.desc()).offset(offset).limit(limit).all()
++    )
++    return {
++        "campaign_id": project_id,
++        "scope": "project",
++        "severity": severity,
++        "total": total,
++        "limit": limit,
++        "offset": offset,
++        "items": [
++            {
++                "event_id": row.event_id,
++                "task_id": row.task_id,
++                "event_category": row.event_category,
++                "event_type": row.event_type,
++                "source": row.source,
++                "action": row.action,
++                "status": row.status,
++                "severity": "error" if (row.status or "") in ERROR_STATUSES else "info",
++                "message": row.message,
++                "payload": row.payload,
++                "created_at": _iso(row.created_at),
++            }
++            for row in rows
++        ],
++        "source_note": "数据源：task_events（项目事件日志）。进程/容器级运行日志与异常聚合尚未实现，不伪造。",
++    }
++
++
++@router.get("/project/statistics")
++def project_statistics(
++    ctx: AuthzContext = Depends(get_authz),
++    db: Session = Depends(get_db),
++    campaign_id: Optional[str] = Query(default=None),
++    days: int = Query(default=7, ge=1, le=90),
++) -> Dict[str, Any]:
++    """项目任务统计：状态分布、执行结果分布、事件分类分布与按天趋势（只算本项目）。"""
++    ctx.require(PROJECT_PERMISSION)
++    project_id = _require_project_scope(ctx, campaign_id)
++    task_ids = _task_ids_of_project(db, project_id)
++
++    task_by_status = {
++        (row[0] or "UNKNOWN"): int(row[1])
++        for row in db.query(TestTasks.status, func.count(TestTasks.id))
++        .filter(TestTasks.campaign_id == project_id)
++        .group_by(TestTasks.status)
++        .all()
++    }
++    execution_by_status = {
++        (row[0] or "UNKNOWN"): int(row[1])
++        for row in db.query(TaskExecutions.status, func.count(TaskExecutions.id))
++        .filter(TaskExecutions.task_id.in_(task_ids))
++        .group_by(TaskExecutions.status)
++        .all()
++    }
++    event_by_category = {
++        (row[0] or "unknown"): int(row[1])
++        for row in db.query(TaskEvents.event_category, func.count(TaskEvents.id))
++        .filter(TaskEvents.campaign_id == project_id)
++        .group_by(TaskEvents.event_category)
++        .all()
++    }
++
++    since = _since(days * 24)
++    daily_rows = (
++        db.query(func.date(TaskEvents.created_at), func.count(TaskEvents.id))
++        .filter(TaskEvents.campaign_id == project_id, TaskEvents.created_at >= since)
++        .group_by(func.date(TaskEvents.created_at))
++        .all()
++    )
++    daily = [{"date": str(row[0]), "events": int(row[1])} for row in daily_rows]
++
++    audit_by_action = {
++        (row[0] or "unknown"): int(row[1])
++        for row in db.query(AuditLog.action, func.count(AuditLog.id))
++        .filter(AuditLog.campaign_id == project_id, AuditLog.created_at >= since)
++        .group_by(AuditLog.action)
++        .all()
++    }
++
++    return {
++        "campaign_id": project_id,
++        "scope": "project",
++        "window_days": days,
++        "tasks_by_status": task_by_status,
++        "executions_by_status": execution_by_status,
++        "events_by_category": event_by_category,
++        "events_daily": daily,
++        "audit_by_action": audit_by_action,
++        "note": "统计范围仅限本项目；错误率按 task_executions.status=failed 计算，不混算全站调用。",
+     }
+diff --git a/backend/api/v1/egress.py b/backend/api/v1/egress.py
+index 4a68731e..7111e17c 100644
+--- a/backend/api/v1/egress.py
++++ b/backend/api/v1/egress.py
+@@ -1,32 +1,49 @@
+ """攻击方出口配置 API（代理 / 代理池 API / 出口 IP 查询 / 证书）。
+ 
+-- GET    /egress/profiles          列表 + 当前生效项
+-- POST   /egress/profiles          新建（管理员）
+-- PATCH  /egress/profiles/{ref}    修改（管理员）
+-- POST   /egress/profiles/{ref}/activate    启用（同类型互斥）
++- GET    /egress/profiles          列表 + 当前生效项（按项目范围过滤）
++- POST   /egress/profiles          新建（需 `tool.manage`，可指定 project_id）
++- PATCH  /egress/profiles/{ref}    修改
++- POST   /egress/profiles/{ref}/activate    启用（同作用域同类型互斥）
+ - POST   /egress/profiles/{ref}/deactivate  停用
+ - POST   /egress/profiles/{ref}/test        真实连通测试并写回结论
+-- DELETE /egress/profiles/{ref}    删除（管理员）
++- DELETE /egress/profiles/{ref}    删除
+ - GET    /egress/exit-ip           用当前出口查一次公网 IP
+ 
+ 密钥永不入库、永不回显：只接受 `auth_ref`（环境变量名），
+ `endpoint` 中若带 userinfo 会被剥掉后再返回。
++
++项目隔离（TASK-AUTH-002 / 0025）：
++- `project_id IS NULL` 是**全局公共出口**，所有项目都能用，只有全局管理员能改；
++- 有值的出口只属于该项目：项目成员只能看到自己项目的出口 + 全局公共出口；
++- 列表/统计在 SQL 阶段过滤；改/启用/停用/删除/测试都先做对象级校验，
++  越权统一 404 并写 `audit_log`；
++- 运行时链路（爬虫、内容匹配）仍调用 `egress.active_proxy(db)` 拿全局出口，
++  不受本次改造影响，也不会因为项目出口被启用而断掉。
+ """
+ 
+ from typing import Any, Dict, List, Optional
+ 
+-from fastapi import APIRouter, Depends, HTTPException, status
++from fastapi import APIRouter, Depends, HTTPException, Query, status
+ from pydantic import BaseModel, Field
+ from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
+-from backend.core.security import get_current_admin_user, get_current_user
++from backend.core.authz import (
++    AuthzContext,
++    ensure_egress_profile_access,
++    get_authz,
++    resolve_write_project,
++)
+ from backend.db.base import get_db
+-from backend.db.models import EgressProfiles, Users
++from backend.db.models import EgressProfiles
+ from backend.services import egress
+ 
+ router = APIRouter(prefix="/egress", tags=["egress"])
+ 
++#: 读出口配置需要的权限码；改动需要 tool.manage（与工具管理同一套，不另建权限）
++READ_PERMISSION = "tool.read"
++WRITE_PERMISSION = "tool.manage"
++
+ 
+ class ProfileCreate(BaseModel):
+     name: str = Field(..., min_length=1, max_length=120)
+@@ -39,6 +56,7 @@ class ProfileCreate(BaseModel):
+     verify_tls: bool = True
+     waiver_acknowledged: bool = False
+     notes: Optional[str] = Field(None, max_length=2000)
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ class ProfileUpdate(BaseModel):
+@@ -76,13 +94,28 @@ def _resolve(db: Session, ref: str) -> EgressProfiles:
+ 
+ @router.get("/profiles")
+ async def list_profiles(
++    project_id: Optional[str] = Query(None, max_length=80),
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    rows = db.scalars(select(EgressProfiles).order_by(EgressProfiles.created_at.desc())).all()
++    query = select(EgressProfiles)
++    allowed = ctx.campaign_ids
++    if project_id:
++        project = ctx.ensure_project(project_id, READ_PERMISSION)
++        query = query.where(EgressProfiles.project_id == project.id)
++        summary_ids = [project.id]
++    elif allowed is None:
++        summary_ids = None
++    else:
++        # 项目成员：自己项目的出口 + 全局公共出口
++        query = query.where(
++            EgressProfiles.project_id.in_(allowed) | EgressProfiles.project_id.is_(None)
++        )
++        summary_ids = list(allowed)
++    rows = db.scalars(query.order_by(EgressProfiles.created_at.desc())).all()
+     return {
+         "profiles": [egress.profile_to_dict(row) for row in rows],
+-        "summary": egress.summary(db),
++        "summary": egress.summary(db, summary_ids),
+         "kinds": [
+             {"kind": kind, "label": label} for kind, label in egress.KIND_LABELS.items()
+         ],
+@@ -93,7 +126,7 @@ async def list_profiles(
+ async def create_profile(
+     payload: ProfileCreate,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+     if payload.kind not in egress.PROFILE_KINDS:
+         raise HTTPException(
+@@ -109,8 +142,10 @@ async def create_profile(
+             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+             detail="代理模式下无法校验对端 IP，必须显式确认该豁免（waiver_acknowledged=true）",
+         )
++    project_id = resolve_write_project(ctx, payload.project_id, WRITE_PERMISSION)
+     row = EgressProfiles(
+         profile_id=_new_profile_id(),
++        project_id=project_id,
+         name=payload.name,
+         kind=payload.kind,
+         endpoint=payload.endpoint,
+@@ -121,7 +156,7 @@ async def create_profile(
+         verify_tls=payload.verify_tls,
+         waiver_acknowledged=payload.waiver_acknowledged,
+         notes=payload.notes,
+-        created_by=getattr(current_user, "username", None),
++        created_by=getattr(ctx.user, "username", None),
+         status="unverified",
+     )
+     db.add(row)
+@@ -135,9 +170,9 @@ async def update_profile(
+     ref: str,
+     payload: ProfileUpdate,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    row = _resolve(db, ref)
++    row = ensure_egress_profile_access(ctx, ref, permission=WRITE_PERMISSION)
+     data = payload.model_dump(exclude_unset=True)
+     if "endpoint" in data:
+         try:
+@@ -159,9 +194,9 @@ async def update_profile(
+ async def activate_profile(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    row = _resolve(db, ref)
++    row = ensure_egress_profile_access(ctx, ref, permission=WRITE_PERMISSION)
+     if row.kind == "proxy" and not row.waiver_acknowledged:
+         raise HTTPException(
+             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+@@ -182,9 +217,9 @@ async def activate_profile(
+ async def deactivate_profile(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    row = _resolve(db, ref)
++    row = ensure_egress_profile_access(ctx, ref, permission=WRITE_PERMISSION)
+     row.is_active = False
+     db.add(row)
+     db.commit()
+@@ -197,9 +232,9 @@ async def test_profile(
+     ref: str,
+     payload: TestRequest,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    row = _resolve(db, ref)
++    row = ensure_egress_profile_access(ctx, ref, permission=WRITE_PERMISSION)
+     result = egress.test_profile(db, row, payload.target_url or "")
+     return {"profile": egress.profile_to_dict(row), "result": result}
+ 
+@@ -208,9 +243,9 @@ async def test_profile(
+ async def delete_profile(
+     ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_admin_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    row = _resolve(db, ref)
++    row = ensure_egress_profile_access(ctx, ref, permission=WRITE_PERMISSION)
+     profile_id = row.profile_id
+     db.delete(row)
+     db.commit()
+@@ -219,12 +254,21 @@ async def delete_profile(
+ 
+ @router.get("/exit-ip")
+ async def exit_ip(
++    project_id: Optional[str] = Query(None, max_length=80),
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ) -> Dict[str, Any]:
+-    proxy = egress.active_proxy(db)
++    effective_project: Optional[str] = None
++    if project_id:
++        effective_project = ctx.ensure_project(project_id, READ_PERMISSION).id
++    elif not ctx.is_global_admin:
++        # 项目成员：用自己的项目出口（没有就用全局公共出口）
++        owned = sorted(ctx.memberships.keys())
++        effective_project = owned[0] if owned else None
++    proxy = egress.active_proxy(db, effective_project)
+     info = egress.ip_lookup(db, proxy)
+     return {
++        "project_id": effective_project,
+         "active_proxy": egress.profile_to_dict(proxy) if proxy else None,
+         **info,
+     }
+diff --git a/backend/api/v1/operation_modes.py b/backend/api/v1/operation_modes.py
+index f18ecbe1..940029d3 100644
+--- a/backend/api/v1/operation_modes.py
++++ b/backend/api/v1/operation_modes.py
+@@ -1,10 +1,10 @@
+ """三级攻防模式控制器 API
+ 
+-- GET  /operation-modes                 列出实验室 + 当前模式 + 三档可切换性（只读，登录用户）
++- GET  /operation-modes                 列出实验室 + 当前模式 + 三档可切换性（只读）
+ - POST /operation-modes/switch          切换模式（仅超级管理员，写审计与策略版本）
+-- GET  /operation-modes/history         模式切换历史（登录用户，观察者只读）
+-- GET  /laboratories                    实验室列表（登录用户）
+-- POST /laboratories                    登记实验室（仅超级管理员）
++- GET  /operation-modes/history         模式切换历史
++- GET  /laboratories                    实验室列表（按项目范围过滤，TASK-AUTH-002）
++- POST /laboratories                    登记实验室（需该项目的 `range.manage`）
+ - POST /laboratories/{ref}/restore-test  真实恢复验证（无后端则 409，不做口头声明）
+ """
+ 
+@@ -14,8 +14,17 @@ from typing import Any, Dict, List, Optional
+ 
+ from fastapi import APIRouter, Depends, HTTPException, status
+ from pydantic import BaseModel, Field
++from sqlalchemy import select
+ from sqlalchemy.orm import Session
+ 
++from backend.core.authz import (
++    AuthzContext,
++    campaign_of_laboratory,
++    ensure_environment_access,
++    ensure_laboratory_access,
++    get_authz,
++    resolve_write_project,
++)
+ from backend.core.security import get_current_active_superuser, get_current_user
+ from backend.db.base import get_db
+ from backend.db.models import Laboratories, OperationModeHistory, TestEnvironments, Users
+@@ -24,6 +33,10 @@ from backend.services import operation_modes as modes
+ router = APIRouter(prefix="/operation-modes", tags=["operation-modes"])
+ lab_router = APIRouter(prefix="/laboratories", tags=["operation-modes"])
+ 
++#: 实验室属"靶场"能力：读用 range.read，登记/恢复验证用 range.manage
++LAB_READ_PERMISSION = "range.read"
++LAB_WRITE_PERMISSION = "range.manage"
++
+ 
+ def _utcnow() -> datetime:
+     return datetime.now(timezone.utc)
+@@ -38,6 +51,7 @@ class LaboratoryCreate(BaseModel):
+     snapshot_backend: str = Field("none", description="none / docker / vm")
+     snapshot_reference: Optional[str] = None
+     budget: Optional[Dict[str, Any]] = None
++    project_id: Optional[str] = Field(None, max_length=80)
+ 
+ 
+ class ModeSwitchRequest(BaseModel):
+@@ -53,16 +67,59 @@ def _require_lab(db: Session, ref: str) -> Laboratories:
+     return lab
+ 
+ 
++def _lab_scope_query(ctx: AuthzContext, query, project_ref: Optional[str] = None):
++    """把"可访问的实验室"条件加到任意 Laboratories 查询上（TASK-AUTH-002）。
++
++    - 全局管理员：不加条件（能看到待归属）。
++    - 项目成员：`project_id` 在自己项目里，或 `project_id` 为空但
++      `environment_id` 属于自己项目的环境（历史数据可推导的情形）。
++    - 待归属（两者都为空）对项目成员不可见。
++    """
++    from sqlalchemy import select as sa_select
++
++    if project_ref:
++        return query.where(
++            (Laboratories.project_id == project_ref)
++            | (
++                Laboratories.project_id.is_(None)
++                & Laboratories.environment_id.in_(
++                    sa_select(TestEnvironments.id).where(
++                        TestEnvironments.project_id == project_ref
++                    )
++                )
++            )
++        )
++    allowed = ctx.campaign_ids
++    if allowed is None:
++        return query
++    env_ids = sa_select(TestEnvironments.id).where(TestEnvironments.project_id.in_(allowed))
++    return query.where(
++        Laboratories.project_id.in_(allowed)
++        | (Laboratories.project_id.is_(None) & Laboratories.environment_id.in_(env_ids))
++    )
++
++
++def _visible_lab_ids(ctx: AuthzContext) -> Optional[set]:
++    from sqlalchemy import select as sa_select
++
++    if ctx.campaign_ids is None:
++        return None
++    rows = ctx.db.execute(_lab_scope_query(ctx, sa_select(Laboratories.id))).scalars().all()
++    return set(rows)
++
++
+ @router.get("")
+ async def list_operation_modes(
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ):
+-    labs = db.query(Laboratories).order_by(Laboratories.created_at.desc()).all()
++    labs = db.scalars(
++        _lab_scope_query(ctx, select(Laboratories)).order_by(Laboratories.created_at.desc())
++    ).all()
+     items: List[Dict[str, Any]] = []
+     for lab in labs:
+         data = modes.laboratory_to_dict(db, lab)
+-        data["available_modes"] = modes.available_modes(db, lab, current_user)
++        data["available_modes"] = modes.available_modes(db, lab, ctx.user)
+         items.append(data)
+     return {
+         "total": len(items),
+@@ -72,9 +129,9 @@ async def list_operation_modes(
+         ],
+         "items": items,
+         "operator": {
+-            "username": current_user.username,
+-            "is_superuser": bool(current_user.is_superuser),
+-            "can_switch": bool(current_user.is_superuser),
++            "username": ctx.user.username,
++            "is_superuser": bool(ctx.user.is_superuser),
++            "can_switch": bool(ctx.user.is_superuser),
+         },
+     }
+ 
+@@ -103,12 +160,18 @@ async def list_mode_history(
+     laboratory_id: Optional[str] = None,
+     limit: int = 50,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ):
+     query = db.query(OperationModeHistory)
+     if laboratory_id:
+-        lab = _require_lab(db, laboratory_id)
++        lab = ensure_laboratory_access(ctx, laboratory_id, permission=LAB_READ_PERMISSION)
+         query = query.filter(OperationModeHistory.laboratory_id == lab.id)
++    else:
++        visible = _visible_lab_ids(ctx)
++        if visible is not None:
++            if not visible:
++                return {"total": 0, "items": []}
++            query = query.filter(OperationModeHistory.laboratory_id.in_(visible))
+     rows = query.order_by(OperationModeHistory.created_at.desc()).limit(max(1, min(limit, 200))).all()
+     items = []
+     for row in rows:
+@@ -130,19 +193,43 @@ async def list_mode_history(
+ 
+ @lab_router.get("")
+ async def list_laboratories(
++    project_id: Optional[str] = None,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_user),
++    ctx: AuthzContext = Depends(get_authz),
+ ):
+-    labs = db.query(Laboratories).order_by(Laboratories.created_at.desc()).all()
+-    return {"total": len(labs), "items": [modes.laboratory_to_dict(db, lab) for lab in labs]}
++    """实验室列表（TASK-AUTH-002：项目级隔离）。
++
++    项目归属优先取 `laboratories.project_id`，历史数据没有值时经
++    `environment_id → test_environments.project_id` 推导；两者都可能为空，
++    那就是**待归属**，只有全局管理员看得到。
++    """
++    project_ref: Optional[str] = None
++    if project_id:
++        project_ref = ctx.ensure_project(project_id, LAB_READ_PERMISSION).id
++    labs = db.scalars(
++        _lab_scope_query(ctx, select(Laboratories), project_ref).order_by(
++            Laboratories.created_at.desc()
++        )
++    ).all()
++    items = []
++    for lab in labs:
++        data = modes.laboratory_to_dict(db, lab)
++        data["project_id"] = campaign_of_laboratory(db, lab)
++        items.append(data)
++    return {"total": len(items), "items": items}
+ 
+ 
+ @lab_router.post("", status_code=status.HTTP_201_CREATED)
+ async def create_laboratory(
+     payload: LaboratoryCreate,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_active_superuser),
++    ctx: AuthzContext = Depends(get_authz),
+ ):
++    """登记实验室：必须在该环境所属项目里具备 `range.manage`。
++
++    本机默认只有超级管理员持有 `range.manage`，所以行为与迁移前一致（超管独占），
++    但判定改成了"权限码 + 项目成员"，不再是"是不是 superuser"的硬编码。
++    """
+     env = db.get(TestEnvironments, payload.environment_id)
+     if env is None:
+         env = (
+@@ -152,6 +239,13 @@ async def create_laboratory(
+         )
+     if env is None:
+         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="测试环境不存在")
++    env = ensure_environment_access(ctx, env.id, permission=LAB_READ_PERMISSION)
++    project_id = resolve_write_project(
++        ctx,
++        getattr(payload, "project_id", None),
++        LAB_WRITE_PERMISSION,
++        fallback_project_id=getattr(env, "project_id", None),
++    )
+     if payload.isolation_kind not in modes.ISOLATION_KINDS:
+         raise HTTPException(
+             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+@@ -173,6 +267,7 @@ async def create_laboratory(
+     lab = Laboratories(
+         id=str(uuid.uuid4()),
+         laboratory_id=modes.new_laboratory_id(),
++        project_id=project_id,
+         name=payload.name,
+         description=payload.description,
+         environment_id=env.id,
+@@ -182,29 +277,32 @@ async def create_laboratory(
+         snapshot_reference=payload.snapshot_reference,
+         budget=payload.budget,
+         status="active",
+-        created_by=current_user.id,
++        created_by=ctx.user.id,
+         created_at=now,
+         updated_at=now,
+     )
+     db.add(lab)
+     db.commit()
+     db.refresh(lab)
+-    return modes.laboratory_to_dict(db, lab)
++    data = modes.laboratory_to_dict(db, lab)
++    data["project_id"] = campaign_of_laboratory(db, lab)
++    return data
+ 
+ 
+ @lab_router.post("/{lab_ref}/restore-test")
+ async def restore_test(
+     lab_ref: str,
+     db: Session = Depends(get_db),
+-    current_user: Users = Depends(get_current_active_superuser),
++    ctx: AuthzContext = Depends(get_authz),
+ ):
+     """真实恢复验证：只有在登记了 docker/vm 后端且宿主机后端可用时才通过。
+ 
+     本机没有 Docker 时明确返回 409（这是真实结果，不是模拟通过）。
++    需要该实验室所属项目的 `range.manage`；待归属实验室只对全局管理员开放。
+     """
+     import shutil
+ 
+-    lab = _require_lab(db, lab_ref)
++    lab = ensure_laboratory_access(ctx, lab_ref, permission=LAB_WRITE_PERMISSION)
+     if lab.snapshot_backend == "none" or not lab.snapshot_reference:
+         raise HTTPException(
+             status_code=status.HTTP_409_CONFLICT,
+diff --git a/backend/core/authz.py b/backend/core/authz.py
+index f2cfd4b7..9f2c9a8d 100644
+--- a/backend/core/authz.py
++++ b/backend/core/authz.py
+@@ -272,6 +272,7 @@ class AuthzContext:
+                 result="failure",
+                 risk="medium",
+                 request=self.request,
++                campaign_id=campaign_id or None,
+             )
+         except Exception:  # noqa: BLE001 - 审计失败不能把 403/404 变成 500
+             pass
+@@ -476,3 +477,144 @@ def environment_ids_of(ctx: AuthzContext) -> Optional[Set[str]]:
+ def require_superadmin(ctx: AuthzContext) -> None:
+     if not ctx.is_superadmin:
+         raise _deny_403("需要超级管理员权限")
++
++
++# --- 五组业务模块（TASK-AUTH-002 / 0025）-----------------------------------
++#
++# /analysis、/crawler、/content、/egress、/laboratories 在 0025 之前没有项目维度。
++# 这里统一提供「对象 → 项目」解析与「项目范围 → SQL 条件」两件事，路由不再各写一套。
++#
++# `project_id IS NULL` 一律表示**待归属**：项目成员看不到（他无权访问任何项目），
++# 只有全局管理员能在「待归属」清单里看到并显式归属，避免历史数据被自动塞进默认项目。
++
++
++def campaign_of_analysis_run(run) -> Optional[str]:
++    return run.project_id
++
++
++def campaign_of_crawl_run(run) -> Optional[str]:
++    return run.project_id
++
++
++def campaign_of_content_job(job) -> Optional[str]:
++    return job.project_id
++
++
++def campaign_of_egress_profile(profile) -> Optional[str]:
++    return profile.project_id
++
++
++def campaign_of_laboratory(db: Session, laboratory) -> Optional[str]:
++    """实验室 → 项目：优先看自己的列，缺失时经 environment_id 推导（不改数据）。"""
++    if laboratory.project_id:
++        return laboratory.project_id
++    if laboratory.environment_id:
++        env = db.get(TestEnvironments, laboratory.environment_id)
++        if env is not None:
++            return env.project_id
++    return None
++
++
++def _ensure_row_access(ctx: AuthzContext, row, campaign_id: Optional[str], permission: str):
++    """对象级检查：不属于任何项目（待归属）时只对全局管理员开放。"""
++    if campaign_id is None:
++        if not ctx.is_global_admin:
++            ctx.audit_denial(permission=permission, campaign_id=None)
++            raise _deny_404()
++    elif not ctx.can_access_campaign(campaign_id):
++        ctx.audit_denial(permission=permission, campaign_id=campaign_id)
++        raise _deny_404()
++    if permission:
++        ctx.require(permission, campaign_id)
++    return row
++
++
++def ensure_analysis_run_access(ctx: AuthzContext, run_ref: str, permission: str = "workspace.redteam.read"):
++    from backend.db.models import AnalysisRuns
++
++    run = ctx.db.scalar(
++        select(AnalysisRuns).where((AnalysisRuns.run_id == run_ref) | (AnalysisRuns.id == run_ref))
++    )
++    if run is None:
++        raise _deny_404()
++    return _ensure_row_access(ctx, run, campaign_of_analysis_run(run), permission)
++
++
++def ensure_crawl_run_access(ctx: AuthzContext, run_ref: str, permission: str = "workspace.redteam.read"):
++    from backend.db.models import CrawlRuns
++
++    run = ctx.db.scalar(
++        select(CrawlRuns).where((CrawlRuns.run_id == run_ref) | (CrawlRuns.id == run_ref))
++    )
++    if run is None:
++        raise _deny_404()
++    return _ensure_row_access(ctx, run, campaign_of_crawl_run(run), permission)
++
++
++def ensure_content_job_access(ctx: AuthzContext, job_ref: str, permission: str = "workspace.redteam.read"):
++    from backend.db.models import ContentJobs
++
++    job = ctx.db.scalar(
++        select(ContentJobs).where((ContentJobs.job_id == job_ref) | (ContentJobs.id == job_ref))
++    )
++    if job is None:
++        raise _deny_404()
++    return _ensure_row_access(ctx, job, campaign_of_content_job(job), permission)
++
++
++def ensure_egress_profile_access(
++    ctx: AuthzContext, profile_ref: str, permission: str = "tool.read"
++):
++    from backend.db.models import EgressProfiles
++
++    profile = ctx.db.scalar(
++        select(EgressProfiles).where(
++            (EgressProfiles.profile_id == profile_ref) | (EgressProfiles.id == profile_ref)
++        )
++    )
++    if profile is None:
++        raise _deny_404()
++    return _ensure_row_access(ctx, profile, campaign_of_egress_profile(profile), permission)
++
++
++def ensure_laboratory_access(ctx: AuthzContext, lab_ref: str, permission: str = "range.read"):
++    from backend.db.models import Laboratories
++
++    lab = ctx.db.scalar(
++        select(Laboratories).where(
++            (Laboratories.laboratory_id == lab_ref) | (Laboratories.id == lab_ref)
++        )
++    )
++    if lab is None:
++        raise _deny_404()
++    return _ensure_row_access(ctx, lab, campaign_of_laboratory(ctx.db, lab), permission)
++
++
++def resolve_write_project(
++    ctx: AuthzContext,
++    project_ref: Optional[str],
++    permission: str,
++    *,
++    fallback_project_id: Optional[str] = None,
++) -> Optional[str]:
++    """写入时的项目归属判定（五组模块共用）。
++
++    - 显式给了项目：必须是成员且具备该权限码，否则统一 404（不泄露项目是否存在）。
++    - 没给项目、但能从关联对象推导（如环境自带 project_id）：用推导值，仍要做成员校验。
++    - 都没有：全局管理员可以写入「待归属」（project_id = NULL，稍后显式归属）；
++      项目成员不允许，返回 422 说明必须指定项目 —— 否则他建完自己都看不见。
++    """
++    ref = (project_ref or "").strip() or (fallback_project_id or "").strip() or None
++    if ref:
++        project = ctx.ensure_project(ref, permission)
++        return project.id
++    if ctx.is_global_admin:
++        return None
++    ctx.audit_denial(permission=permission, campaign_id=None, detail="写入未指定项目")
++    from fastapi import HTTPException
++
++    raise HTTPException(
++        status_code=422,
++        detail="必须指定项目（project_id）：项目成员不能创建不属于任何项目的数据",
++    )
++
+diff --git a/backend/core/rbac_catalog.py b/backend/core/rbac_catalog.py
+index e8b8f46d..0ecd6de6 100644
+--- a/backend/core/rbac_catalog.py
++++ b/backend/core/rbac_catalog.py
+@@ -107,6 +107,15 @@ PERMISSIONS: Dict[str, Tuple[str, str]] = {
+     "execution.run": ("执行发起", "发起真实工具调用与执行"),
+     # 平台与审计
+     "platform.read": ("平台结构读取", "查看平台结构目录与接口矩阵"),
++    # 开发与运维控制中心（TASK-AUTH-002 / 0025）
++    "developer.center.read": (
++        "开发中心系统监控读取",
++        "查看端点快照、全站调用记录、系统审计等**全局系统监控**数据（平台级，不含项目业务数据）",
++    ),
++    "developer.center.project.read": (
++        "开发中心项目业务监控读取",
++        "查看自己所属项目的任务、执行、证据、审计与统计（项目级业务监控，按项目范围过滤）",
++    ),
+     "audit.read": ("审计读取", "查看审计日志"),
+     "audit.export": ("审计导出", "导出审计日志"),
+     # 用户与角色
+@@ -140,6 +149,7 @@ _REDTEAM_PERMISSIONS = (
+     "execution.read",
+     "execution.run",
+     "platform.read",
++    "developer.center.project.read",
+ )
+ 
+ _BLUETEAM_PERMISSIONS = (
+@@ -158,6 +168,7 @@ _BLUETEAM_PERMISSIONS = (
+     # 蓝方需要看红方执行记录才能做红蓝关联（只读）
+     "execution.read",
+     "platform.read",
++    "developer.center.project.read",
+ )
+ 
+ _OBSERVER_PERMISSIONS = (
+@@ -175,6 +186,7 @@ _OBSERVER_PERMISSIONS = (
+     # 观察方查看红方活动台账/执行记录（只读）
+     "execution.read",
+     "platform.read",
++    "developer.center.project.read",
+ )
+ 
+ # 角色 -> 权限码
+diff --git a/backend/db/models.py b/backend/db/models.py
+index decd31ba..e24ee1da 100644
+--- a/backend/db/models.py
++++ b/backend/db/models.py
+@@ -588,6 +588,10 @@ class AnalysisRuns(Base):
+ 
+     id = Column(String, primary_key=True, default=_new_uuid)
+     run_id = Column(String(50), unique=True, nullable=False, index=True)
++    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属（历史数据不自动猜测，由全局管理员确认归属）
++    project_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     input_type = Column(String(20), nullable=False)  # url / domain / ip / cidr / region
+     input_value = Column(String(500), nullable=False)
+     environment_id = Column(String, nullable=True)
+@@ -692,6 +696,10 @@ class Laboratories(Base):
+ 
+     id = Column(String, primary_key=True, default=_new_uuid)
+     laboratory_id = Column(String(50), unique=True, nullable=False, index=True)
++    # TASK-AUTH-002 / 0025：项目归属（同时可从 environment_id 推导，NULL = 待归属）
++    project_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     name = Column(String, nullable=False)
+     description = Column(Text, nullable=True)
+     environment_id = Column(String, ForeignKey("test_environments.id", ondelete="CASCADE"), nullable=False, index=True)
+@@ -769,6 +777,10 @@ class EgressProfiles(Base):
+ 
+     id = Column(String, primary_key=True, default=_new_uuid)
+     profile_id = Column(String(50), unique=True, nullable=False, index=True)
++    # TASK-AUTH-002 / 0025：NULL = 全局出口（所有项目共用）或待归属；有值 = 该项目专属出口
++    project_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     name = Column(String(120), nullable=False)
+     kind = Column(String(30), nullable=False, index=True)  # proxy / proxy_pool_api / ip_lookup / certificate
+     endpoint = Column(String(500), nullable=True)
+@@ -802,6 +814,10 @@ class ContentJobs(Base):
+ 
+     id = Column(String, primary_key=True, default=_new_uuid)
+     job_id = Column(String(50), unique=True, nullable=False, index=True)
++    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属
++    project_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     mode = Column(String(20), nullable=False, index=True)  # image / keyword
+     query_text = Column(String(500), nullable=True)
+     scope = Column(String(500), nullable=True)
+@@ -858,6 +874,10 @@ class CrawlRuns(Base):
+ 
+     id = Column(String, primary_key=True, default=_new_uuid)
+     run_id = Column(String(50), unique=True, nullable=False, index=True)
++    # TASK-AUTH-002 / 0025：项目归属；NULL = 待归属
++    project_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     environment_id = Column(String, nullable=True)
+     environment_ref = Column(String(50), nullable=True)
+     seed_url = Column(String(500), nullable=False)
+@@ -1062,6 +1082,10 @@ class AuditLog(Base):
+     action = Column(String(80), nullable=False, index=True)
+     target_type = Column(String(60), nullable=False)
+     target_ref = Column(String(200), nullable=True, index=True)
++    # TASK-AUTH-002 / 0025：项目维度审计（NULL = 平台级操作，不属于任何项目）
++    campaign_id = Column(
++        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
++    )
+     before_json = Column(JSON, nullable=True)
+     after_json = Column(JSON, nullable=True)
+     result = Column(String(20), nullable=False, default="success", index=True)
+diff --git a/backend/developer_center/security/audit.py b/backend/developer_center/security/audit.py
+index 8f62b5d8..591dc14f 100644
+--- a/backend/developer_center/security/audit.py
++++ b/backend/developer_center/security/audit.py
+@@ -93,11 +93,15 @@ def write_audit(
+     actor_type: str = "user",
+     source_ip: Optional[str] = None,
+     request: Any = None,
++    campaign_id: Optional[str] = None,
+ ) -> bool:
+     """写一条审计。
+ 
+     `request`（可选 Starlette Request）在场时，自动补齐 `correlation_id` 与 `source_ip`，
+     调用方不用自己判空；`source_ip` 只记直连地址，不解析 X-Forwarded-For（避免被伪造值污染）。
++
++    `campaign_id`（TASK-AUTH-002 / 0025）：项目级操作填所属项目内部 id，
++    平台级操作留空，便于按项目审阅审计记录。
+     """
+     global _failures
+     if request is not None:
+@@ -122,6 +126,7 @@ def write_audit(
+                     risk=risk,
+                     source_ip=(source_ip or None),
+                     correlation_id=correlation_id,
++                    campaign_id=(campaign_id or None),
+                     created_at=datetime.now(timezone.utc),
+                 )
+             )
+diff --git a/backend/main.py b/backend/main.py
+index de408b67..ae1ab8bb 100644
+--- a/backend/main.py
++++ b/backend/main.py
+@@ -173,6 +173,15 @@ RBAC_WRITE_PREFIXES = (
+     "/api/v1/platform",
+     "/api/v1/admin/members",
+     "/api/v1/admin/roles",
++    # TASK-AUTH-002：五组业务模块与待归属归属接口已接入项目级鉴权，
++    # 不能再被旧闸门以"尚未接入"为由拦下（否则项目成员永远写不了自己项目的数据）。
++    "/api/v1/analysis",
++    "/api/v1/crawler",
++    "/api/v1/content",
++    "/api/v1/egress",
++    "/api/v1/laboratories",
++    "/api/v1/operation-modes",
++    "/api/v1/admin/project-scope",
+ )
+ 
+ 
+diff --git a/backend/services/content_match.py b/backend/services/content_match.py
+index 00a33113..73d7c2c2 100644
+--- a/backend/services/content_match.py
++++ b/backend/services/content_match.py
+@@ -472,6 +472,7 @@ def run_job(
+ def job_to_dict(row: ContentJobs) -> Dict[str, Any]:
+     return {
+         "job_id": row.job_id,
++        "project_id": getattr(row, "project_id", None),
+         "mode": row.mode,
+         "query_text": row.query_text,
+         "scope": row.scope,
+diff --git a/backend/services/crawler/engine.py b/backend/services/crawler/engine.py
+index abf07801..c460c54f 100644
+--- a/backend/services/crawler/engine.py
++++ b/backend/services/crawler/engine.py
+@@ -464,6 +464,7 @@ def run_crawl(db: Session, run: CrawlRuns, *, environment: Optional[TestEnvironm
+ def run_to_dict(row: CrawlRuns) -> Dict[str, Any]:
+     return {
+         "run_id": row.run_id,
++        "project_id": getattr(row, "project_id", None),
+         "seed_url": row.seed_url,
+         "keyword": row.keyword,
+         "environment_ref": row.environment_ref,
+diff --git a/backend/services/egress.py b/backend/services/egress.py
+index 0cfaca47..d7edda6c 100644
+--- a/backend/services/egress.py
++++ b/backend/services/egress.py
+@@ -213,25 +213,48 @@ def ip_lookup(db: Session, proxy_profile: Optional[EgressProfiles]) -> Dict[str,
+ # --------------------------------------------------------------------------- 查询 / 校验
+ 
+ 
+-def active_profile(db: Session, kind: str) -> Optional[EgressProfiles]:
++def active_profile(db: Session, kind: str, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
++    """取当前生效的某类出口配置。
++
++    `project_id` 为 None 时保持迁移前的行为（全局唯一启用项），
++    这样爬虫/内容匹配这些没有项目上下文的执行链路不受影响；
++    传入 project_id 时优先该项目自己的出口，找不到再回落到全局出口。
++    """
++    if project_id is None:
++        return db.scalar(
++            select(EgressProfiles).where(
++                EgressProfiles.kind == kind, EgressProfiles.is_active.is_(True)
++            )
++        )
++    scoped = db.scalar(
++        select(EgressProfiles).where(
++            EgressProfiles.kind == kind,
++            EgressProfiles.is_active.is_(True),
++            EgressProfiles.project_id == project_id,
++        )
++    )
++    if scoped is not None:
++        return scoped
+     return db.scalar(
+         select(EgressProfiles).where(
+-            EgressProfiles.kind == kind, EgressProfiles.is_active.is_(True)
++            EgressProfiles.kind == kind,
++            EgressProfiles.is_active.is_(True),
++            EgressProfiles.project_id.is_(None),
+         )
+     )
+ 
+ 
+-def active_proxy(db: Session) -> Optional[EgressProfiles]:
+-    return active_profile(db, "proxy")
++def active_proxy(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
++    return active_profile(db, "proxy", project_id)
+ 
+ 
+-def active_certificate(db: Session) -> Optional[EgressProfiles]:
+-    return active_profile(db, "certificate")
++def active_certificate(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
++    return active_profile(db, "certificate", project_id)
+ 
+ 
+-def effective_egress(db: Session) -> Optional[EgressProfiles]:
++def effective_egress(db: Session, project_id: Optional[str] = None) -> Optional[EgressProfiles]:
+     """实际参与请求的配置：代理优先（证书配置同时随代理生效）。"""
+-    return active_proxy(db) or active_certificate(db)
++    return active_proxy(db, project_id) or active_certificate(db, project_id)
+ 
+ 
+ def validate_endpoint(kind: str, endpoint: Optional[str]) -> None:
+@@ -256,6 +279,7 @@ def profile_to_dict(row: EgressProfiles) -> Dict[str, Any]:
+     """给前端的视图：不含任何密钥，endpoint 去掉 userinfo。"""
+     return {
+         "profile_id": row.profile_id,
++        "project_id": row.project_id,
+         "name": row.name,
+         "kind": row.kind,
+         "kind_label": KIND_LABELS.get(row.kind, row.kind),
+@@ -360,12 +384,19 @@ def test_profile(db: Session, row: EgressProfiles, target_url: str) -> Dict[str,
+ 
+ 
+ def deactivate_others(db: Session, row: EgressProfiles) -> None:
+-    """同 kind 只保留一个启用项。"""
+-    others = db.scalars(
+-        select(EgressProfiles).where(
+-            EgressProfiles.kind == row.kind, EgressProfiles.id != row.id
+-        )
+-    ).all()
++    """同一个作用域（全局或同一个项目）内同 kind 只保留一个启用项。
++
++    项目专属出口不会互相抢全局出口：把 A 项目的代理设为生效，
++    不会关掉 B 项目的代理，也不会关掉全局代理。
++    """
++    query = select(EgressProfiles).where(
++        EgressProfiles.kind == row.kind, EgressProfiles.id != row.id
++    )
++    if row.project_id is None:
++        query = query.where(EgressProfiles.project_id.is_(None))
++    else:
++        query = query.where(EgressProfiles.project_id == row.project_id)
++    others = db.scalars(query).all()
+     for other in others:
+         if other.is_active:
+             other.is_active = False
+@@ -373,8 +404,20 @@ def deactivate_others(db: Session, row: EgressProfiles) -> None:
+     db.commit()
+ 
+ 
+-def summary(db: Session) -> Dict[str, Any]:
+-    rows = db.scalars(select(EgressProfiles)).all()
++def summary(db: Session, project_ids: Optional[Iterable[str]] = None) -> Dict[str, Any]:
++    """出口配置统计。
++
++    `project_ids=None` 时统计全部（全局管理员视角）；
++    否则只统计这些项目 + 全局公共配置，用于项目成员看到的真实数量。
++    """
++    query = select(EgressProfiles)
++    if project_ids is not None:
++        ids = list(project_ids)
++        allowed = EgressProfiles.project_id.is_(None)
++        if ids:
++            allowed = allowed | EgressProfiles.project_id.in_(ids)
++        query = query.where(allowed)
++    rows = db.scalars(query).all()
+     proxy = active_proxy(db)
+     cert = active_certificate(db)
+     ip_row = active_profile(db, "ip_lookup")
+diff --git a/backend/services/operation_modes.py b/backend/services/operation_modes.py
+index d9858121..f14e9e00 100644
+--- a/backend/services/operation_modes.py
++++ b/backend/services/operation_modes.py
+@@ -502,6 +502,7 @@ def laboratory_to_dict(db: Session, laboratory: Laboratories) -> Dict[str, Any]:
+     return {
+         "id": laboratory.id,
+         "laboratory_id": laboratory.laboratory_id,
++        "project_id": getattr(laboratory, "project_id", None),
+         "name": laboratory.name,
+         "description": laboratory.description,
+         "environment_id": laboratory.environment_id,
+diff --git a/backend/services/plan_analysis.py b/backend/services/plan_analysis.py
+index ae0e87ae..d31b5e74 100644
+--- a/backend/services/plan_analysis.py
++++ b/backend/services/plan_analysis.py
+@@ -552,6 +552,7 @@ def execute_plan(
+     operator: Users,
+     input_type: Optional[str] = None,
+     operation_mode: Optional[str] = None,
++    project_id: Optional[str] = None,
+ ) -> AnalysisRuns:
+     """构建方案并执行可执行步骤，落一条运行记录。"""
+     plan = build_plan(db, value, input_type=input_type, environment=environment)
+@@ -559,6 +560,7 @@ def execute_plan(
+     run = AnalysisRuns(
+         id=str(uuid.uuid4()),
+         run_id=f"RUN-{uuid.uuid4().hex[:10].upper()}",
++        project_id=project_id or getattr(environment, "project_id", None),
+         input_type=plan["input_type"],
+         input_value=value[:500],
+         environment_id=environment.id,
+@@ -637,6 +639,7 @@ def run_to_dict(run: AnalysisRuns) -> Dict[str, Any]:
+     payload = json.dumps(run.results or [], ensure_ascii=False, sort_keys=True, default=str)
+     return {
+         "run_id": run.run_id,
++        "project_id": getattr(run, "project_id", None),
+         "input_type": run.input_type,
+         "input_value": run.input_value,
+         "environment_ref": run.environment_ref,
+diff --git a/backend/tests/test_authz_rbac_isolation.py b/backend/tests/test_authz_rbac_isolation.py
+index 1c6df112..3db3b437 100644
+--- a/backend/tests/test_authz_rbac_isolation.py
++++ b/backend/tests/test_authz_rbac_isolation.py
+@@ -495,7 +495,8 @@ def test_roles_matrix_endpoint_matches_seed(client, world):
+     assert set(data) >= {"superadmin", "redteam", "blueteam", "observer"}
+     assert data["superadmin"]["scope"] == "GLOBAL"
+     assert data["redteam"]["scope"] == "PROJECT"
+-    assert data["observer"]["permission_count"] == 13
++    # 0025（TASK-AUTH-002）给三个项目角色各加 1 个只读码 developer.center.project.read
++    assert data["observer"]["permission_count"] == 14
+     assert not [p for p in data["observer"]["permissions"] if p.endswith(".write") or
+                 p in ("task.create", "task.update", "task.approve", "execution.run")]
+ 
+@@ -631,10 +632,10 @@ def test_migration_downgrade_and_replay(tmp_path, world, db):
+             for name in ("roles", "permissions", "role_permissions", "project_memberships")
+         }
+         assert counts["roles"] == 4, counts
+-        assert counts["permissions"] == 44, counts
+-        assert counts["role_permissions"] == 88, counts  # superadmin 44 + red 18 + blue 13 + observer 13
++        assert counts["permissions"] == 46, counts  # 0025 新增 developer.center.read / .project.read
++        assert counts["role_permissions"] == 93, counts  # 46 + red 19 + blue 14 + observer 14
+         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
+-        assert revision == "0024_auth_rbac_project_scope"
++        assert revision == "0025_project_scope_extensions"
+         # 旧用户数据与项目成员关系在回滚→重放后仍然只有一份
+         assert conn.execute(text("SELECT count(*) FROM project_memberships")).scalar() == 0
+     engine.dispose()
+diff --git a/backend/tests/test_developer_center.py b/backend/tests/test_developer_center.py
+index 2dc06ded..766e0552 100644
+--- a/backend/tests/test_developer_center.py
++++ b/backend/tests/test_developer_center.py
+@@ -33,7 +33,9 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
+     # + 信息获取能力 3 条
+     # + 远程靶场 10 条（overview / targets CRUD / activate / check / checks / authorize / observer-summary）
+     # 0024（TASK-AUTH-001）新增 5 个管理员 RBAC 端点：168 + 5 = 173
+-    assert total == 173, f"expected 173 method-level endpoints, got {total}"
++    # 0025（TASK-AUTH-002）新增 7 条：/admin/project-scope/{unassigned,assign,handover}
++    # + /developer-center/project/{overview,activity,logs,statistics} = 173 + 7 = 180
++    assert total == 180, f"expected 180 method-level endpoints, got {total}"
+ 
+     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
+     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"
+diff --git a/backend/tests/test_migrations.py b/backend/tests/test_migrations.py
+index fc514454..0aa6ce10 100644
+--- a/backend/tests/test_migrations.py
++++ b/backend/tests/test_migrations.py
+@@ -14,7 +14,7 @@ from backend.db.migrate import (
+     verify_database_revision,
+ )
+ 
+-HEAD = "0024_auth_rbac_project_scope"
++HEAD = "0025_project_scope_extensions"
+ 
+ EXPECTED_TABLES = {
+     "users", "roles", "permissions", "user_roles",
+diff --git a/docs/api/02_API_INTERFACE_CATALOG.md b/docs/api/02_API_INTERFACE_CATALOG.md
+index 5f887329..d6e6f788 100644
+--- a/docs/api/02_API_INTERFACE_CATALOG.md
++++ b/docs/api/02_API_INTERFACE_CATALOG.md
+@@ -1,7 +1,7 @@
+ # 02 · API 接口完整目录（由代码生成）
+ 
+ > 生成脚本：`scripts/audit/gen_api_inventory.py` → `scripts/audit/gen_api_docs.py`（读取 `app.openapi()` 与 SQLite 只读连接）。
+-> 生成时点：2026-12-25 16:20；OpenAPI 路径 145 条、操作 173 条；数据库 46 张表。
++> 生成时点：2026-12-25 17:48；OpenAPI 路径 152 条、操作 180 条；数据库 46 张表。
+ 
+ ## 使用说明
+ 
+@@ -16,14 +16,14 @@
+ | --- | --- | --- |
+ | `tasks` | 任务与审批 | 21 |
+ | `redteam` | 红方（活动台账 / 信息获取 / 设备） | 19 |
+-| `admin` | 管理中心聚合 | 14 |
++| `admin` | 管理中心聚合 | 17 |
+ | `environments` | 环境与连接 | 14 |
++| `developer-center` | 开发管理中心 | 11 |
+ | `range` | 远程靶场 | 10 |
+ | `tools` | 工具接入中心 | 9 |
+ | `egress` | 出口网络 | 8 |
+ | `projects` | 项目 | 8 |
+ | `credentials` | 凭据引用 | 7 |
+-| `developer-center` | 开发管理中心 | 7 |
+ | `analysis` | 目标分析 | 6 |
+ | `content` | 内容匹配 | 6 |
+ | `crawler` | 爬虫采集 | 6 |
+@@ -40,59 +40,59 @@
+ | `health` | 健康检查 | 1 |
+ | `root` | 根路径 | 1 |
+ | `status` | 系统状态 | 1 |
+-| — | **合计** | **173** |
++| — | **合计** | **180** |
+ 
+ ## 任务与审批（`tasks`）· 21 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-143 | GET | `/api/v1/tasks` | List Tasks | tasks | 需要 |
+-| API-144 | POST | `/api/v1/tasks` | Create Task | tasks | 需要 |
+-| API-145 | GET | `/api/v1/tasks/{task_ref}` | Get Task | tasks | 需要 |
+-| API-146 | PUT | `/api/v1/tasks/{task_ref}` | Update Task | tasks | 需要 |
+-| API-147 | GET | `/api/v1/tasks/{task_ref}/approvals` | List Task Approvals | tasks | 需要 |
+-| API-148 | POST | `/api/v1/tasks/{task_ref}/approve` | Approve Task | tasks | 需要 |
+-| API-149 | POST | `/api/v1/tasks/{task_ref}/cancel` | Cancel Task | tasks | 需要 |
+-| API-150 | GET | `/api/v1/tasks/{task_ref}/events` | List Task Events | tasks | 需要 |
+-| API-151 | GET | `/api/v1/tasks/{task_ref}/evidence` | List Task Evidence | tasks | 需要 |
+-| API-152 | POST | `/api/v1/tasks/{task_ref}/execute` | Execute Task Endpoint | tasks | 需要 |
+-| API-153 | POST | `/api/v1/tasks/{task_ref}/execute-async` | Execute Task Async | tasks | 需要 |
+-| API-154 | GET | `/api/v1/tasks/{task_ref}/executions` | List Task Executions | tasks | 需要 |
+-| API-155 | POST | `/api/v1/tasks/{task_ref}/pause` | Pause Task | tasks | 需要 |
+-| API-156 | GET | `/api/v1/tasks/{task_ref}/policy-evaluations` | List Task Policy Evaluations | tasks | 需要 |
+-| API-157 | POST | `/api/v1/tasks/{task_ref}/reject` | Reject Task | tasks | 需要 |
+-| API-158 | POST | `/api/v1/tasks/{task_ref}/reports` | Create Task Report | reports | 需要 |
+-| API-159 | GET | `/api/v1/tasks/{task_ref}/result` | Get Task Result | tasks | 需要 |
+-| API-160 | POST | `/api/v1/tasks/{task_ref}/resume` | Resume Task | tasks | 需要 |
+-| API-161 | GET | `/api/v1/tasks/{task_ref}/status` | Get Task Status | tasks | 需要 |
+-| API-162 | GET | `/api/v1/tasks/{task_ref}/steps` | List Task Steps | tasks | 需要 |
+-| API-163 | POST | `/api/v1/tasks/{task_ref}/submit` | Submit Task | tasks | 需要 |
++| API-150 | GET | `/api/v1/tasks` | List Tasks | tasks | 需要 |
++| API-151 | POST | `/api/v1/tasks` | Create Task | tasks | 需要 |
++| API-152 | GET | `/api/v1/tasks/{task_ref}` | Get Task | tasks | 需要 |
++| API-153 | PUT | `/api/v1/tasks/{task_ref}` | Update Task | tasks | 需要 |
++| API-154 | GET | `/api/v1/tasks/{task_ref}/approvals` | List Task Approvals | tasks | 需要 |
++| API-155 | POST | `/api/v1/tasks/{task_ref}/approve` | Approve Task | tasks | 需要 |
++| API-156 | POST | `/api/v1/tasks/{task_ref}/cancel` | Cancel Task | tasks | 需要 |
++| API-157 | GET | `/api/v1/tasks/{task_ref}/events` | List Task Events | tasks | 需要 |
++| API-158 | GET | `/api/v1/tasks/{task_ref}/evidence` | List Task Evidence | tasks | 需要 |
++| API-159 | POST | `/api/v1/tasks/{task_ref}/execute` | Execute Task Endpoint | tasks | 需要 |
++| API-160 | POST | `/api/v1/tasks/{task_ref}/execute-async` | Execute Task Async | tasks | 需要 |
++| API-161 | GET | `/api/v1/tasks/{task_ref}/executions` | List Task Executions | tasks | 需要 |
++| API-162 | POST | `/api/v1/tasks/{task_ref}/pause` | Pause Task | tasks | 需要 |
++| API-163 | GET | `/api/v1/tasks/{task_ref}/policy-evaluations` | List Task Policy Evaluations | tasks | 需要 |
++| API-164 | POST | `/api/v1/tasks/{task_ref}/reject` | Reject Task | tasks | 需要 |
++| API-165 | POST | `/api/v1/tasks/{task_ref}/reports` | Create Task Report | reports | 需要 |
++| API-166 | GET | `/api/v1/tasks/{task_ref}/result` | Get Task Result | tasks | 需要 |
++| API-167 | POST | `/api/v1/tasks/{task_ref}/resume` | Resume Task | tasks | 需要 |
++| API-168 | GET | `/api/v1/tasks/{task_ref}/status` | Get Task Status | tasks | 需要 |
++| API-169 | GET | `/api/v1/tasks/{task_ref}/steps` | List Task Steps | tasks | 需要 |
++| API-170 | POST | `/api/v1/tasks/{task_ref}/submit` | Submit Task | tasks | 需要 |
+ 
+ ## 红方（活动台账 / 信息获取 / 设备）（`redteam`）· 19 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-115 | GET | `/api/v1/redteam/activity-ledger` | Activity Ledger | redteam | 需要 |
+-| API-116 | GET | `/api/v1/redteam/devices` | List Devices | redteam | 需要 |
+-| API-117 | POST | `/api/v1/redteam/devices` | Create Device | redteam | 需要 |
+-| API-118 | GET | `/api/v1/redteam/devices/{ref}` | Device Detail | redteam | 需要 |
+-| API-119 | POST | `/api/v1/redteam/devices/{ref}/consents` | Set Consent | redteam | 需要 |
+-| API-120 | POST | `/api/v1/redteam/devices/{ref}/consents/revoke-all` | Revoke All Consents | redteam | 需要 |
+-| API-121 | POST | `/api/v1/redteam/devices/{ref}/heartbeat` | Device Heartbeat | redteam | 无 |
+-| API-122 | GET | `/api/v1/redteam/devices/{ref}/tasks` | List Tasks | redteam | 需要 |
+-| API-123 | POST | `/api/v1/redteam/devices/{ref}/tasks` | Create Task | redteam | 需要 |
+-| API-124 | POST | `/api/v1/redteam/devices/{ref}/tasks/pull` | Pull Tasks | redteam | 无 |
+-| API-125 | POST | `/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete` | Complete Task | redteam | 无 |
+-| API-126 | GET | `/api/v1/redteam/events` | Recent Events | redteam | 需要 |
+-| API-127 | GET | `/api/v1/redteam/guide` | Guide | redteam | 无 |
+-| API-128 | GET | `/api/v1/redteam/info/capabilities` | Info Capabilities Overview | redteam-info | 需要 |
+-| API-129 | GET | `/api/v1/redteam/info/capabilities/{category_key}` | Info Capability Detail | redteam-info | 需要 |
+-| API-130 | GET | `/api/v1/redteam/info/records` | Info Capability Records | redteam-info | 需要 |
+-| API-131 | GET | `/api/v1/redteam/portal/catalog` | Portal Catalog | redteam | 无 |
+-| API-132 | GET | `/api/v1/redteam/portal/detect` | Portal Detect | redteam | 无 |
+-| API-133 | GET | `/api/v1/redteam/portal/download/{os_family}` | Portal Download | redteam | 无 |
+-
+-## 管理中心聚合（`admin`）· 14 条
++| API-122 | GET | `/api/v1/redteam/activity-ledger` | Activity Ledger | redteam | 需要 |
++| API-123 | GET | `/api/v1/redteam/devices` | List Devices | redteam | 需要 |
++| API-124 | POST | `/api/v1/redteam/devices` | Create Device | redteam | 需要 |
++| API-125 | GET | `/api/v1/redteam/devices/{ref}` | Device Detail | redteam | 需要 |
++| API-126 | POST | `/api/v1/redteam/devices/{ref}/consents` | Set Consent | redteam | 需要 |
++| API-127 | POST | `/api/v1/redteam/devices/{ref}/consents/revoke-all` | Revoke All Consents | redteam | 需要 |
++| API-128 | POST | `/api/v1/redteam/devices/{ref}/heartbeat` | Device Heartbeat | redteam | 无 |
++| API-129 | GET | `/api/v1/redteam/devices/{ref}/tasks` | List Tasks | redteam | 需要 |
++| API-130 | POST | `/api/v1/redteam/devices/{ref}/tasks` | Create Task | redteam | 需要 |
++| API-131 | POST | `/api/v1/redteam/devices/{ref}/tasks/pull` | Pull Tasks | redteam | 无 |
++| API-132 | POST | `/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete` | Complete Task | redteam | 无 |
++| API-133 | GET | `/api/v1/redteam/events` | Recent Events | redteam | 需要 |
++| API-134 | GET | `/api/v1/redteam/guide` | Guide | redteam | 无 |
++| API-135 | GET | `/api/v1/redteam/info/capabilities` | Info Capabilities Overview | redteam-info | 需要 |
++| API-136 | GET | `/api/v1/redteam/info/capabilities/{category_key}` | Info Capability Detail | redteam-info | 需要 |
++| API-137 | GET | `/api/v1/redteam/info/records` | Info Capability Records | redteam-info | 需要 |
++| API-138 | GET | `/api/v1/redteam/portal/catalog` | Portal Catalog | redteam | 无 |
++| API-139 | GET | `/api/v1/redteam/portal/detect` | Portal Detect | redteam | 无 |
++| API-140 | GET | `/api/v1/redteam/portal/download/{os_family}` | Portal Download | redteam | 无 |
++
++## 管理中心聚合（`admin`）· 17 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+@@ -105,242 +105,249 @@
+ | API-007 | DELETE | `/api/v1/admin/members/{membership_id}` | Remove Member | admin | 需要 |
+ | API-008 | PATCH | `/api/v1/admin/members/{membership_id}` | Update Member Status | admin | 需要 |
+ | API-009 | GET | `/api/v1/admin/permissions` | Permission Catalog | admin | 需要 |
+-| API-010 | GET | `/api/v1/admin/roles` | List Roles | admin | 需要 |
+-| API-011 | GET | `/api/v1/admin/system` | Admin System | admin | 需要 |
+-| API-012 | GET | `/api/v1/admin/users` | List Admin Users | admin | 需要 |
+-| API-013 | POST | `/api/v1/admin/users` | Create Admin User | admin | 需要 |
+-| API-014 | PATCH | `/api/v1/admin/users/{username}` | Update Admin User | admin | 需要 |
++| API-010 | POST | `/api/v1/admin/project-scope/assign` | Assign Scope Owner | admin | 需要 |
++| API-011 | GET | `/api/v1/admin/project-scope/handover` | Project Scope Handover | admin | 需要 |
++| API-012 | GET | `/api/v1/admin/project-scope/unassigned` | List Unassigned Scope | admin | 需要 |
++| API-013 | GET | `/api/v1/admin/roles` | List Roles | admin | 需要 |
++| API-014 | GET | `/api/v1/admin/system` | Admin System | admin | 需要 |
++| API-015 | GET | `/api/v1/admin/users` | List Admin Users | admin | 需要 |
++| API-016 | POST | `/api/v1/admin/users` | Create Admin User | admin | 需要 |
++| API-017 | PATCH | `/api/v1/admin/users/{username}` | Update Admin User | admin | 需要 |
+ 
+ ## 环境与连接（`environments`）· 14 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-066 | GET | `/api/v1/environments` | List Environments | environments | 需要 |
+-| API-067 | POST | `/api/v1/environments` | Create Environment | environments | 需要 |
+-| API-068 | GET | `/api/v1/environments/{env_id}` | Get Environment | environments | 需要 |
+-| API-069 | PUT | `/api/v1/environments/{env_id}` | Update Environment | environments | 需要 |
+-| API-070 | POST | `/api/v1/environments/{env_id}/check` | Check Environment | environments | 需要 |
+-| API-071 | GET | `/api/v1/environments/{env_id}/checks` | List Environment Checks | environments | 需要 |
+-| API-072 | POST | `/api/v1/environments/{env_id}/connect-test` | Connect Test | environments | 需要 |
+-| API-073 | DELETE | `/api/v1/environments/{env_id}/credential` | Unbind Environment Credential | environments | 需要 |
+-| API-074 | POST | `/api/v1/environments/{env_id}/credential` | Bind Environment Credential | environments | 需要 |
+-| API-075 | POST | `/api/v1/environments/{env_id}/disable` | Disable Environment | environments | 需要 |
+-| API-076 | POST | `/api/v1/environments/{env_id}/enable` | Enable Environment | environments | 需要 |
+-| API-077 | POST | `/api/v1/environments/{env_id}/recognize` | Recognize Environment Endpoint | environments | 需要 |
+-| API-078 | POST | `/api/v1/environments/{env_id}/targets` | Register Target | environments | 需要 |
+-| API-079 | PUT | `/api/v1/environments/{env_id}/targets/{target_id}` | Update Target | environments | 需要 |
++| API-073 | GET | `/api/v1/environments` | List Environments | environments | 需要 |
++| API-074 | POST | `/api/v1/environments` | Create Environment | environments | 需要 |
++| API-075 | GET | `/api/v1/environments/{env_id}` | Get Environment | environments | 需要 |
++| API-076 | PUT | `/api/v1/environments/{env_id}` | Update Environment | environments | 需要 |
++| API-077 | POST | `/api/v1/environments/{env_id}/check` | Check Environment | environments | 需要 |
++| API-078 | GET | `/api/v1/environments/{env_id}/checks` | List Environment Checks | environments | 需要 |
++| API-079 | POST | `/api/v1/environments/{env_id}/connect-test` | Connect Test | environments | 需要 |
++| API-080 | DELETE | `/api/v1/environments/{env_id}/credential` | Unbind Environment Credential | environments | 需要 |
++| API-081 | POST | `/api/v1/environments/{env_id}/credential` | Bind Environment Credential | environments | 需要 |
++| API-082 | POST | `/api/v1/environments/{env_id}/disable` | Disable Environment | environments | 需要 |
++| API-083 | POST | `/api/v1/environments/{env_id}/enable` | Enable Environment | environments | 需要 |
++| API-084 | POST | `/api/v1/environments/{env_id}/recognize` | Recognize Environment Endpoint | environments | 需要 |
++| API-085 | POST | `/api/v1/environments/{env_id}/targets` | Register Target | environments | 需要 |
++| API-086 | PUT | `/api/v1/environments/{env_id}/targets/{target_id}` | Update Target | environments | 需要 |
++
++## 开发管理中心（`developer-center`）· 11 条
++
++| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
++| --- | --- | --- | --- | --- | --- |
++| API-054 | GET | `/api/v1/developer-center/audit` | List Audit | developer-center | 需要 |
++| API-055 | GET | `/api/v1/developer-center/calls` | List Calls | developer-center | 需要 |
++| API-056 | GET | `/api/v1/developer-center/endpoints` | List Endpoints | developer-center | 需要 |
++| API-057 | POST | `/api/v1/developer-center/endpoints/scan` | Scan Endpoints | developer-center | 需要 |
++| API-058 | GET | `/api/v1/developer-center/endpoints/{endpoint_identity}` | Get Endpoint | developer-center | 需要 |
++| API-059 | GET | `/api/v1/developer-center/modules` | List Modules | developer-center | 需要 |
++| API-060 | GET | `/api/v1/developer-center/overview` | Get Overview | developer-center | 需要 |
++| API-061 | GET | `/api/v1/developer-center/project/activity` | Project Activity | developer-center | 需要 |
++| API-062 | GET | `/api/v1/developer-center/project/logs` | Project Logs | developer-center | 需要 |
++| API-063 | GET | `/api/v1/developer-center/project/overview` | Project Overview | developer-center | 需要 |
++| API-064 | GET | `/api/v1/developer-center/project/statistics` | Project Statistics | developer-center | 需要 |
+ 
+ ## 远程靶场（`range`）· 10 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-105 | GET | `/api/v1/range/observer-summary` | Observer Summary | range | 需要 |
+-| API-106 | GET | `/api/v1/range/overview` | Range Overview | range | 需要 |
+-| API-107 | GET | `/api/v1/range/targets` | List Targets | range | 需要 |
+-| API-108 | POST | `/api/v1/range/targets` | Create Target | range | 需要 |
+-| API-109 | GET | `/api/v1/range/targets/{target_ref}` | Get Target | range | 需要 |
+-| API-110 | PATCH | `/api/v1/range/targets/{target_ref}` | Update Target | range | 需要 |
+-| API-111 | POST | `/api/v1/range/targets/{target_ref}/activate` | Activate Target | range | 需要 |
+-| API-112 | POST | `/api/v1/range/targets/{target_ref}/authorize` | Authorize Target | range | 需要 |
+-| API-113 | POST | `/api/v1/range/targets/{target_ref}/check` | Check Target | range | 需要 |
+-| API-114 | GET | `/api/v1/range/targets/{target_ref}/checks` | List Target Checks | range | 需要 |
++| API-112 | GET | `/api/v1/range/observer-summary` | Observer Summary | range | 需要 |
++| API-113 | GET | `/api/v1/range/overview` | Range Overview | range | 需要 |
++| API-114 | GET | `/api/v1/range/targets` | List Targets | range | 需要 |
++| API-115 | POST | `/api/v1/range/targets` | Create Target | range | 需要 |
++| API-116 | GET | `/api/v1/range/targets/{target_ref}` | Get Target | range | 需要 |
++| API-117 | PATCH | `/api/v1/range/targets/{target_ref}` | Update Target | range | 需要 |
++| API-118 | POST | `/api/v1/range/targets/{target_ref}/activate` | Activate Target | range | 需要 |
++| API-119 | POST | `/api/v1/range/targets/{target_ref}/authorize` | Authorize Target | range | 需要 |
++| API-120 | POST | `/api/v1/range/targets/{target_ref}/check` | Check Target | range | 需要 |
++| API-121 | GET | `/api/v1/range/targets/{target_ref}/checks` | List Target Checks | range | 需要 |
+ 
+ ## 工具接入中心（`tools`）· 9 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-164 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
+-| API-165 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
+-| API-166 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
+-| API-167 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
+-| API-168 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
+-| API-169 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
+-| API-170 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
+-| API-171 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
+-| API-172 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
++| API-171 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
++| API-172 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
++| API-173 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
++| API-174 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
++| API-175 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
++| API-176 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
++| API-177 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
++| API-178 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
++| API-179 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
+ 
+ ## 出口网络（`egress`）· 8 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-058 | GET | `/api/v1/egress/exit-ip` | Exit Ip | egress | 需要 |
+-| API-059 | GET | `/api/v1/egress/profiles` | List Profiles | egress | 需要 |
+-| API-060 | POST | `/api/v1/egress/profiles` | Create Profile | egress | 需要 |
+-| API-061 | DELETE | `/api/v1/egress/profiles/{ref}` | Delete Profile | egress | 需要 |
+-| API-062 | PATCH | `/api/v1/egress/profiles/{ref}` | Update Profile | egress | 需要 |
+-| API-063 | POST | `/api/v1/egress/profiles/{ref}/activate` | Activate Profile | egress | 需要 |
+-| API-064 | POST | `/api/v1/egress/profiles/{ref}/deactivate` | Deactivate Profile | egress | 需要 |
+-| API-065 | POST | `/api/v1/egress/profiles/{ref}/test` | Test Profile | egress | 需要 |
++| API-065 | GET | `/api/v1/egress/exit-ip` | Exit Ip | egress | 需要 |
++| API-066 | GET | `/api/v1/egress/profiles` | List Profiles | egress | 需要 |
++| API-067 | POST | `/api/v1/egress/profiles` | Create Profile | egress | 需要 |
++| API-068 | DELETE | `/api/v1/egress/profiles/{ref}` | Delete Profile | egress | 需要 |
++| API-069 | PATCH | `/api/v1/egress/profiles/{ref}` | Update Profile | egress | 需要 |
++| API-070 | POST | `/api/v1/egress/profiles/{ref}/activate` | Activate Profile | egress | 需要 |
++| API-071 | POST | `/api/v1/egress/profiles/{ref}/deactivate` | Deactivate Profile | egress | 需要 |
++| API-072 | POST | `/api/v1/egress/profiles/{ref}/test` | Test Profile | egress | 需要 |
+ 
+ ## 项目（`projects`）· 8 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-097 | GET | `/api/v1/projects` | List Projects | projects | 需要 |
+-| API-098 | POST | `/api/v1/projects` | Create Project | projects | 需要 |
+-| API-099 | DELETE | `/api/v1/projects/{project_id}` | Delete Project | projects | 需要 |
+-| API-100 | GET | `/api/v1/projects/{project_id}` | Get Project | projects | 需要 |
+-| API-101 | PUT | `/api/v1/projects/{project_id}` | Update Project | projects | 需要 |
+-| API-102 | GET | `/api/v1/projects/{project_id}/authorization` | Get Project Authorization | projects | 需要 |
+-| API-103 | POST | `/api/v1/projects/{project_id}/authorization` | Register Project Authorization | projects | 需要 |
+-| API-104 | POST | `/api/v1/projects/{project_id}/authorization/revoke` | Revoke Project Authorization | projects | 需要 |
++| API-104 | GET | `/api/v1/projects` | List Projects | projects | 需要 |
++| API-105 | POST | `/api/v1/projects` | Create Project | projects | 需要 |
++| API-106 | DELETE | `/api/v1/projects/{project_id}` | Delete Project | projects | 需要 |
++| API-107 | GET | `/api/v1/projects/{project_id}` | Get Project | projects | 需要 |
++| API-108 | PUT | `/api/v1/projects/{project_id}` | Update Project | projects | 需要 |
++| API-109 | GET | `/api/v1/projects/{project_id}/authorization` | Get Project Authorization | projects | 需要 |
++| API-110 | POST | `/api/v1/projects/{project_id}/authorization` | Register Project Authorization | projects | 需要 |
++| API-111 | POST | `/api/v1/projects/{project_id}/authorization/revoke` | Revoke Project Authorization | projects | 需要 |
+ 
+ ## 凭据引用（`credentials`）· 7 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-044 | GET | `/api/v1/credentials` | List Credentials | credentials | 需要 |
+-| API-045 | POST | `/api/v1/credentials` | Create Credential | credentials | 需要 |
+-| API-046 | GET | `/api/v1/credentials/{cred_ref}` | Get Credential Detail | credentials | 需要 |
+-| API-047 | GET | `/api/v1/credentials/{cred_ref}/availability` | Credential Availability | credentials | 需要 |
+-| API-048 | POST | `/api/v1/credentials/{cred_ref}/disable` | Disable Credential | credentials | 需要 |
+-| API-049 | POST | `/api/v1/credentials/{cred_ref}/enable` | Enable Credential | credentials | 需要 |
+-| API-050 | POST | `/api/v1/credentials/{cred_ref}/rotate` | Rotate Credential | credentials | 需要 |
+-
+-## 开发管理中心（`developer-center`）· 7 条
+-
+-| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+-| --- | --- | --- | --- | --- | --- |
+-| API-051 | GET | `/api/v1/developer-center/audit` | List Audit | developer-center | 需要 |
+-| API-052 | GET | `/api/v1/developer-center/calls` | List Calls | developer-center | 需要 |
+-| API-053 | GET | `/api/v1/developer-center/endpoints` | List Endpoints | developer-center | 需要 |
+-| API-054 | POST | `/api/v1/developer-center/endpoints/scan` | Scan Endpoints | developer-center | 需要 |
+-| API-055 | GET | `/api/v1/developer-center/endpoints/{endpoint_identity}` | Get Endpoint | developer-center | 需要 |
+-| API-056 | GET | `/api/v1/developer-center/modules` | List Modules | developer-center | 需要 |
+-| API-057 | GET | `/api/v1/developer-center/overview` | Get Overview | developer-center | 需要 |
++| API-047 | GET | `/api/v1/credentials` | List Credentials | credentials | 需要 |
++| API-048 | POST | `/api/v1/credentials` | Create Credential | credentials | 需要 |
++| API-049 | GET | `/api/v1/credentials/{cred_ref}` | Get Credential Detail | credentials | 需要 |
++| API-050 | GET | `/api/v1/credentials/{cred_ref}/availability` | Credential Availability | credentials | 需要 |
++| API-051 | POST | `/api/v1/credentials/{cred_ref}/disable` | Disable Credential | credentials | 需要 |
++| API-052 | POST | `/api/v1/credentials/{cred_ref}/enable` | Enable Credential | credentials | 需要 |
++| API-053 | POST | `/api/v1/credentials/{cred_ref}/rotate` | Rotate Credential | credentials | 需要 |
+ 
+ ## 目标分析（`analysis`）· 6 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-015 | GET | `/api/v1/analysis/inputs` | Supported Inputs | analysis | 需要 |
+-| API-016 | POST | `/api/v1/analysis/plans` | Create Plan | analysis | 需要 |
+-| API-017 | GET | `/api/v1/analysis/runs` | List Runs | analysis | 需要 |
+-| API-018 | POST | `/api/v1/analysis/runs` | Create Run | analysis | 需要 |
+-| API-019 | GET | `/api/v1/analysis/runs/{run_ref}` | Get Run | analysis | 需要 |
+-| API-020 | GET | `/api/v1/analysis/runs/{run_ref}/interpretation` | Interpret Run | analysis | 需要 |
++| API-018 | GET | `/api/v1/analysis/inputs` | Supported Inputs | analysis | 需要 |
++| API-019 | POST | `/api/v1/analysis/plans` | Create Plan | analysis | 需要 |
++| API-020 | GET | `/api/v1/analysis/runs` | List Runs | analysis | 需要 |
++| API-021 | POST | `/api/v1/analysis/runs` | Create Run | analysis | 需要 |
++| API-022 | GET | `/api/v1/analysis/runs/{run_ref}` | Get Run | analysis | 需要 |
++| API-023 | GET | `/api/v1/analysis/runs/{run_ref}/interpretation` | Interpret Run | analysis | 需要 |
+ 
+ ## 内容匹配（`content`）· 6 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-032 | GET | `/api/v1/content/jobs` | List Jobs | content-match | 需要 |
+-| API-033 | POST | `/api/v1/content/jobs` | Create Job | content-match | 需要 |
+-| API-034 | GET | `/api/v1/content/jobs/{ref}` | Get Job | content-match | 需要 |
+-| API-035 | GET | `/api/v1/content/jobs/{ref}/interpretation` | Interpret Job | content-match | 需要 |
+-| API-036 | GET | `/api/v1/content/modes` | List Modes | content-match | 需要 |
+-| API-037 | POST | `/api/v1/content/preview` | Preview | content-match | 需要 |
++| API-035 | GET | `/api/v1/content/jobs` | List Jobs | content-match | 需要 |
++| API-036 | POST | `/api/v1/content/jobs` | Create Job | content-match | 需要 |
++| API-037 | GET | `/api/v1/content/jobs/{ref}` | Get Job | content-match | 需要 |
++| API-038 | GET | `/api/v1/content/jobs/{ref}/interpretation` | Interpret Job | content-match | 需要 |
++| API-039 | GET | `/api/v1/content/modes` | List Modes | content-match | 需要 |
++| API-040 | POST | `/api/v1/content/preview` | Preview | content-match | 需要 |
+ 
+ ## 爬虫采集（`crawler`）· 6 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-038 | GET | `/api/v1/crawler/guide` | Guide | crawler | 需要 |
+-| API-039 | POST | `/api/v1/crawler/preview` | Preview | crawler | 需要 |
+-| API-040 | GET | `/api/v1/crawler/runs` | List Runs | crawler | 需要 |
+-| API-041 | POST | `/api/v1/crawler/runs` | Create Run | crawler | 需要 |
+-| API-042 | GET | `/api/v1/crawler/runs/{ref}` | Get Run | crawler | 需要 |
+-| API-043 | GET | `/api/v1/crawler/runs/{ref}/interpretation` | Interpret Run Endpoint | crawler | 需要 |
++| API-041 | GET | `/api/v1/crawler/guide` | Guide | crawler | 需要 |
++| API-042 | POST | `/api/v1/crawler/preview` | Preview | crawler | 需要 |
++| API-043 | GET | `/api/v1/crawler/runs` | List Runs | crawler | 需要 |
++| API-044 | POST | `/api/v1/crawler/runs` | Create Run | crawler | 需要 |
++| API-045 | GET | `/api/v1/crawler/runs/{ref}` | Get Run | crawler | 需要 |
++| API-046 | GET | `/api/v1/crawler/runs/{ref}/interpretation` | Interpret Run Endpoint | crawler | 需要 |
+ 
+ ## 攻防场景（`scenarios`）· 5 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-137 | GET | `/api/v1/scenarios` | List Scenarios | scenarios | 需要 |
+-| API-138 | POST | `/api/v1/scenarios` | Create Scenario | scenarios | 需要 |
+-| API-139 | GET | `/api/v1/scenarios/categories` | Scenario Category Summary | scenarios | 需要 |
+-| API-140 | GET | `/api/v1/scenarios/{scenario_ref}` | Get Scenario | scenarios | 需要 |
+-| API-141 | PUT | `/api/v1/scenarios/{scenario_ref}` | Update Scenario | scenarios | 需要 |
++| API-144 | GET | `/api/v1/scenarios` | List Scenarios | scenarios | 需要 |
++| API-145 | POST | `/api/v1/scenarios` | Create Scenario | scenarios | 需要 |
++| API-146 | GET | `/api/v1/scenarios/categories` | Scenario Category Summary | scenarios | 需要 |
++| API-147 | GET | `/api/v1/scenarios/{scenario_ref}` | Get Scenario | scenarios | 需要 |
++| API-148 | PUT | `/api/v1/scenarios/{scenario_ref}` | Update Scenario | scenarios | 需要 |
+ 
+ ## 认证与身份（`auth`）· 4 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-024 | POST | `/api/v1/auth/change-password` | Change Password | auth | 需要 |
+-| API-025 | POST | `/api/v1/auth/login` | Login | auth | 无 |
+-| API-026 | GET | `/api/v1/auth/me` | Read Current User | auth | 需要 |
+-| API-027 | POST | `/api/v1/auth/register` | Register | auth | 需要 |
++| API-027 | POST | `/api/v1/auth/change-password` | Change Password | auth | 需要 |
++| API-028 | POST | `/api/v1/auth/login` | Login | auth | 无 |
++| API-029 | GET | `/api/v1/auth/me` | Read Current User | auth | 需要 |
++| API-030 | POST | `/api/v1/auth/register` | Register | auth | 需要 |
+ 
+ ## 能力目录（`capabilities`）· 4 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-028 | GET | `/api/v1/capabilities` | List Capabilities | capabilities | 需要 |
+-| API-029 | GET | `/api/v1/capabilities/inventory` | Capability Inventory | capabilities | 需要 |
+-| API-030 | GET | `/api/v1/capabilities/{capability_key}` | Get Capability | capabilities | 需要 |
+-| API-031 | POST | `/api/v1/capabilities/{capability_key}/invoke` | Invoke Capability | capabilities | 需要 |
++| API-031 | GET | `/api/v1/capabilities` | List Capabilities | capabilities | 需要 |
++| API-032 | GET | `/api/v1/capabilities/inventory` | Capability Inventory | capabilities | 需要 |
++| API-033 | GET | `/api/v1/capabilities/{capability_key}` | Get Capability | capabilities | 需要 |
++| API-034 | POST | `/api/v1/capabilities/{capability_key}/invoke` | Invoke Capability | capabilities | 需要 |
+ 
+ ## 证据（`evidence`）· 4 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-082 | GET | `/api/v1/evidence` | List Evidence | evidence | 需要 |
+-| API-083 | GET | `/api/v1/evidence/{evidence_ref}` | Get Evidence | evidence | 需要 |
+-| API-084 | GET | `/api/v1/evidence/{evidence_ref}/download` | Download Evidence | evidence | 需要 |
+-| API-085 | GET | `/api/v1/evidence/{evidence_ref}/verify` | Verify Evidence | evidence | 需要 |
++| API-089 | GET | `/api/v1/evidence` | List Evidence | evidence | 需要 |
++| API-090 | GET | `/api/v1/evidence/{evidence_ref}` | Get Evidence | evidence | 需要 |
++| API-091 | GET | `/api/v1/evidence/{evidence_ref}/download` | Download Evidence | evidence | 需要 |
++| API-092 | GET | `/api/v1/evidence/{evidence_ref}/verify` | Verify Evidence | evidence | 需要 |
+ 
+ ## 平台结构（`platform`）· 4 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-093 | GET | `/api/v1/platform/api-matrix` | Get Api Matrix | platform | 需要 |
+-| API-094 | GET | `/api/v1/platform/approval-policy` | Get Approval Policy | platform | 需要 |
+-| API-095 | POST | `/api/v1/platform/approval-policy/preview` | Preview Approval | platform | 需要 |
+-| API-096 | GET | `/api/v1/platform/catalog` | Get Catalog | platform | 需要 |
++| API-100 | GET | `/api/v1/platform/api-matrix` | Get Api Matrix | platform | 需要 |
++| API-101 | GET | `/api/v1/platform/approval-policy` | Get Approval Policy | platform | 需要 |
++| API-102 | POST | `/api/v1/platform/approval-policy/preview` | Preview Approval | platform | 需要 |
++| API-103 | GET | `/api/v1/platform/catalog` | Get Catalog | platform | 需要 |
+ 
+ ## 工具台账（`attack-tools`）· 3 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-021 | GET | `/api/v1/attack-tools` | List Attack Tools | attack-tools | 需要 |
+-| API-022 | POST | `/api/v1/attack-tools/detect` | Detect Attack Tools | attack-tools | 需要 |
+-| API-023 | GET | `/api/v1/attack-tools/summary` | Attack Tools Summary | attack-tools | 需要 |
++| API-024 | GET | `/api/v1/attack-tools` | List Attack Tools | attack-tools | 需要 |
++| API-025 | POST | `/api/v1/attack-tools/detect` | Detect Attack Tools | attack-tools | 需要 |
++| API-026 | GET | `/api/v1/attack-tools/summary` | Attack Tools Summary | attack-tools | 需要 |
+ 
+ ## 设备测试中心（`laboratories`）· 3 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-087 | GET | `/api/v1/laboratories` | List Laboratories | operation-modes | 需要 |
+-| API-088 | POST | `/api/v1/laboratories` | Create Laboratory | operation-modes | 需要 |
+-| API-089 | POST | `/api/v1/laboratories/{lab_ref}/restore-test` | Restore Test | operation-modes | 需要 |
++| API-094 | GET | `/api/v1/laboratories` | List Laboratories | operation-modes | 需要 |
++| API-095 | POST | `/api/v1/laboratories` | Create Laboratory | operation-modes | 需要 |
++| API-096 | POST | `/api/v1/laboratories/{lab_ref}/restore-test` | Restore Test | operation-modes | 需要 |
+ 
+ ## 攻防模式（`operation-modes`）· 3 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-090 | GET | `/api/v1/operation-modes` | List Operation Modes | operation-modes | 需要 |
+-| API-091 | GET | `/api/v1/operation-modes/history` | List Mode History | operation-modes | 需要 |
+-| API-092 | POST | `/api/v1/operation-modes/switch` | Switch Operation Mode | operation-modes | 需要 |
++| API-097 | GET | `/api/v1/operation-modes` | List Operation Modes | operation-modes | 需要 |
++| API-098 | GET | `/api/v1/operation-modes/history` | List Mode History | operation-modes | 需要 |
++| API-099 | POST | `/api/v1/operation-modes/switch` | Switch Operation Mode | operation-modes | 需要 |
+ 
+ ## 报告（`reports`）· 3 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-134 | GET | `/api/v1/reports` | List Reports | reports | 需要 |
+-| API-135 | GET | `/api/v1/reports/{report_ref}` | Get Report | reports | 需要 |
+-| API-136 | GET | `/api/v1/reports/{report_ref}/download` | Download Report | reports | 需要 |
++| API-141 | GET | `/api/v1/reports` | List Reports | reports | 需要 |
++| API-142 | GET | `/api/v1/reports/{report_ref}` | Get Report | reports | 需要 |
++| API-143 | GET | `/api/v1/reports/{report_ref}/download` | Download Report | reports | 需要 |
+ 
+ ## 事件（`events`）· 2 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-080 | GET | `/api/v1/events` | List Events | events | 需要 |
+-| API-081 | GET | `/api/v1/events/{event_ref}` | Get Event | events | 需要 |
++| API-087 | GET | `/api/v1/events` | List Events | events | 需要 |
++| API-088 | GET | `/api/v1/events/{event_ref}` | Get Event | events | 需要 |
+ 
+ ## 健康检查（`health`）· 1 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-086 | GET | `/api/v1/health` | Api Health Check | — | 无 |
++| API-093 | GET | `/api/v1/health` | Api Health Check | — | 无 |
+ 
+ ## 根路径（`root`）· 1 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-173 | GET | `/health` | Health Check | — | 无 |
++| API-180 | GET | `/health` | Health Check | — | 无 |
+ 
+ ## 系统状态（`status`）· 1 条
+ 
+ | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+ | --- | --- | --- | --- | --- | --- |
+-| API-142 | GET | `/api/v1/status` | Api Status | — | 无 |
++| API-149 | GET | `/api/v1/status` | Api Status | — | 无 |
+diff --git a/docs/api/03_PAGE_API_MAPPING.md b/docs/api/03_PAGE_API_MAPPING.md
+index 3f4e0a02..82d29702 100644
+--- a/docs/api/03_PAGE_API_MAPPING.md
++++ b/docs/api/03_PAGE_API_MAPPING.md
+@@ -2,12 +2,12 @@
+ 
+ > 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。
+ > 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。
+-> 页面（有服务调用）43 个；被前端引用的接口 120 个；后端注册 173 个操作（归一化后 172 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
++> 页面（有服务调用）44 个；被前端引用的接口 128 个；后端注册 180 个操作（归一化后 179 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
+ 
+ ## 一致性核对
+ 
+ - 前端调用了但后端没有注册：**0 个**
+-- 后端注册但前端服务层没有引用：**36 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
++- 后端注册但前端服务层没有引用：**35 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
+ 
+ ## 页面映射
+ 
+@@ -220,6 +220,19 @@
+ | `tasks.listTasks` | GET | `/tasks${buildQuery({` | **否** |
+ | `tasks.rejectTask` | POST | `/tasks/${encodeURIComponent(taskRef)}/reject` | **否** |
+ 
++### ProjectMembersPage
++
++| 服务函数 | 方法 | 路径 | 后端是否注册 |
++| --- | --- | --- | --- |
++| `admin.assignProjectMember` | POST | `/admin/members` | 是 |
++| `admin.assignScopeOwner` | POST | `/admin/project-scope/assign` | 是 |
++| `admin.getProjectScopeHandover` | GET | `/admin/project-scope/handover` | 是 |
++| `admin.listAdminRoles` | GET | `/admin/roles` | 是 |
++| `admin.listProjectMembers` | GET | `/admin/members${query}` | **否** |
++| `admin.listUnassignedScope` | GET | `/admin/project-scope/unassigned` | 是 |
++| `admin.removeProjectMember` | DELETE | `/admin/members/${encodeURIComponent(membershipId)}` | **否** |
++| `admin.setProjectMemberActive` | PATCH | `/admin/members/${encodeURIComponent(membershipId)}` | **否** |
++
+ ### ProjectsPage
+ 
+ | 服务函数 | 方法 | 路径 | 后端是否注册 |
+diff --git a/docs/api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md b/docs/api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md
+index 09a190ad..433171e2 100644
+--- a/docs/api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md
++++ b/docs/api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md
+@@ -1,16 +1,16 @@
+ # 06 · API 实现状态与差距清单
+ 
+ > 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
+-> 时点：2026-12-25（0024 之后），`0024_auth_rbac_project_scope`，46 表 / 173 操作 / 145 路径。
++> 时点：2026-12-25（TASK-AUTH-002 之后），`0025_project_scope_extensions`，46 表 / 180 操作 / 152 路径。
+ 
+ ## 1. 当前一致性核对（代码生成，可直接复现）
+ 
+ | 检查项 | 结果 | 说明 |
+ | --- | --- | --- |
+ | 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
+-| 页面有服务调用 | 43 / 55 个页面 | 其余 12 个是纯结构预览或静态说明页 |
+-| 后端注册但服务层未静态引用 | 31 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
+-| OpenAPI 路径 / 操作 | 145 / 173 | 启动快照 `api_endpoints` 173 行（0024 新增 5 个管理员 RBAC 端点） |
++| 页面有服务调用 | 32 / 44 个页面 | 其余 12 个是纯结构预览或静态说明页（`gen_api_docs.py` → `44 pages, missing 0, uncalled 35, no-service pages 12`） |
++| 后端注册但服务层未静态引用 | 35 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
++| OpenAPI 路径 / 操作 | 152 / 180 | 启动快照 `api_endpoints` 180 行（0025 新增 4 条开发中心项目监控 + 3 条项目范围管理） |
+ | 真实调用记录 | `api_calls` 1832 行 | 证明"被调用过"，不证明业务完成 |
+ 
+ ## 2. 31 条服务层未引用接口的分类
+@@ -145,17 +145,21 @@
+ | `/admin`(14) | `dashboard/system/limits` 保持旧 admin 口径（全局计数）；`members/roles` 仅超管，分配 scope 校验 + 审计 | TESTED | `test_member_cannot_assign_roles_or_escalate`、`test_assign_and_remove_member_real_flow` |
+ | `/auth`(4)、`/health`、`/status` | 与项目无关 | BY_DESIGN | — |
+ | `/capabilities`(4)、`/scenarios`(5)、`/tools`(9)、`/attack-tools`(3) | 全局能力/场景/工具目录 | BY_DESIGN | 目录不含项目业务数据 |
+-| `/analysis`(6)、`/crawler`(6)、`/content`(6)、`/egress`(8) | 只有 `created_by`，**没有** `project_id` 列，列表当前不做项目过滤 | **OPEN** | 属历史"按创建者"模型；见第 9 节遗留 |
+-| `/laboratories`(3) | 通过 `environment_id → test_environments.project_id` 可归属，但本轮未接 `ensure_*` | **OPEN** | 同上 |
+-| `/developer-center`(7) | 调用/审计计数仍全局 | **OPEN**（口径未定） | 见第 9 节遗留 |
+-| `/operation-modes`(3) | 全局模式配置 | BY_DESIGN | 只有 1 份全局配置 |
++| `/analysis`(6) | 迁移 `0025` 加 `project_id`；列表 SQL 过滤（`scope_query` 或 `?project_id=`）；创建走 `ensure_environment_access` + `resolve_write_project`；详情/解读走 `ensure_analysis_run_access`；写 `workspace.redteam.write` | TESTED | `test_analysis_runs_are_project_scoped`、`test_cross_project_analysis_run_is_404` |
++| `/crawler`(6) | 同上（`crawl_runs.project_id`）；写 `workspace.redteam.write` | TESTED | `test_crawler_runs_are_project_scoped`、`test_cross_project_write_is_rejected` |
++| `/content`(6) | 同上（`content_jobs.project_id`）；`preview` 不落库但同样校验项目成员 | TESTED | `test_content_jobs_are_project_scoped`、`test_cross_project_preview_is_rejected` |
++| `/egress`(8) | `egress_profiles.project_id`；列表＝自己项目 + `project_id IS NULL` 全局公共出口；写 `tool.manage`；`/exit-ip` 支持 `project_id` | TESTED | `test_egress_profiles_scope_and_global_items` |
++| `/laboratories`(3)、`/operation-modes`(3) | `laboratories.project_id`（空时经 `environment_id → test_environments.project_id` 推导）；写 `range.manage`；`/operation-modes/switch` 仍仅超管（全局模式配置 BY_DESIGN） | TESTED | `test_laboratory_inherits_environment_project` |
++| `/developer-center`(11) | 全局 7 条 `developer.center.read`；新增 4 条 `/project/{overview,activity,logs,statistics}` 按 `campaign_id` 在 SQL 阶段过滤；`/audit` 双模（`scope=system` / `scope=project`） | TESTED | `test_developer_center_project_logs_are_scoped`、`test_developer_center_audit_dual_scope`、`test_global_developer_center_endpoints_reject_project_role` |
++| `/admin/project-scope`(3) | 待归属清单 / 显式归属 / 授权初始化清单，全部 `require_superadmin`，归属动作写 `audit_log(project_scope.assign)` | TESTED | `test_unassigned_records_flow_and_assignment_audit`、`test_handover_is_read_only` |
+ 
+ ## 9. 遗留（本轮未做，必须写明）
+ 
+-1. `/analysis`、`/crawler`、`/content`、`/egress`、`/laboratories` 仍是"按创建者/无隔离"的历史模型，表里没有 `project_id`。要真正项目化必须先加列+迁移，属于新一批工作。
+-2. `/developer-center` 的调用计数、审计计数是否按项目过滤，涉及产品口径（运维观测 vs 项目数据），未拍板前保持全局，仅超管/旧 admin 可看。
+-3. 现库 `project_memberships` 为 0 行：`yeling-view`、`yeling-user`、`dev-observer` 这些旧账号在严格模式下看不到任何项目数据，需要管理员在 `/admin/members` 显式分配（这是有意的安全默认，不是缺陷）。
+-4. 前端尚无"项目成员/角色"管理界面（本轮范围禁止改前端），只能用 API 分配。
++1. 五组模块的历史数据（analysis 14 / crawl 5 / content 3 / egress 2 / laboratory 1）**仍在待归属**：迁移不回填、不猜归属，需管理员在 `/access-control/members`（或 `POST /admin/project-scope/assign`）逐条确认。
++2. 现库 `project_memberships` 为 0 行：`yeling-view`、`yeling-user`、`dev-observer` 这些旧账号在严格模式下看不到任何项目数据，需要管理员显式分配（有意的安全默认，不是缺陷）。`GET /admin/project-scope/handover` 已输出「需管理员确认的账号 × 项目」清单，`auto_assignment=false`。
++3. `egress` 保留"全局公共出口（`project_id IS NULL`）+ 项目专属出口"双通道，因为爬虫（`services/crawler/fetch.py`）与内容匹配（`services/content_match.py`）运行时仍调 `egress.active_proxy(db)`；改成纯项目化会打断既有执行链路，需单独评估。
++4. 开发中心 8 类能力（源码分析 / 项目情报 / LLM 调用 / 构建 / 测试 / 部署 / 运行日志 / 错误日志）在仓库中无表无接口，保持 `NOT_IMPLEMENTED`，未伪造。
++5. 前端成员管理页只做到 `tsc` / `vitest` / `build` + 真实接口契约探针；真实库无项目成员、超管 `yeling` 密码未知，**没有浏览器点选验收**。
+ 
+ ## 10. 完成度纪律
+ 
+diff --git a/docs/api/api_inventory_snapshot.json b/docs/api/api_inventory_snapshot.json
+index e7363013..042b50f4 100644
+--- a/docs/api/api_inventory_snapshot.json
++++ b/docs/api/api_inventory_snapshot.json
+@@ -1,7 +1,7 @@
+ {
+-  "openapi_paths": 145,
+-  "operation_count": 173,
+-  "route_count": 173,
++  "openapi_paths": 152,
++  "operation_count": 180,
++  "route_count": 180,
+   "routes": [
+     {
+       "path": "/api/v1/admin/dashboard",
+@@ -102,6 +102,39 @@
+       "security": true,
+       "deprecated": false
+     },
++    {
++      "path": "/api/v1/admin/project-scope/assign",
++      "method": "POST",
++      "name": "Assign Scope Owner",
++      "operation_id": "assign_scope_owner_api_v1_admin_project_scope_assign_post",
++      "tags": [
++        "admin"
++      ],
++      "security": true,
++      "deprecated": false
++    },
++    {
++      "path": "/api/v1/admin/project-scope/handover",
++      "method": "GET",
++      "name": "Project Scope Handover",
++      "operation_id": "project_scope_handover_api_v1_admin_project_scope_handover_get",
++      "tags": [
++        "admin"
++      ],
++      "security": true,
++      "deprecated": false
++    },
++    {
++      "path": "/api/v1/admin/project-scope/unassigned",
++      "method": "GET",
++      "name": "List Unassigned Scope",
++      "operation_id": "list_unassigned_scope_api_v1_admin_project_scope_unassigned_get",
++      "tags": [
++        "admin"
++      ],
++      "security": true,
++      "deprecated": false
++    },
+     {
+       "path": "/api/v1/admin/roles",
+       "method": "GET",
+@@ -630,6 +663,50 @@
+       "security": true,
+       "deprecated": false
+     },
++    {
++      "path": "/api/v1/developer-center/project/activity",
++      "method": "GET",
++      "name": "Project Activity",
++      "operation_id": "project_activity_api_v1_developer_center_project_activity_get",
++      "tags": [
++        "developer-center"
++      ],
++      "security": true,
++      "deprecated": false
++    },
++    {
++      "path": "/api/v1/developer-center/project/logs",
++      "method": "GET",
++      "name": "Project Logs",
++      "operation_id": "project_logs_api_v1_developer_center_project_logs_get",
++      "tags": [
++        "developer-center"
++      ],
++      "security": true,
++      "deprecated": false
++    },
++    {
++      "path": "/api/v1/developer-center/project/overview",
++      "method": "GET",
++      "name": "Project Overview",
++      "operation_id": "project_overview_api_v1_developer_center_project_overview_get",
++      "tags": [
++        "developer-center"
++      ],
++      "security": true,
++      "deprecated": false
++    },
++    {
++      "path": "/api/v1/developer-center/project/statistics",
++      "method": "GET",
++      "name": "Project Statistics",
++      "operation_id": "project_statistics_api_v1_developer_center_project_statistics_get",
++      "tags": [
++        "developer-center"
++      ],
++      "security": true,
++      "deprecated": false
++    },
+     {
+       "path": "/api/v1/egress/exit-ip",
+       "method": "GET",
+@@ -1912,7 +1989,7 @@
+     },
+     {
+       "name": "api_calls",
+-      "rows": 1832
++      "rows": 1856
+     },
+     {
+       "name": "api_endpoints",
+@@ -2008,7 +2085,7 @@
+     },
+     {
+       "name": "permissions",
+-      "rows": 44
++      "rows": 46
+     },
+     {
+       "name": "platform_limits",
+@@ -2036,7 +2113,7 @@
+     },
+     {
+       "name": "role_permissions",
+-      "rows": 88
++      "rows": 93
+     },
+     {
+       "name": "roles",
+@@ -2134,6 +2211,46 @@
+         "func": "updateAdminUser",
+         "path": "/admin/users/${encodeURIComponent(username)}",
+         "method": "PATCH"
++      },
++      {
++        "func": "listAdminRoles",
++        "path": "/admin/roles",
++        "method": "GET"
++      },
++      {
++        "func": "listProjectMembers",
++        "path": "/admin/members${query}",
++        "method": "GET"
++      },
++      {
++        "func": "assignProjectMember",
++        "path": "/admin/members",
++        "method": "POST"
++      },
++      {
++        "func": "setProjectMemberActive",
++        "path": "/admin/members/${encodeURIComponent(membershipId)}",
++        "method": "PATCH"
++      },
++      {
++        "func": "removeProjectMember",
++        "path": "/admin/members/${encodeURIComponent(membershipId)}",
++        "method": "DELETE"
++      },
++      {
++        "func": "listUnassignedScope",
++        "path": "/admin/project-scope/unassigned",
++        "method": "GET"
++      },
++      {
++        "func": "assignScopeOwner",
++        "path": "/admin/project-scope/assign",
++        "method": "POST"
++      },
++      {
++        "func": "getProjectScopeHandover",
++        "path": "/admin/project-scope/handover",
++        "method": "GET"
+       }
+     ],
+     "analysis": [
+@@ -3483,6 +3600,56 @@
+         "service": "tasks"
+       }
+     ],
++    "ProjectMembersPage": [
++      {
++        "func": "assignProjectMember",
++        "path": "/admin/members",
++        "method": "POST",
++        "service": "admin"
++      },
++      {
++        "func": "assignScopeOwner",
++        "path": "/admin/project-scope/assign",
++        "method": "POST",
++        "service": "admin"
++      },
++      {
++        "func": "getProjectScopeHandover",
++        "path": "/admin/project-scope/handover",
++        "method": "GET",
++        "service": "admin"
++      },
++      {
++        "func": "listAdminRoles",
++        "path": "/admin/roles",
++        "method": "GET",
++        "service": "admin"
++      },
++      {
++        "func": "listProjectMembers",
++        "path": "/admin/members${query}",
++        "method": "GET",
++        "service": "admin"
++      },
++      {
++        "func": "listUnassignedScope",
++        "path": "/admin/project-scope/unassigned",
++        "method": "GET",
++        "service": "admin"
++      },
++      {
++        "func": "removeProjectMember",
++        "path": "/admin/members/${encodeURIComponent(membershipId)}",
++        "method": "DELETE",
++        "service": "admin"
++      },
++      {
++        "func": "setProjectMemberActive",
++        "path": "/admin/members/${encodeURIComponent(membershipId)}",
++        "method": "PATCH",
++        "service": "admin"
++      }
++    ],
+     "ProjectsPage": [
+       {
+         "func": "createProject",
+diff --git a/docs/architecture/DATABASE_SCHEMA.md b/docs/architecture/DATABASE_SCHEMA.md
+index a3bec765..972c57c5 100644
+--- a/docs/architecture/DATABASE_SCHEMA.md
++++ b/docs/architecture/DATABASE_SCHEMA.md
+@@ -1,7 +1,7 @@
+ # 数据库结构与迁移说明（DATABASE_SCHEMA）
+ 
+ > 生成方式：对**当前真实库** `test_database.db` 执行 `PRAGMA table_info` / `PRAGMA foreign_key_list` + 读取 `backend/db/models.py` 的 ORM 元数据，逐表导出（**不是**从旧文档抄写，脚本为 `scripts/audit/gen_database_schema_doc.py`）。
+-> 生成时点：2026-12-25 16:17 · 迁移 head：`0024_auth_rbac_project_scope` · 库中实际表：**46 张**
++> 生成时点：2026-12-25 17:48 · 迁移 head：`0025_project_scope_extensions` · 库中实际表：**46 张**
+ > 上一版本文档停留在 `0019` / 38 张表，已整体重写；数字一律以本页实测为准。
+ 
+ ---
+@@ -10,12 +10,12 @@
+ 
+ | 项 | 实测值 |
+ |---|---|
+-| Alembic 版本 | 24 个：`0001_baseline_core` … `0024_auth_rbac_project_scope` |
++| Alembic 版本 | 25 个：`0001_baseline_core` … `0025_project_scope_extensions` |
+ | 库中实际表 | **46 张**（含 `alembic_version`） |
+ | ORM 模型表 | **44 张**（`backend/db/models.py`） |
+ | 只有表没有模型 | network_evidence |
+ | 只有模型没有表 | 无 |
+-| 种子/现库行数 | roles 4、permissions 44、role_permissions 88、user_roles 2、project_memberships 0 |
++| 种子/现库行数 | roles 4、permissions 46、role_permissions 93、user_roles 2、project_memberships 0 |
+ | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`；降级用 `alembic.command.downgrade`） |
+ | 中文 Windows 兼容 | `migrate.py` 以 UTF-8 读 `alembic.ini`（Alembic 默认按 locale 编码，GBK 下会崩） |
+ 
+@@ -68,7 +68,7 @@
+ 
+ 唯一索引：`sqlite_autoindex_user_roles_1`
+ 
+-**`permissions`** [44]
++**`permissions`** [46]
+ 
+ | # | 列 | 类型 | 非空 | 默认 | 主键 |
+ |---|---|---|---|---|---|
+@@ -79,7 +79,7 @@
+ 
+ 唯一索引：`sqlite_autoindex_permissions_3`、`sqlite_autoindex_permissions_2`、`sqlite_autoindex_permissions_1`
+ 
+-**`role_permissions`** [88]
++**`role_permissions`** [93]
+ 
+ | # | 列 | 类型 | 非空 | 默认 | 主键 |
+ |---|---|---|---|---|---|
+@@ -657,6 +657,9 @@
+ | 16 | `created_by` | VARCHAR |  |  |  |
+ | 17 | `created_at` | DATETIME | 是 |  |  |
+ | 18 | `updated_at` | DATETIME |  |  |  |
++| 19 | `project_id` | VARCHAR |  |  |  |
++
++外键：`project_id` → `test_campaigns.id`
+ 
+ 唯一索引：`ix_egress_profiles_profile_id`、`sqlite_autoindex_egress_profiles_1`
+ 
+@@ -687,6 +690,9 @@
+ | 20 | `created_by` | VARCHAR |  |  |  |
+ | 21 | `created_at` | DATETIME | 是 |  |  |
+ | 22 | `finished_at` | DATETIME |  |  |  |
++| 23 | `project_id` | VARCHAR |  |  |  |
++
++外键：`project_id` → `test_campaigns.id`
+ 
+ 唯一索引：`ix_crawl_runs_run_id`、`sqlite_autoindex_crawl_runs_1`
+ 
+@@ -711,6 +717,9 @@
+ | 14 | `created_by` | VARCHAR |  |  |  |
+ | 15 | `created_at` | DATETIME | 是 |  |  |
+ | 16 | `finished_at` | DATETIME |  |  |  |
++| 17 | `project_id` | VARCHAR |  |  |  |
++
++外键：`project_id` → `test_campaigns.id`
+ 
+ 唯一索引：`sqlite_autoindex_analysis_runs_1`
+ 
+@@ -738,6 +747,9 @@
+ | 17 | `created_by` | VARCHAR |  |  |  |
+ | 18 | `created_at` | DATETIME | 是 |  |  |
+ | 19 | `finished_at` | DATETIME |  |  |  |
++| 20 | `project_id` | VARCHAR |  |  |  |
++
++外键：`project_id` → `test_campaigns.id`
+ 
+ 唯一索引：`ix_content_jobs_job_id`、`sqlite_autoindex_content_jobs_1`
+ 
+@@ -782,8 +794,9 @@
+ | 14 | `created_by` | VARCHAR |  |  |  |
+ | 15 | `created_at` | DATETIME | 是 |  |  |
+ | 16 | `updated_at` | DATETIME |  |  |  |
++| 17 | `project_id` | VARCHAR |  |  |  |
+ 
+-外键：`environment_id` → `test_environments.id`
++外键：`environment_id` → `test_environments.id`；`project_id` → `test_campaigns.id`
+ 
+ 唯一索引：`ix_laboratories_laboratory_id`、`sqlite_autoindex_laboratories_1`
+ 
+@@ -993,7 +1006,7 @@
+ 
+ 唯一索引：`ix_api_endpoints_endpoint_identity`、`sqlite_autoindex_api_endpoints_1`
+ 
+-**`api_calls`** [1832]
++**`api_calls`** [1856]
+ 
+ | # | 列 | 类型 | 非空 | 默认 | 主键 |
+ |---|---|---|---|---|---|
+@@ -1039,8 +1052,9 @@
+ | 12 | `created_at` | DATETIME | 是 |  |  |
+ | 13 | `actor_type` | VARCHAR(20) | 是 | 'user' |  |
+ | 14 | `source_ip` | VARCHAR(64) |  |  |  |
++| 15 | `campaign_id` | VARCHAR |  |  |  |
+ 
+-外键：`actor_id` → `users.id`
++外键：`actor_id` → `users.id`；`campaign_id` → `test_campaigns.id`
+ 
+ 唯一索引：`ix_audit_log_audit_id`、`sqlite_autoindex_audit_log_1`
+ 
+diff --git a/docs/status/CURRENT_PROJECT_STATE.md b/docs/status/CURRENT_PROJECT_STATE.md
+index 119d7132..e15abc0e 100644
+--- a/docs/status/CURRENT_PROJECT_STATE.md
++++ b/docs/status/CURRENT_PROJECT_STATE.md
+@@ -9,6 +9,47 @@
+ 
+ **文档位置（2026-12-24 起）**：全部项目文档已从仓库根目录迁入 `docs/`：状态与验收在 `docs/status/`、路线与计划在 `docs/planning/`、架构与数据在 `docs/architecture/`、阶段报告在 `docs/reports/phases/`、截图在 `docs/acceptance/`；索引见 `docs/README.md`。根目录只保留 `README.md`。迁移前备份：`D:\D\docs-root-backup-20261224.zip`。
+ 
++## 0-A. TASK-DOC-001 审计快照（2026-12-25 晚，DOC 审计结论以本小节为准）
++
++> 本节只回答"开发管理中心现在到底能做什么"。完整判定见 `DOC_CURRENT_IMPLEMENTATION_AUDIT.md`，缺口与方案见 `DOC_MISSING_FEATURES.md`、`DOC_INTEGRATION_GAP_REPORT.md`、`TASK-PI-001_IMPLEMENTATION_PLAN.md`。
++
++| 项 | 当前实测值 | 取证方式 |
++|---|---|---|
++| 审计时 HEAD | `8bdac5b5`（`main`，`origin/main...main = 0 0`，AUTH-002 未提交） | `git rev-parse` / `git status` |
++| 能力判定（22 类 + 证据与报告 = 23 项） | TESTED 9 / CONFIGURED 1 / CODE_ONLY 2 / NOT_IMPLEMENTED 11 / PRODUCTION_ACCEPTED 0 | `DOC_CURRENT_IMPLEMENTATION_AUDIT.md` §2 |
++| 统一项目档案 | **不存在**（`test_campaigns` 仅 10 字段） | E2E step 2 字段清单 + `db/models.py` |
++| 开发中心 `NOT_IMPLEMENTED` | 19 项，其中项目业务侧 9 项 | `backend/api/v1/developer_center.py` |
++| 端到端闭环 | **24 VERIFIED / 0 FAILED / 10 NOT_AVAILABLE** | `scripts/audit/doc_e2e_closure.py` → `docs/status/doc_e2e_result.json`（副本库） |
++| 三库区分 | 开发测试库 / 本地真实库 `test_database.db` / 副本库；**无生产库** | `DOC_CURRENT_IMPLEMENTATION_AUDIT.md` §7 |
++| 本轮代码修复 | 4 处响应体补 `project_id`（analysis/crawler/content/laboratories 序列化器） | `git diff` 四个 service 文件各 +1 行 |
++
++## 0. TASK-AUTH-002 快照（2026-12-25 晚，本文件内以本节数字为准）
++
++> 下面 §1、§2 等章节写于更早批次，其中的表数 / 迁移号 / 测试数 / OpenAPI 规模已被本轮取代；引用请用本节 + `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md §11` + `TASK-AUTH-002_IMPLEMENTATION_REPORT.md`。
++
++| 项 | 当前实测值 | 取证方式 |
++|---|---|---|
++| 迁移 head | `0025_project_scope_extensions` | `python -m backend.db.migrate current` |
++| 数据库表数 | **46** | `PRAGMA` / `gen_database_schema_doc.py`（`tables 46 orm 44`） |
++| 权限码 / 角色授权行 | **46 / 93**（superadmin 46 + redteam 19 + blueteam 14 + observer 14） | `SELECT count(*) FROM permissions / role_permissions` |
++| OpenAPI | **152 paths / 180 operations / 0 重复** | `gen_api_inventory.py` → `routes=180 openapi_paths=152 operations=180` |
++| 项目成员关系 | **0 行**（未自动授权，只输出清单） | `GET /admin/project-scope/handover`（`auto_assignment=false`） |
++| 待归属历史数据 | analysis 14 / crawl 5 / content 3 / egress 2 / laboratory 1 | `GET /admin/project-scope/unassigned` |
++| 五组模块项目隔离 | 已落码 + 已在真实库 0025 生效 | 专项 `test_project_scope_extensions.py` 24 条 |
++| 开发中心两层权限 | 全局 `developer.center.read` / 项目 `developer.center.project.read` | 7 个全局端点 + 4 个 `/project/*` 端点 |
++| 前端成员管理页 | `/access-control/members`（`ProjectMembersPage.tsx`） | `tsc --noEmit` exit 0、`vitest` 81 passed、`build` 24.23s |
++| 后端全量测试 | 见 §0.1 | `pytest backend\tests -q`（最终代码状态重跑） |
++
++### 0.1 后端全量测试（本轮最终代码状态）
++
++| 批次 | 结果 |
++|---|---|
++| 新增专项 `test_project_scope_extensions.py` | **24 passed** |
++| `test_authz_rbac_isolation` + `test_migrations` + `test_developer_center` | **48 passed**（TASK-AUTH-001 的 28 条全保留） |
++| 全量 `pytest backend\tests -q` | **384 passed / 0 failed / 448.93s**（2026-12-25 本轮最终代码状态实测，较 AUTH-001 的 360 净增 24 条新专项） |
++
++> 说明：`project_memberships` 仍为 0 行是**任务要求**（只输出授权清单，由管理员显式确认），不是缺陷；因此在真实库里还没有任何"项目成员视角"的浏览器走查，本节所有隔离结论的 TESTED 层级来自专项测试与真实库接口探针，PRODUCTION_ACCEPTED 一律未标。
++
+ ## 1. 一句话结论
+ 
+ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**，并可在 GitHub Codespaces / 云主机容器里以 `0.0.0.0` 监听、经预览域名真实登录（公网入口已实测）；**「开发管理中心」已完成 P1（数据底座 + 只读管理入口 + 受控扫描）**：迁移 `0020` 建 `api_endpoints`/`api_calls`/`audit_log`，`0021` 增量补列（`auth_type`/`permission_level`/`discovery_source`/`is_active`、`actor_type`/`route_class`/`endpoint_id`/`endpoint_identity`、`actor_type`/`source_ip`），启动快照注册 **150 方法级端点 / 126 唯一路径**，请求观测（含 `route_class`/`actor_type`/端点关联）与 5 类审计点接入真实库，7 条接口（含 `GET /modules`、`POST /endpoints/scan`）+ `/developer-center` 页面（总览 / 接口清单 / 模块统计 / 调用记录 / 审计记录）已上线；其余 11 个中心仍未实现并在页面上显式标注（见 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` §15、§15.6）；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
+diff --git a/docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md b/docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md
+index a447d4f6..46c21adf 100644
+--- a/docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md
++++ b/docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md
+@@ -827,3 +827,61 @@ $env:PYTHONPATH="."
+ - 两者都复用控制中心已有的鉴权、审计与请求观测基础设施，未新建服务、未新建表、未新增迁移。
+ 
+ 详细证据与未做项见 `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md`。
++
++## 17. TASK-AUTH-002：开发中心权限联动（2026-12-25 第六批）
++
++### 17.1 权限模型：从"管理员"改为"全局 + 项目"两层
++
++| 层 | 权限码 | 语义 | 谁能拿到 |
++|---|---|---|---|
++| 全局系统监控 | `developer.center.read` | 端点清单、模块统计、全量调用记录、全量审计、启动扫描 | `superadmin`（46 码全集） |
++| 项目业务监控 | `developer.center.project.read` | 只看自己可访问项目内的活动 / 日志 / 统计 / 审计 | `superadmin` + `redteam` / `blueteam` / `observer`（各 1 个只读码） |
++
++- 本轮 `rbac_catalog` 权限码 44 → **46**，`role_permissions` 88 → **93**（redteam 19 / blueteam 14 / observer 14）；
++- 所有开发中心端点从 `get_current_admin_user` 改为 `get_authz` + `AuthzContext`，`actor=ctx.user`，不再使用旧的 `current_user` 旁路；
++- **没有第二套项目权限机制**：项目可见范围一律来自 `AuthzContext.campaign_ids`（`resolve_identity()` 已算好，含"停用成员立即失效"语义）。
++
++### 17.2 端点矩阵（本轮后 11 条）
++
++| 端点 | 权限 | 项目过滤 |
++|---|---|---|
++| `GET /developer-center/overview` | `developer.center.read` | 全局计数（系统级） |
++| `GET /developer-center/endpoints` | 同上 | 无（端点注册表是系统级） |
++| `GET /developer-center/endpoints/{identity}` | 同上 | 无 |
++| `POST /developer-center/endpoints/scan` | 同上 | 无（进程内锁，写 `audit_log`） |
++| `GET /developer-center/modules` | 同上 | 无 |
++| `GET /developer-center/calls` | 同上 | 无（全局调用观测） |
++| `GET /developer-center/audit` | 全局码 → `scope=system`；否则 `developer.center.project.read` → `scope=project` | 项目分支强制 `AuditLog.campaign_id.in_(可访问项目)` |
++| `GET /developer-center/project/overview` | `developer.center.project.read` | **必需** `campaign_id`（成员 1 项目自动定位） |
++| `GET /developer-center/project/activity` | 同上 | 同上 |
++| `GET /developer-center/project/logs` | 同上 | 同上 |
++| `GET /developer-center/project/statistics` | 同上 | 同上 |
++
++`_require_project_scope(authz, campaign_id)` 的判定顺序：全局管理员不传 → **422**（要求显式指定，避免拿"全局数字"冒充项目数字）；成员 0 个项目 → **404**；成员 1 个项目且未传 → 自动定位；成员多个项目未传 → **422** 且返回 `accessible` 列表供前端选择；显式传了但不是自己项目 → **404**（不泄露项目是否存在）。
++
++### 17.3 项目业务监控的真实数据源
++
++`GET /project/overview` 的 11 类计数全部来自真实表，并附 `data_sources` 供核对：
++
++| 计数 | 数据源 |
++|---|---|
++| tasks / environments / targets | `test_tasks` / `test_environments` / `range_targets`（按 `campaign_id`） |
++| analysis_runs / crawl_runs / content_jobs / egress_profiles / labs | 五组模块表（`project_id`） |
++| task_events / documents / credentials | `task_events`→task 所属项目 / `documents` / `credentials` |
++| lab_devices | `lab_devices.environment_id → test_environments.project_id`（该表**没有** `project_id`，本轮修正过的真实缺陷） |
++
++`/project/logs` 用 `task_events` 作数据源（`severity=all|error|info`）；`/project/statistics` 输出任务状态分布、执行结果分布、事件分类、按天趋势、审计动作 top。**没有任何一条返回编造数字**：表里没有就返回 0 并在 `not_available` 里说明。
++
++### 17.4 仍然未实现（如实保留 `NOT_IMPLEMENTED`）
++
++`source_analysis`（项目源码分析）、`project_intelligence`（项目情报）、`llm_call_records`（LLM 调用记录）、`build_jobs`、`test_jobs`、`deploy_jobs`、`runtime_logs`、`error_logs` —— 仓库中**没有对应表、没有对应接口**，`GET /developer-center/overview` 的 `NOT_IMPLEMENTED` 列表与前端页面继续按"未实现"展示，本轮没有为此新增任何假端点或假表。
++
++### 17.5 前端
++
++开发中心页面（`/developer-center`）本轮**未改动**：它的 7 个全局 Tab 对没有 `developer.center.read` 的账号会自然收到 403，页面按既有错误处理展示后端真实文案。项目成员与角色管理的界面挂在 `/access-control/members`（见 `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` §11.7），没有塞进开发中心，避免把"系统监控"和"人员授权"混成一个模块。
++
++### 17.6 验证
++
++- 专项 `backend/tests/test_project_scope_extensions.py`：DOC 相关 4 条（项目日志隔离 / 项目统计隔离 / 审计双模 / 全局端点对项目角色 403）+ 多项目必传 `campaign_id` 1 条；
++- 既有 `backend/tests/test_developer_center.py` 14 条按新权限口径同步（端点基线 173 → 180）后全绿；
++- 真实库探针：`GET /developer-center/audit?action=member` → 200；`operator` / `observer` 旧账号访问全局端点 → 403。
+diff --git a/docs/status/FEATURE_ACCEPTANCE_MATRIX.md b/docs/status/FEATURE_ACCEPTANCE_MATRIX.md
+index 9bcce197..3e69099d 100644
+--- a/docs/status/FEATURE_ACCEPTANCE_MATRIX.md
++++ b/docs/status/FEATURE_ACCEPTANCE_MATRIX.md
+@@ -136,6 +136,20 @@
+ | CI 流水线 | BLOCKED | 仓库无 `.git/`、无 `.github/`，文档所述 GitHub Actions 运行记录在本机不可复核 |
+ | 版本管理（Git） | BLOCKED | 无 `.git/`；`git init` 需用户批准（见 `NEXT_DEVELOPMENT_ROADMAP.md` §2.1） |
+ 
++### 4.1 TASK-AUTH-002 新增基线（2026-12-25 第六批；本节数字取代上方同名的旧行）
++
++| 项 | 状态 | 证据 |
++| --- | --- | --- |
++| 五组模块项目级隔离（`/analysis` `/crawler` `/content` `/egress` `/laboratories`） | TESTED | 迁移 `0025_project_scope_extensions` 给 `analysis_runs`/`crawl_runs`/`content_jobs`/`egress_profiles`/`laboratories` 加可空 `project_id`（FK → `test_campaigns`，`ON DELETE SET NULL`，建索引），`audit_log` 加 `campaign_id`；迁移**不回填**任何归属（历史 14/5/3/2/1 行全部进待归属）；隔离统一走 `backend/core/authz.py`：对象→项目解析 5 个 + `ensure_*_access` 5 个 + `resolve_write_project`，越权统一 404 并写 `audit_log(action=authz.denied, campaign_id=…)`；列表/统计在 SQL 阶段 `ctx.scope_query()`；专项 `backend/tests/test_project_scope_extensions.py` **24 passed**（读隔离 / 跨项目写拒 / 统计隔离 / 无成员用户 / observer 写拒 / 角色差异 / 多项目必传 `campaign_id`） |
++| 写闸门前缀补齐（真实缺陷修复） | TESTED | `backend/main.py` `RBAC_WRITE_PREFIXES` 原缺五组模块 → 项目成员写自己项目也被旧闸门 403「该写接口尚未接入项目级鉴权」；已补 `/api/v1/{analysis,crawler,content,egress,laboratories,operation-modes,admin/project-scope}`，专项用例 `test_project_member_can_create_and_update_own_project_records` 通过 |
++| 开发中心权限联动（全局 / 项目两层） | TESTED | `rbac_catalog` 新增 `developer.center.read`（全局系统监控）与 `developer.center.project.read`（项目业务监控），权限码 44 → **46**、`role_permissions` 88 → **93**；7 个全局端点改 `AuthzContext.require('developer.center.read')`；`/audit` 双模（`scope=system` 全量 / `scope=project` 强制 `campaign_id.in_(可访问项目)`）；新增 `GET /developer-center/project/{overview,activity,logs,statistics}` 4 条（SQL 阶段项目过滤，`_require_project_scope` 语义：全局需显式 `campaign_id` 否则 422、成员 1 项目自动定位、多项目 422 带 `accessible`、0 项目 404）；8 类"未实现"能力仍在 `NOT_IMPLEMENTED`，不伪造数据 |
++| 历史数据待归属 + 显式归属 | TESTED | `GET /api/v1/admin/project-scope/unassigned`（五组待归属 + `derivable_project_hint` 只提示不自动采用 + `policy`）、`POST /api/v1/admin/project-scope/assign`（写 `audit_log(project_scope.assign, risk=high)`，返回 `previous_project_id`）、`GET /api/v1/admin/project-scope/handover`（项目/用户/成员关系/无项目账号 + `auto_assignment=false`），全部 `require_superadmin`；真实库探针：`roles=4 / members=0 / unassigned analysis 14·crawl 5·content 3·egress 2·lab 1`；`operator` 与 `observer` 旧账号调用均 403「需要超级管理员权限」 |
++| 前端项目成员与角色管理 | TESTED | 新页 `frontend/src/pages/ProjectMembersPage.tsx` → `/access-control/members`（导航挂在「控制中心 → 用户与权限管理」子组）；成员列表 / 添加 / 改角色（＝移除 + 重新分配，因后端无改角色接口）/ 停用 / 启用 / 移除 / 角色权限详情 / 成员操作记录（消费 `/developer-center/audit?action=member`）/ 待归属归属 / 授权初始化清单；全部真实接口 + 操作后重拉，403 显示后端原文案；`tsc --noEmit` exit 0、`vitest` **81 passed / 12 files**、`npm run build` **24.23s** |
++| 数据库迁移（0025） | TESTED | 副本库 `0024 → 0025 → 0024 → 0025` 全通过：升后 `permissions 46 / role_permissions 93`、五表 `project_id` 100% `NULL` 且行数不变；降后列与索引消失、行数不变；真实库已升级到 `0025_project_scope_extensions`（升级前自动备份 `test_database.db.bak-20261225163114`） |
++| 后端全量回归（TASK-AUTH-002 最终状态） | TESTED | `pytest backend\tests -q` → **384 passed / 0 failed / 448.93s**（本轮最终代码状态实测；TASK-AUTH-001 的 28 条专项用例全部保留通过；早前 7 文件联合跑出现的 1 条 `test_admin_users` 顺序伪失败在全量顺序下不复现） |
++| OpenAPI / 表结构快照 | TESTED | `gen_api_inventory.py` → `routes=180 openapi_paths=152 operations=180 tables=46 pages=44`；`gen_database_schema_doc.py` → `DATABASE_SCHEMA.md` 38518 B、`tables 46 orm 44 rev 0025_project_scope_extensions`、`only_db ['network_evidence']` |
++| 真实项目成员视角的浏览器验收 | NOT_IMPLEMENTED | 真实库 `project_memberships` 仍 **0 行**（任务要求只输出授权清单、由管理员显式确认），因此没有"项目成员登录后跨项目被拒"的浏览器走查；`yeling` 密码未知，超管点击验收也无法进行 —— 该能力 PRODUCTION_ACCEPTED 一律未标 |
++
+ ## 5. 四段落地分级（与第 1 节 6 状态的关系，禁止混用）
+ 
+ 同一件事必须按"到底走到哪一步"分开写，不得用后一段冒名前一段：
+@@ -179,3 +193,4 @@
+ | 2026-12-25 | 开发管理中心 P1 批次：基线 **289 passed / 44 passed / head 0020 / 41 张表 / 148 方法级端点（124 唯一路径）**；基线段新增「开发管理中心 P1（数据底座 + 只读入口）」(TESTED)，后端/前端/迁移三条基线同步刷新；九大子系统行不变，故总体百分比不变（本项目按纪律只统计九大子系统） | 后端全量 289 passed（274.24s，较 280 增 9 条 `test_developer_center.py`）；`migrate upgrade`+`verify` 到 0020（前备份 `test_database.db.bak-20261225090753`），副本库升降级实测；快照 148/124/148 且幂等（`refreshed 148 / changed 0 / removed 0`）；真机验收 `scripts/audit/p1_acceptance.py` → PASS（7 checks）；前端 44 passed / 7 files（144.76s）、`tsc --noEmit` exit 0、`npm run build` 43.75s；截图 2 张（首次误拍已重拍核对） |
+ | 2026-12-25 | 开发管理中心 P1 第二轮（八批次对齐）：基线 **295 passed / 46 passed / head 0021 / 41 张表 / 150 方法级端点（126 唯一路径）**；「开发管理中心 P1」行升级为 TESTED（含受控扫描、模块统计、`actor_type`/`source_ip`/权限等级）；后端/前端/迁移三条基线同步刷新；九大子系统行不变，总体百分比不变 | 后端全量 295 passed（300.88s，`test_developer_center.py` 14 条、`test_migrations.py` 增 0021 升降级 1 条）；`migrate upgrade`+`verify` 到 `0021_developer_center_alignment`（前备份 `test_database.db.bak-20261225100657`）；快照 150/126/150，**连续 3 次重启 `inserted=0 removed=0 active=150`**；临时路由增删可发现/可标失效；真机验收 30 checks **PASS**；前端 46 passed / 7 files（132.42s）、`tsc --noEmit` exit 0、`npm run build` 27.64s；P1 第二轮曾出现 31 failed（工具启停测试污染真实工具 `enabled` → 后续策略 `tool_registered` 全 deny），已改为专用临时工具并还原，复跑全绿 |
+ | 2026-12-25 | TASK-AUTH-001 批次：基线 **360 passed / head 0024 / 46 张表 / 173 方法级端点（145 路径）**；平台基线段新增「四身份与 RBAC（0024）」「项目级对象隔离（GAP-01）」「管理员项目成员/角色管理」「越权审计留痕」四行（全部 TESTED，均未到 PRODUCTION_ACCEPTED）；新增第 5 节四段分级口径；九大子系统行不变 | 后端全量 360 passed（352.97s，含 `test_authz_rbac_isolation.py` 28 条）；`migrate upgrade`+`verify` 到 `0024_auth_rbac_project_scope`（前备份 `test_database.db.bak-20261225160702`）；副本库 downgrade→upgrade 幂等实测；启动快照 173（inserted 5）；`/openapi.json` 145 路径 / 173 操作；13 个旧测试文件按新权限策略同步（未删任何用例） |
++| 2026-12-25 | TASK-AUTH-002 批次：基线 **384 passed / head 0025 / 46 张表 / 180 方法级端点（152 路径）**；基线段新增 §4.1 九行（五组模块隔离、写闸门修复、开发中心两层权限、待归属与显式归属、前端成员管理、0025 迁移、全量回归、OpenAPI/表结构快照、未做的浏览器验收）；权限码 44→46、role_permissions 88→93；九大子系统行不变 | 后端全量 384 passed（448.93s，含新专项 `test_project_scope_extensions.py` 24 条）；`migrate upgrade`+`verify` 到 `0025_project_scope_extensions`（前备份 `test_database.db.bak-20261225163114`）；副本库 `0024→0025→0024→0025` 探针 RESULT PASS；真实库 API 探针 RESULT PASS（roles 4 / members 0 / 待归属 14·5·3·2·1 / 旧 operator·observer 403）；前端 `tsc` exit 0、vitest **84 passed / 13 files**、build 25.55s；监控自测 48 passed；生成器 180/152/180/46/44；报告 `docs/status/TASK-AUTH-002_IMPLEMENTATION_REPORT.md` |
+diff --git a/docs/status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md b/docs/status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md
+index ce901e1e..0848b2cf 100644
+--- a/docs/status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md
++++ b/docs/status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md
+@@ -468,3 +468,119 @@ GET /redteam/info/records → total=0
+ 2. `/developer-center` 的调用/审计**计数**是否按项目过滤未定。
+ 3. 旧 `operator` / `observer` 账号（`yeling-view`、`yeling-user`、`dev-observer`）严格模式下看不到任何项目数据；是否为其补真实成员关系涉及写业务数据，待确认。
+ 4. 前端缺"项目成员/角色"管理界面。
++
++---
++
++## 11. TASK-AUTH-002：五组模块项目隔离 + 开发中心权限联动 + 前端成员管理（2026-12-25 第六批）
++
++### 11.1 目标与边界
++
++在 TASK-AUTH-001（`0024` 四身份 RBAC + 项目级对象隔离）之上补齐三件事，**不重建 RBAC、不另建项目权限机制**：
++
++1. `/analysis`、`/crawler`、`/content`、`/egress`、`/laboratories` 五组模块补齐项目归属与项目级读写隔离（迁移 `0025`）；
++2. Developer & Operations Control Center 的全部端点统一走同一个 `AuthzContext` + `rbac_catalog`，并把「全局系统监控」与「项目业务监控」分开；
++3. 在既有前端架构里补「项目成员与角色」管理页，只消费既有 `/admin/roles`、`/admin/members` 接口，不建第二套用户系统。
++
++明确没做（边界如实）：不改与任务无关的业务模块、不删 TASK-AUTH-001 任何能力、不给任何存量账号自动分配项目、不 commit / push、不为"源码分析/项目情报/LLM 调用/构建/测试/部署/进程日志"这类仓库里不存在的表与接口伪造端点。
++
++### 11.2 数据库（迁移 0025，已在数据库副本验证后应用到真实库）
++
++| 表 | 新增列 | 说明 |
++|---|---|---|
++| `analysis_runs` | `project_id` | FK → `test_campaigns.id`，`ON DELETE SET NULL`，可空 + 索引 |
++| `crawl_runs` | `project_id` | 同上 |
++| `content_jobs` | `project_id` | 同上 |
++| `egress_profiles` | `project_id` | 空 = 全局公共出口（所有项目可用）或待归属；有值 = 该项目专属出口 |
++| `laboratories` | `project_id` | 空时可经 `environment_id → test_environments.project_id` 推导 |
++| `audit_log` | `campaign_id` | 越权拒绝与归属动作可按项目过滤 |
++
++- **不回填**：迁移不写任何 `project_id`，历史 14 条分析 / 5 条采集 / 3 条内容匹配 / 2 条出口 / 1 条实验室全部进入「待归属」，只有全局管理员可见；
++- **种子增量**：`permissions` 44 → **46**（新增 `developer.center.read`、`developer.center.project.read`），`role_permissions` 88 → **93**（redteam 19 / blueteam 14 / observer 14 各加一个只读的项目业务监控码）；
++- SQLite 坑：Alembic `op.add_column` 带外键会抛 `NotImplementedError: No support for ALTER of constraints`，故 `_add_column_with_fk()` 在 SQLite 上直接 `ALTER TABLE ... ADD COLUMN ... REFERENCES ... ON DELETE SET NULL`；
++- 升降级实测（副本库 `%TEMP%`，不动真实库）：`0024 → 0025 → 0024 → 0025` 通过，升后 46/93 且五表 `project_id` 100% 为 `NULL`（数据行数完全不变），降后 44/88 且列与索引消失、行数不变，重放再升仍 46/93；
++- 真实库已升级：`python -m backend.db.migrate` → `database upgraded to revision: 0025_project_scope_extensions`（升级前自动备份 `test_database.db.bak-20261225163114`）。
++
++### 11.3 隔离实现（统一走 `backend/core/authz.py`）
++
++| 能力 | 实现 |
++|---|---|
++| 对象 → 项目解析 | `campaign_of_analysis_run / crawl_run / content_job / egress_profile / laboratory`（实验室支持经环境推导） |
++| 对象级校验 | `ensure_analysis_run_access / ensure_crawl_run_access / ensure_content_job_access / ensure_egress_profile_access / ensure_laboratory_access`；不属于任何项目（待归属）只对全局管理员开放；越权统一 **404「对象不存在或无权访问」** 并写 `audit_log`（含 `campaign_id`） |
++| 写入归属判定 | `resolve_write_project()`：显式 `project_id` → 校验成员 + 权限码；否则用关联对象推导（如环境自带 `project_id`）；都推不出时全局管理员写「待归属」，项目成员 **422「必须指定项目」** |
++| 列表/统计 | SQL 阶段 `ctx.scope_query(...)`（不是取回后再筛）；支持 `?project_id=` 显式过滤，跨项目过滤 404 |
++
++五组模块的权限映射（不新增专属权限码，复用 0024 目录）：
++
++| 模块 | 读 | 写 |
++|---|---|---|
++| `/analysis`、`/crawler`、`/content` | `workspace.redteam.read` | `workspace.redteam.write` |
++| `/egress` | `tool.read` | `tool.manage` |
++| `/laboratories`、`/operation-modes` | `range.read` | `range.manage` |
++
++### 11.4 写闸门补齐（本轮实测发现并修复的真实缺陷）
++
++`backend/main.py` 的 `RBAC_WRITE_PREFIXES` 决定"哪些写路径已接入统一鉴权"。五组模块虽然路由层已改造，但前缀没登记 → 有写权限码的项目成员仍被旧闸门以「该写接口尚未接入项目级鉴权」403 拦下（即项目成员永远写不了自己项目的数据）。已补登记：`/api/v1/{analysis,crawler,content,egress,laboratories,operation-modes,admin/project-scope}`。
++
++### 11.5 Developer & Operations Control Center 权限联动
++
++- 7 个全局端点（`/overview`、`/endpoints`、`/endpoints/{id}`、`/endpoints/scan`、`/modules`、`/calls`、`/audit`）从 `get_current_admin_user` 改为 `AuthzContext` + `ctx.require("developer.center.read")`，把 `actor=current_user` 统一换成 `actor=ctx.user`；
++- `/audit` 双模：持全局码 → 全量（可按 `campaign_id` 过滤，`scope=system`）；否则要求 `developer.center.project.read` 并强制 `AuditLog.campaign_id.in_(可访问项目)`，返回 `scope=project`；
++- 新增 4 个项目业务监控端点（全部按 `campaign_id` 在 SQL 阶段过滤）：
++  - `GET /developer-center/project/overview`：11 类真实计数 + `data_sources` 对照 + `not_available`；
++  - `GET /developer-center/project/activity`：事件 / 执行 / 审计三类；
++  - `GET /developer-center/project/logs`：`severity=all|error|info`，数据源 `task_events`；
++  - `GET /developer-center/project/statistics`：任务状态、执行结果、事件分类、按天趋势、审计动作；
++- `_require_project_scope()`：全局管理员不传 `campaign_id` → **422**；成员 1 个项目自动定位、多个 → 422 并返回 `accessible` 列表、0 个 → 404；
++- 修复：项目总览的 `lab_devices` 原写成 `LabDevices.project_id`（该表没有此列），改为 `lab_devices.environment_id → test_environments.project_id` 子查询；
++- 「项目源码分析 / 项目情报 / LLM 调用记录 / 构建任务 / 测试任务 / 部署任务 / 运行日志 / 错误日志」在仓库中**没有表也没有接口**，继续留在 `NOT_IMPLEMENTED`，页面如实标注「未实现」，不返回任何假数字。
++
++### 11.6 待归属历史数据与授权初始化（只输出清单）
++
++新增 3 个管理端点（全部 `require_superadmin`）：
++
++| 端点 | 作用 |
++|---|---|
++| `GET /admin/project-scope/unassigned` | 五类待归属数据分组 + 最近 50 条 + `derivable_project_hint`（**只作提示，不自动采用**）+ `policy` |
++| `POST /admin/project-scope/assign` | 显式归属一条记录，写 `audit_log(action=project_scope.assign, risk=high, campaign_id=项目)`，返回 `previous_project_id` |
++| `GET /admin/project-scope/handover` | 项目清单 / 用户清单 / 现有成员关系 / 无项目账号 / 需管理员确认项 + `auto_assignment: False` |
++
++真实库取证（2026-12-25，TestClient + 真实 JWT）：`roles=4`、`members=0`、待归属 `analysis_run=14 / crawl_run=5 / content_job=3 / egress_profile=2 / laboratory=1`、`auto_assignment=False`；`yeling-user`（operator 旧角色）与 `yeling-view`（observer 旧角色）调 `/admin/members`、`/admin/project-scope/unassigned` 均 **403「需要超级管理员权限」**。
++
++### 11.7 前端：项目成员与角色管理（只读现有接口语义）
++
++- 新增页面 `frontend/src/pages/ProjectMembersPage.tsx`，路由 `/access-control/members`，导航挂在「控制中心 → 用户与权限管理」子组（唯一来源 `config/navigation.tsx`），不新建导航体系；
++- 页面能力：项目成员列表（账号 / 展示名 / 项目 / 角色 / 状态 / 最近变更）、添加成员、改角色、停用 / 启用、移除、角色权限详情、成员操作记录、待归属数据与显式归属、授权初始化清单；
++- **改角色 = 移除旧成员关系 + 按新角色分配**：后端没有"改角色"接口，页面按该语义执行两次真实调用，并在弹窗里写明，不擅自扩展接口语义；
++- 全部数据来自真实接口（`/admin/roles`、`/admin/members*`、`/admin/project-scope/*`、`/developer-center/audit`），操作后重新拉取，无静态模拟数据；
++- 非超级管理员不隐藏页面，而是展示后端真实 403 文案（`状态 403 · 当前账号没有权限` + `后端返回：需要超级管理员权限`）；
++- `services/admin.ts` 新增 7 个封装与 4 个类型（`AdminRoleRow`、`ProjectMemberRow`、`ScopeGroup` 等）。
++
++### 11.8 测试（真实数据库 + 真实 HTTP，未 mock 权限）
++
++| 项 | 结果 |
++|---|---|
++| 新增专项 `backend\tests\test_project_scope_extensions.py` | **24 passed**（约 71s） |
++| RBAC 专项 + 迁移 + 开发中心（`test_authz_rbac_isolation` + `test_migrations` + `test_developer_center`） | **48 passed**（95s，TASK-AUTH-001 的 28 条全保留） |
++| 受影响既有模块（egress/content/operation-modes/attack-tools/crawler/developer-center/admin-users/admin-permissions） | **84 passed / 1 failed**，失败项为 `test_admin_users::test_list_users_reports_roles_and_display_names`，原因是该批次命令行把 `test_operation_modes` 排在前面并在共享库留下 `role='operator'` 用户；**按字母序全量不会触发**（见下条全量结果），单文件单跑 6 passed |
++| 后端全量 `pytest backend\tests -q`（最终代码状态） | 见 §11.10 |
++| 前端 `npx tsc --noEmit` / `npx vitest run` / `npm run build` | exit 0 / **81 passed（12 files）** / **✓ built in 24.23s** |
++| 生成器 | `gen_api_inventory.py` → `routes=180 openapi_paths=152 operations=180 tables=46 pages=44` |
++
++新增 24 条覆盖：五组模块读隔离 / 跨项目写隔离 / 统计隔离 / 无成员用户 / observer 写拒绝（含审计）/ 同项目不同角色差异 / 多项目必须指定 campaign / 开发中心项目日志与统计隔离 / 开发中心审计双模 / 全局端点权限 / 成员管理 5 接口往返（幂等、改角色、降权后失效）/ 停用立即失效与恢复 / 待归属流程（不可见 → 非管理员 403 → 管理员归属 → 立即可见 + 审计 → 移出待归属）/ handover 只读 / 迁移 0025 升降级重放。
++
++### 11.9 四段状态
++
++| 能力 | CODE_ONLY | CONFIGURED | TESTED | PRODUCTION_ACCEPTED |
++|---|---|---|---|---|
++| 五组模块项目隔离（含待归属） | 已 | 已（真实库 0025） | 已（专项 9 条 + 全量） | **未做**（真实库 `project_memberships` 仍 0 行，无真实项目成员走查） |
++| 开发中心权限联动（全局 / 项目两层） | 已 | 已 | 已（专项 4 条 + 既有 14 条） | **未做** |
++| 待归属清单与显式归属 | 已 | 已 | 已（专项 2 条 + 真实库探针） | **未做**（尚未对真实历史数据执行归属动作） |
++| 前端成员管理页 | 已 | 已（已注册路由与导航） | 已（tsc / vitest / build 通过 + 真实库接口契约探针） | **未做**（未在浏览器里以超管账号点击验收：仓库没有 yeling 的密码，无法真实登录） |
++
++### 11.10 明确没做 / 待拍板
++
++1. 真实库 `project_memberships` 仍 0 行（按任务要求只输出清单，不自动授权）；要不要给 `dev-admin` / `dev-observer` / `yeling-user` / `yeling-view` 分配项目，需要管理员在「项目成员与角色」页逐个确认。
++2. 五组模块历史数据仍在「待归属」，归属动作需要管理员逐条确认（页面已提供入口，`derivable_project_hint` 只提示不自动采用）。
++3. 新增 2 个只读权限码并授给三个项目角色，属"为项目角色新增只读能力"；因真实库无成员关系，目前没有任何账号因此实际获得新数据。
++4. `egress` 保留"全局公共出口（`project_id IS NULL`）+ 项目专属出口"双通道，以免打断爬虫 / 内容匹配运行时链路（`services/crawler/fetch.py`、`services/content_match.py` 仍调 `egress.active_proxy(db)`）。
++5. 开发中心的 8 类"未实现"能力（源码分析 / 情报 / LLM 调用 / 构建 / 测试 / 部署 / 运行日志 / 错误日志）没有表也没有接口，未伪造。
+diff --git a/frontend/src/config/navigation.tsx b/frontend/src/config/navigation.tsx
+index 6656c523..98d17afd 100644
+--- a/frontend/src/config/navigation.tsx
++++ b/frontend/src/config/navigation.tsx
+@@ -29,6 +29,7 @@ import {
+   SafetyCertificateOutlined,
+   SettingOutlined,
+   SwapOutlined,
++  TeamOutlined,
+   ThunderboltOutlined,
+   ToolOutlined,
+   UnorderedListOutlined,
+@@ -245,6 +246,16 @@ export const NAV_ITEMS: NavItem[] = [
+     sub: 'identity',
+     description: '超级管理员设置/解除平台限制，并给普通测试用户按模块分配写权限',
+   },
++  {
++    key: 'access-control-members',
++    path: '/access-control/members',
++    labelEn: 'Project Members',
++    labelZh: '项目成员与角色',
++    icon: <TeamOutlined />,
++    group: 'control',
++    sub: 'identity',
++    description: '按项目分配四身份角色（红方/蓝方/观察方），停用后立即失去项目访问权',
++  },
+   {
+     key: 'policy',
+     path: '/policy',
+diff --git a/frontend/src/router/index.tsx b/frontend/src/router/index.tsx
+index a89400f7..a7330b07 100644
+--- a/frontend/src/router/index.tsx
++++ b/frontend/src/router/index.tsx
+@@ -22,6 +22,7 @@ const ContentMatchPage = lazy(() => import('../pages/ContentMatchPage'))
+ const CrawlerPage = lazy(() => import('../pages/CrawlerPage'))
+ const RedteamDevicesPage = lazy(() => import('../pages/RedteamDevicesPage'))
+ const AccessControlPage = lazy(() => import('../pages/AccessControlPage'))
++const ProjectMembersPage = lazy(() => import('../pages/ProjectMembersPage'))
+ const EvidenceCenterPage = lazy(() => import('../pages/EvidenceCenterPage'))
+ const OptimizationCenterPage = lazy(() => import('../pages/OptimizationCenterPage'))
+ const BlockchainWalletPage = lazy(() => import('../pages/BlockchainWalletPage'))
+@@ -116,6 +117,7 @@ export default function AppRoutes() {
+           <Route path="crawler" element={<CrawlerPage />} />
+           <Route path="redteam" element={<RedteamDevicesPage />} />
+           <Route path="access-control" element={<AccessControlPage />} />
++          <Route path="access-control/members" element={<ProjectMembersPage />} />
+           <Route path="tools" element={<ToolRegistryPage />} />
+           <Route path="evidence" element={<EvidenceCenterPage />} />
+           <Route path="optimization" element={<OptimizationCenterPage />} />
+diff --git a/frontend/src/services/admin.ts b/frontend/src/services/admin.ts
+index 3a40507b..dccc7d19 100644
+--- a/frontend/src/services/admin.ts
++++ b/frontend/src/services/admin.ts
+@@ -98,3 +98,128 @@ export function updateAdminUser(
+ ): Promise<AdminUserRow> {
+   return apiRequest(`/admin/users/${encodeURIComponent(username)}`, { method: 'PATCH', body: payload })
+ }
++
++// --- 项目成员与角色（迁移 0024 RBAC 接口 / 0025 起前端接入，仅超级管理员） ---
++
++export interface AdminRoleRow {
++  id: string
++  code: string
++  name: string
++  scope: 'GLOBAL' | 'PROJECT'
++  description?: string | null
++  is_system_role: boolean
++  permissions: string[]
++  permission_count: number
++}
++
++export interface ProjectMemberRow {
++  id: string
++  campaign_id: string
++  campaign_code?: string | null
++  project_name?: string | null
++  username?: string | null
++  display_name?: string | null
++  role_code?: string | null
++  role_name?: string | null
++  is_active: boolean
++  assigned_by?: string | null
++  created_at?: string | null
++  updated_at?: string | null
++}
++
++export interface ScopeGroup {
++  resource: string
++  table: string
++  unassigned: number
++  items: Array<{
++    ref: string
++    label?: string | null
++    created_at?: string | null
++    environment_id?: string | null
++    derivable_project_hint?: {
++      campaign_id: string
++      campaign_code?: string | null
++      project_name?: string | null
++      note: string
++    } | null
++  }>
++}
++
++/** GET /api/v1/admin/roles —— 角色 + 权限矩阵（真实表） */
++export function listAdminRoles(): Promise<{ total: number; items: AdminRoleRow[]; scope_note: string }> {
++  return apiRequest('/admin/roles')
++}
++
++/** GET /api/v1/admin/members —— 项目成员关系（含停用），可按项目过滤 */
++export function listProjectMembers(campaignId?: string): Promise<{ total: number; items: ProjectMemberRow[] }> {
++  const query = campaignId ? `?campaign_id=${encodeURIComponent(campaignId)}` : ''
++  return apiRequest(`/admin/members${query}`)
++}
++
++/** POST /api/v1/admin/members —— 分配项目角色（重复分配会复用并重新启用，不产生重复行） */
++export function assignProjectMember(payload: {
++  campaign_id: string
++  username: string
++  role_code: string
++}): Promise<ProjectMemberRow> {
++  return apiRequest('/admin/members', { method: 'POST', body: payload })
++}
++
++/** PATCH /api/v1/admin/members/{id} —— 启用/停用成员关系（停用后立即失去项目访问权） */
++export function setProjectMemberActive(
++  membershipId: string,
++  isActive: boolean,
++): Promise<{ id: string; is_active: boolean }> {
++  return apiRequest(`/admin/members/${encodeURIComponent(membershipId)}`, {
++    method: 'PATCH',
++    body: { is_active: isActive },
++  })
++}
++
++/** DELETE /api/v1/admin/members/{id} —— 移除成员关系（后端返回 204，无响应体） */
++export function removeProjectMember(membershipId: string): Promise<void> {
++  return apiRequest(`/admin/members/${encodeURIComponent(membershipId)}`, { method: 'DELETE' })
++}
++
++/** GET /api/v1/admin/project-scope/unassigned —— 待归属数据（project_id 为空的历史记录） */
++export function listUnassignedScope(): Promise<{
++  total_unassigned: number
++  groups: ScopeGroup[]
++  policy: string
++}> {
++  return apiRequest('/admin/project-scope/unassigned')
++}
++
++/** POST /api/v1/admin/project-scope/assign —— 全局管理员显式归属一条待归属记录 */
++export function assignScopeOwner(payload: {
++  resource: string
++  ref: string
++  campaign_id: string
++}): Promise<{ resource: string; ref: string; project_id: string; campaign_code?: string | null }> {
++  return apiRequest('/admin/project-scope/assign', { method: 'POST', body: payload })
++}
++
++/** GET /api/v1/admin/project-scope/handover —— 授权初始化清单（只读，不做任何分配） */
++export function getProjectScopeHandover(): Promise<{
++  projects: Array<{
++    campaign_id: string
++    campaign_code?: string | null
++    name: string
++    status?: string | null
++    member_count: number
++  }>
++  users: Array<{
++    user_id: string
++    username: string
++    display_name?: string | null
++    legacy_role?: string | null
++    is_superuser: boolean
++    is_active: boolean
++  }>
++  memberships: Array<Record<string, unknown>>
++  users_without_project: Array<Record<string, unknown>>
++  auto_assignment: boolean
++  note: string
++}> {
++  return apiRequest('/admin/project-scope/handover')
++}

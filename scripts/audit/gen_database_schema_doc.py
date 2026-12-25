@@ -29,7 +29,9 @@ GROUPS = [
     ("2.9 信息获取能力记录", ["info_capability_records"]),
     ("2.10 远程靶场", ["range_targets", "range_checks"]),
     ("2.11 观测与审计", ["api_endpoints", "api_calls", "audit_log"]),
-    ("2.12 框架表", ["alembic_version"]),
+    ("2.12 项目源码档案与静态扫描（PI-001 / 迁移 0026 新增）", [
+        "project_profiles", "project_source_scans"]),
+    ("2.13 框架表", ["alembic_version"]),
 ]
 
 c = sqlite3.connect(DB)
@@ -90,8 +92,16 @@ for title, names in GROUPS:
             L.append("唯一索引：" + "、".join(f"`{u}`" for u in uniq))
         L.append("")
 
-L.append("---\n")
-L.append("## 3. 结构与代码的一致性（本次实测）\n")
+covered = {n for _, names in GROUPS for n in names}
+uncovered = [t for t in tables if t not in covered]
+if uncovered:
+    # 防漏网：新迁移建的表如果没有登记到 GROUPS，会在这一节显式暴露，而不是被静默丢掉
+    L.append("### 2.14 未登记分组（需补进 GROUPS）\n")
+    for n in uncovered:
+        cols = q(f'PRAGMA table_info("{n}")')
+        L.append(f"**`{n}`** [{rows[n]}] 列：{'、'.join(c[1] for c in cols)}")
+        L.append("")
+
 L.append(f"- 实测：库中 {len(tables)} 张表、ORM {len(orm)} 张表；只有表无模型：{('、'.join(only_db) or '无')}；只有模型无表：{('、'.join(only_orm) or '无')}。")
 L.append("- `network_evidence` 是历史「有表无模型」的死表（0019 之前遗留），本轮未接管、未删除，也不对外提供接口。")
 L.append("- 0024 之前 `roles` / `permissions` / `user_roles` 三表为空且**没有角色→权限关联**，RBAC 名存实亡；0024 建 `role_permissions` 并把 `rbac_catalog` 的 4 角色 / 44 权限码 / 88 条关联幂等写入。")

@@ -1,7 +1,7 @@
 {
-  "openapi_paths": 145,
-  "operation_count": 173,
-  "route_count": 173,
+  "openapi_paths": 155,
+  "operation_count": 185,
+  "route_count": 185,
   "routes": [
     {
       "path": "/api/v1/admin/dashboard",
@@ -96,6 +96,39 @@
       "method": "GET",
       "name": "Permission Catalog",
       "operation_id": "permission_catalog_api_v1_admin_permissions_get",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/project-scope/assign",
+      "method": "POST",
+      "name": "Assign Scope Owner",
+      "operation_id": "assign_scope_owner_api_v1_admin_project_scope_assign_post",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/project-scope/handover",
+      "method": "GET",
+      "name": "Project Scope Handover",
+      "operation_id": "project_scope_handover_api_v1_admin_project_scope_handover_get",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/project-scope/unassigned",
+      "method": "GET",
+      "name": "List Unassigned Scope",
+      "operation_id": "list_unassigned_scope_api_v1_admin_project_scope_unassigned_get",
       "tags": [
         "admin"
       ],
@@ -631,6 +664,50 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/developer-center/project/activity",
+      "method": "GET",
+      "name": "Project Activity",
+      "operation_id": "project_activity_api_v1_developer_center_project_activity_get",
+      "tags": [
+        "developer-center"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/developer-center/project/logs",
+      "method": "GET",
+      "name": "Project Logs",
+      "operation_id": "project_logs_api_v1_developer_center_project_logs_get",
+      "tags": [
+        "developer-center"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/developer-center/project/overview",
+      "method": "GET",
+      "name": "Project Overview",
+      "operation_id": "project_overview_api_v1_developer_center_project_overview_get",
+      "tags": [
+        "developer-center"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/developer-center/project/statistics",
+      "method": "GET",
+      "name": "Project Statistics",
+      "operation_id": "project_statistics_api_v1_developer_center_project_statistics_get",
+      "tags": [
+        "developer-center"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/egress/exit-ip",
       "method": "GET",
       "name": "Exit Ip",
@@ -1139,6 +1216,61 @@
       "method": "POST",
       "name": "Revoke Project Authorization",
       "operation_id": "revoke_project_authorization_api_v1_projects__project_id__authorization_revoke_post",
+      "tags": [
+        "projects"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/projects/{project_id}/profile",
+      "method": "GET",
+      "name": "Get Project Profile",
+      "operation_id": "get_project_profile_api_v1_projects__project_id__profile_get",
+      "tags": [
+        "projects"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/projects/{project_id}/profile",
+      "method": "PUT",
+      "name": "Upsert Project Profile",
+      "operation_id": "upsert_project_profile_api_v1_projects__project_id__profile_put",
+      "tags": [
+        "projects"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/projects/{project_id}/source-scans",
+      "method": "GET",
+      "name": "List Project Source Scans",
+      "operation_id": "list_project_source_scans_api_v1_projects__project_id__source_scans_get",
+      "tags": [
+        "projects"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/projects/{project_id}/source-scans",
+      "method": "POST",
+      "name": "Create Project Source Scan",
+      "operation_id": "create_project_source_scan_api_v1_projects__project_id__source_scans_post",
+      "tags": [
+        "projects"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/projects/{project_id}/source-scans/{scan_ref}",
+      "method": "GET",
+      "name": "Get Project Source Scan",
+      "operation_id": "get_project_source_scan_api_v1_projects__project_id__source_scans__scan_ref__get",
       "tags": [
         "projects"
       ],
@@ -1912,7 +2044,7 @@
     },
     {
       "name": "api_calls",
-      "rows": 1832
+      "rows": 1856
     },
     {
       "name": "api_endpoints",
@@ -2008,7 +2140,7 @@
     },
     {
       "name": "permissions",
-      "rows": 44
+      "rows": 47
     },
     {
       "name": "platform_limits",
@@ -2020,6 +2152,14 @@
     },
     {
       "name": "project_memberships",
+      "rows": 0
+    },
+    {
+      "name": "project_profiles",
+      "rows": 0
+    },
+    {
+      "name": "project_source_scans",
       "rows": 0
     },
     {
@@ -2036,7 +2176,7 @@
     },
     {
       "name": "role_permissions",
-      "rows": 88
+      "rows": 94
     },
     {
       "name": "roles",
@@ -2087,7 +2227,7 @@
       "rows": 5
     }
   ],
-  "table_count": 46,
+  "table_count": 48,
   "service_funcs": {
     "admin": [
       {
@@ -2134,6 +2274,46 @@
         "func": "updateAdminUser",
         "path": "/admin/users/${encodeURIComponent(username)}",
         "method": "PATCH"
+      },
+      {
+        "func": "listAdminRoles",
+        "path": "/admin/roles",
+        "method": "GET"
+      },
+      {
+        "func": "listProjectMembers",
+        "path": "/admin/members${query}",
+        "method": "GET"
+      },
+      {
+        "func": "assignProjectMember",
+        "path": "/admin/members",
+        "method": "POST"
+      },
+      {
+        "func": "setProjectMemberActive",
+        "path": "/admin/members/${encodeURIComponent(membershipId)}",
+        "method": "PATCH"
+      },
+      {
+        "func": "removeProjectMember",
+        "path": "/admin/members/${encodeURIComponent(membershipId)}",
+        "method": "DELETE"
+      },
+      {
+        "func": "listUnassignedScope",
+        "path": "/admin/project-scope/unassigned",
+        "method": "GET"
+      },
+      {
+        "func": "assignScopeOwner",
+        "path": "/admin/project-scope/assign",
+        "method": "POST"
+      },
+      {
+        "func": "getProjectScopeHandover",
+        "path": "/admin/project-scope/handover",
+        "method": "GET"
       }
     ],
     "analysis": [
@@ -2333,6 +2513,11 @@
         "func": "listDeveloperAudit",
         "path": "/developer-center/audit${qs({",
         "method": "GET"
+      },
+      {
+        "func": "getDeveloperProjectOverview",
+        "path": "/developer-center/project/overview",
+        "method": "GET"
       }
     ],
     "egress": [
@@ -2511,6 +2696,33 @@
       {
         "func": "getPlatformApiMatrix",
         "path": "/platform/api-matrix",
+        "method": "GET"
+      }
+    ],
+    "projectProfile": [
+      {
+        "func": "getProjectProfile",
+        "path": "/projects/${encodeURIComponent(projectId)}/profile",
+        "method": "GET"
+      },
+      {
+        "func": "saveProjectProfile",
+        "path": "/projects/${encodeURIComponent(projectId)}/profile",
+        "method": "PUT"
+      },
+      {
+        "func": "createProjectSourceScan",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans",
+        "method": "POST"
+      },
+      {
+        "func": "listProjectSourceScans",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans",
+        "method": "GET"
+      },
+      {
+        "func": "getProjectSourceScan",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans/${encodeURIComponent(scanId)}",
         "method": "GET"
       }
     ],
@@ -3481,6 +3693,100 @@
         "path": "/tasks/${encodeURIComponent(taskRef)}/reject",
         "method": "POST",
         "service": "tasks"
+      }
+    ],
+    "ProjectMembersPage": [
+      {
+        "func": "assignProjectMember",
+        "path": "/admin/members",
+        "method": "POST",
+        "service": "admin"
+      },
+      {
+        "func": "assignScopeOwner",
+        "path": "/admin/project-scope/assign",
+        "method": "POST",
+        "service": "admin"
+      },
+      {
+        "func": "getProjectScopeHandover",
+        "path": "/admin/project-scope/handover",
+        "method": "GET",
+        "service": "admin"
+      },
+      {
+        "func": "listAdminRoles",
+        "path": "/admin/roles",
+        "method": "GET",
+        "service": "admin"
+      },
+      {
+        "func": "listProjectMembers",
+        "path": "/admin/members${query}",
+        "method": "GET",
+        "service": "admin"
+      },
+      {
+        "func": "listUnassignedScope",
+        "path": "/admin/project-scope/unassigned",
+        "method": "GET",
+        "service": "admin"
+      },
+      {
+        "func": "removeProjectMember",
+        "path": "/admin/members/${encodeURIComponent(membershipId)}",
+        "method": "DELETE",
+        "service": "admin"
+      },
+      {
+        "func": "setProjectMemberActive",
+        "path": "/admin/members/${encodeURIComponent(membershipId)}",
+        "method": "PATCH",
+        "service": "admin"
+      }
+    ],
+    "ProjectProfilePage": [
+      {
+        "func": "createProjectSourceScan",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans",
+        "method": "POST",
+        "service": "projectProfile"
+      },
+      {
+        "func": "getProjectProfile",
+        "path": "/projects/${encodeURIComponent(projectId)}/profile",
+        "method": "GET",
+        "service": "projectProfile"
+      },
+      {
+        "func": "getProjectSourceScan",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans/${encodeURIComponent(scanId)}",
+        "method": "GET",
+        "service": "projectProfile"
+      },
+      {
+        "func": "listProjectSourceScans",
+        "path": "/projects/${encodeURIComponent(projectId)}/source-scans",
+        "method": "GET",
+        "service": "projectProfile"
+      },
+      {
+        "func": "saveProjectProfile",
+        "path": "/projects/${encodeURIComponent(projectId)}/profile",
+        "method": "PUT",
+        "service": "projectProfile"
+      },
+      {
+        "func": "listProjectMembers",
+        "path": "/admin/members${query}",
+        "method": "GET",
+        "service": "admin"
+      },
+      {
+        "func": "getDeveloperProjectOverview",
+        "path": "/developer-center/project/overview",
+        "method": "GET",
+        "service": "developerCenter"
       }
     ],
     "ProjectsPage": [

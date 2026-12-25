@@ -1,7 +1,7 @@
 # 数据库结构与迁移说明（DATABASE_SCHEMA）
 
 > 生成方式：对**当前真实库** `test_database.db` 执行 `PRAGMA table_info` / `PRAGMA foreign_key_list` + 读取 `backend/db/models.py` 的 ORM 元数据，逐表导出（**不是**从旧文档抄写，脚本为 `scripts/audit/gen_database_schema_doc.py`）。
-> 生成时点：2026-12-25 16:17 · 迁移 head：`0024_auth_rbac_project_scope` · 库中实际表：**46 张**
+> 生成时点：2026-12-25 19:12 · 迁移 head：`0026_project_source_profiles` · 库中实际表：**48 张**
 > 上一版本文档停留在 `0019` / 38 张表，已整体重写；数字一律以本页实测为准。
 
 ---
@@ -10,18 +10,18 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 24 个：`0001_baseline_core` … `0024_auth_rbac_project_scope` |
-| 库中实际表 | **46 张**（含 `alembic_version`） |
-| ORM 模型表 | **44 张**（`backend/db/models.py`） |
+| Alembic 版本 | 26 个：`0001_baseline_core` … `0026_project_source_profiles` |
+| 库中实际表 | **48 张**（含 `alembic_version`） |
+| ORM 模型表 | **46 张**（`backend/db/models.py`） |
 | 只有表没有模型 | network_evidence |
 | 只有模型没有表 | 无 |
-| 种子/现库行数 | roles 4、permissions 44、role_permissions 88、user_roles 2、project_memberships 0 |
+| 种子/现库行数 | roles 4、permissions 47、role_permissions 94、user_roles 2、project_memberships 0 |
 | 迁移入口 | `backend/db/migrate.py`（`current / head / verify / upgrade [--no-backup]`；降级用 `alembic.command.downgrade`） |
 | 中文 Windows 兼容 | `migrate.py` 以 UTF-8 读 `alembic.ini`（Alembic 默认按 locale 编码，GBK 下会崩） |
 
 ---
 
-## 2. 表清单与列（46 张，方括号内为真实行数）
+## 2. 表清单与列（48 张，方括号内为真实行数）
 
 ### 2.1 身份与权限（0024 本轮新增两张关系表）
 
@@ -68,7 +68,7 @@
 
 唯一索引：`sqlite_autoindex_user_roles_1`
 
-**`permissions`** [44]
+**`permissions`** [47]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -79,7 +79,7 @@
 
 唯一索引：`sqlite_autoindex_permissions_3`、`sqlite_autoindex_permissions_2`、`sqlite_autoindex_permissions_1`
 
-**`role_permissions`** [88]
+**`role_permissions`** [94]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -657,6 +657,9 @@
 | 16 | `created_by` | VARCHAR |  |  |  |
 | 17 | `created_at` | DATETIME | 是 |  |  |
 | 18 | `updated_at` | DATETIME |  |  |  |
+| 19 | `project_id` | VARCHAR |  |  |  |
+
+外键：`project_id` → `test_campaigns.id`
 
 唯一索引：`ix_egress_profiles_profile_id`、`sqlite_autoindex_egress_profiles_1`
 
@@ -687,6 +690,9 @@
 | 20 | `created_by` | VARCHAR |  |  |  |
 | 21 | `created_at` | DATETIME | 是 |  |  |
 | 22 | `finished_at` | DATETIME |  |  |  |
+| 23 | `project_id` | VARCHAR |  |  |  |
+
+外键：`project_id` → `test_campaigns.id`
 
 唯一索引：`ix_crawl_runs_run_id`、`sqlite_autoindex_crawl_runs_1`
 
@@ -711,6 +717,9 @@
 | 14 | `created_by` | VARCHAR |  |  |  |
 | 15 | `created_at` | DATETIME | 是 |  |  |
 | 16 | `finished_at` | DATETIME |  |  |  |
+| 17 | `project_id` | VARCHAR |  |  |  |
+
+外键：`project_id` → `test_campaigns.id`
 
 唯一索引：`sqlite_autoindex_analysis_runs_1`
 
@@ -738,6 +747,9 @@
 | 17 | `created_by` | VARCHAR |  |  |  |
 | 18 | `created_at` | DATETIME | 是 |  |  |
 | 19 | `finished_at` | DATETIME |  |  |  |
+| 20 | `project_id` | VARCHAR |  |  |  |
+
+外键：`project_id` → `test_campaigns.id`
 
 唯一索引：`ix_content_jobs_job_id`、`sqlite_autoindex_content_jobs_1`
 
@@ -782,8 +794,9 @@
 | 14 | `created_by` | VARCHAR |  |  |  |
 | 15 | `created_at` | DATETIME | 是 |  |  |
 | 16 | `updated_at` | DATETIME |  |  |  |
+| 17 | `project_id` | VARCHAR |  |  |  |
 
-外键：`environment_id` → `test_environments.id`
+外键：`environment_id` → `test_environments.id`；`project_id` → `test_campaigns.id`
 
 唯一索引：`ix_laboratories_laboratory_id`、`sqlite_autoindex_laboratories_1`
 
@@ -993,7 +1006,7 @@
 
 唯一索引：`ix_api_endpoints_endpoint_identity`、`sqlite_autoindex_api_endpoints_1`
 
-**`api_calls`** [1832]
+**`api_calls`** [1856]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -1039,12 +1052,75 @@
 | 12 | `created_at` | DATETIME | 是 |  |  |
 | 13 | `actor_type` | VARCHAR(20) | 是 | 'user' |  |
 | 14 | `source_ip` | VARCHAR(64) |  |  |  |
+| 15 | `campaign_id` | VARCHAR |  |  |  |
 
-外键：`actor_id` → `users.id`
+外键：`actor_id` → `users.id`；`campaign_id` → `test_campaigns.id`
 
 唯一索引：`ix_audit_log_audit_id`、`sqlite_autoindex_audit_log_1`
 
-### 2.12 框架表
+### 2.12 项目源码档案与静态扫描（PI-001 / 迁移 0026 新增）
+
+**`project_profiles`** [0]
+
+| # | 列 | 类型 | 非空 | 默认 | 主键 |
+|---|---|---|---|---|---|
+| 0 | `id` | VARCHAR | 是 |  | 是 |
+| 1 | `project_id` | VARCHAR | 是 |  |  |
+| 2 | `source_kind` | VARCHAR(24) | 是 | 'local_repo' |  |
+| 3 | `repo_url` | VARCHAR(512) |  |  |  |
+| 4 | `repo_path` | VARCHAR(512) |  |  |  |
+| 5 | `branch` | VARCHAR(128) |  |  |  |
+| 6 | `commit_sha` | VARCHAR(64) |  |  |  |
+| 7 | `credential_ref` | VARCHAR(200) |  |  |  |
+| 8 | `tech_stack` | JSON |  |  |  |
+| 9 | `entrypoints` | JSON |  |  |  |
+| 10 | `build_hint` | VARCHAR(256) |  |  |  |
+| 11 | `run_hint` | VARCHAR(256) |  |  |  |
+| 12 | `profile_status` | VARCHAR(24) | 是 | 'draft' |  |
+| 13 | `pending_reason` | TEXT |  |  |  |
+| 14 | `last_scan_id` | VARCHAR(32) |  |  |  |
+| 15 | `last_scanned_at` | DATETIME |  |  |  |
+| 16 | `created_by` | VARCHAR |  |  |  |
+| 17 | `created_at` | DATETIME | 是 | CURRENT_TIMESTAMP |  |
+| 18 | `updated_at` | DATETIME | 是 | CURRENT_TIMESTAMP |  |
+
+外键：`project_id` → `test_campaigns.id`
+
+唯一索引：`sqlite_autoindex_project_profiles_2`、`sqlite_autoindex_project_profiles_1`
+
+**`project_source_scans`** [0]
+
+| # | 列 | 类型 | 非空 | 默认 | 主键 |
+|---|---|---|---|---|---|
+| 0 | `id` | VARCHAR | 是 |  | 是 |
+| 1 | `project_id` | VARCHAR | 是 |  |  |
+| 2 | `scan_id` | VARCHAR(32) | 是 |  |  |
+| 3 | `trigger` | VARCHAR(24) | 是 | 'manual' |  |
+| 4 | `status` | VARCHAR(16) | 是 | 'PENDING' |  |
+| 5 | `source_path` | VARCHAR(512) |  |  |  |
+| 6 | `commit_sha` | VARCHAR(64) |  |  |  |
+| 7 | `branch` | VARCHAR(128) |  |  |  |
+| 8 | `file_total` | INTEGER |  |  |  |
+| 9 | `languages` | JSON |  |  |  |
+| 10 | `dependencies` | JSON |  |  |  |
+| 11 | `configs` | JSON |  |  |  |
+| 12 | `entrypoints` | JSON |  |  |  |
+| 13 | `modules` | JSON |  |  |  |
+| 14 | `risks` | JSON |  |  |  |
+| 15 | `build_hint` | VARCHAR(256) |  |  |  |
+| 16 | `run_hint` | VARCHAR(256) |  |  |  |
+| 17 | `evidence_id` | VARCHAR(64) |  |  |  |
+| 18 | `error` | TEXT |  |  |  |
+| 19 | `created_by` | VARCHAR |  |  |  |
+| 20 | `started_at` | DATETIME |  |  |  |
+| 21 | `finished_at` | DATETIME |  |  |  |
+| 22 | `created_at` | DATETIME | 是 | CURRENT_TIMESTAMP |  |
+
+外键：`project_id` → `test_campaigns.id`
+
+唯一索引：`ix_project_source_scans_scan_id`、`sqlite_autoindex_project_source_scans_1`
+
+### 2.13 框架表
 
 **`alembic_version`** [1]
 
@@ -1054,11 +1130,7 @@
 
 唯一索引：`sqlite_autoindex_alembic_version_1`
 
----
-
-## 3. 结构与代码的一致性（本次实测）
-
-- 实测：库中 46 张表、ORM 44 张表；只有表无模型：network_evidence；只有模型无表：无。
+- 实测：库中 48 张表、ORM 46 张表；只有表无模型：network_evidence；只有模型无表：无。
 - `network_evidence` 是历史「有表无模型」的死表（0019 之前遗留），本轮未接管、未删除，也不对外提供接口。
 - 0024 之前 `roles` / `permissions` / `user_roles` 三表为空且**没有角色→权限关联**，RBAC 名存实亡；0024 建 `role_permissions` 并把 `rbac_catalog` 的 4 角色 / 44 权限码 / 88 条关联幂等写入。
 - `project_memberships` 目前 0 行：没有任何用户的项目角色被自动分配（迁移只把 `is_superuser=1` 映射为全局 `superadmin`）。

@@ -93,11 +93,15 @@ def write_audit(
     actor_type: str = "user",
     source_ip: Optional[str] = None,
     request: Any = None,
+    campaign_id: Optional[str] = None,
 ) -> bool:
     """写一条审计。
 
     `request`（可选 Starlette Request）在场时，自动补齐 `correlation_id` 与 `source_ip`，
     调用方不用自己判空；`source_ip` 只记直连地址，不解析 X-Forwarded-For（避免被伪造值污染）。
+
+    `campaign_id`（TASK-AUTH-002 / 0025）：项目级操作填所属项目内部 id，
+    平台级操作留空，便于按项目审阅审计记录。
     """
     global _failures
     if request is not None:
@@ -122,6 +126,7 @@ def write_audit(
                     risk=risk,
                     source_ip=(source_ip or None),
                     correlation_id=correlation_id,
+                    campaign_id=(campaign_id or None),
                     created_at=datetime.now(timezone.utc),
                 )
             )

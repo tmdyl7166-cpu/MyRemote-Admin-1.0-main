@@ -107,6 +107,20 @@ PERMISSIONS: Dict[str, Tuple[str, str]] = {
     "execution.run": ("执行发起", "发起真实工具调用与执行"),
     # 平台与审计
     "platform.read": ("平台结构读取", "查看平台结构目录与接口矩阵"),
+    # 开发与运维控制中心（TASK-AUTH-002 / 0025）
+    "developer.center.read": (
+        "开发中心系统监控读取",
+        "查看端点快照、全站调用记录、系统审计等**全局系统监控**数据（平台级，不含项目业务数据）",
+    ),
+    "developer.center.project.read": (
+        "开发中心项目业务监控读取",
+        "查看自己所属项目的任务、执行、证据、审计与统计（项目级业务监控，按项目范围过滤）",
+    ),
+    "developer.center.project.manage": (
+        "项目源码档案管理",
+        "登记/修改项目源码关联与触发**静态**源码扫描（项目级写权限：必须在目标项目上有有效成员关系，"
+        "不因拥有全局管理身份而获得其他项目的管理权）",
+    ),
     "audit.read": ("审计读取", "查看审计日志"),
     "audit.export": ("审计导出", "导出审计日志"),
     # 用户与角色
@@ -140,6 +154,7 @@ _REDTEAM_PERMISSIONS = (
     "execution.read",
     "execution.run",
     "platform.read",
+    "developer.center.project.read",
 )
 
 _BLUETEAM_PERMISSIONS = (
@@ -158,6 +173,7 @@ _BLUETEAM_PERMISSIONS = (
     # 蓝方需要看红方执行记录才能做红蓝关联（只读）
     "execution.read",
     "platform.read",
+    "developer.center.project.read",
 )
 
 _OBSERVER_PERMISSIONS = (
@@ -175,6 +191,7 @@ _OBSERVER_PERMISSIONS = (
     # 观察方查看红方活动台账/执行记录（只读）
     "execution.read",
     "platform.read",
+    "developer.center.project.read",
 )
 
 # 角色 -> 权限码
@@ -220,6 +237,7 @@ WRITE_PERMISSION_CODES: Tuple[str, ...] = tuple(
         "response.approve",
         "tool.manage",
         "execution.run",
+        "developer.center.project.manage",
         "audit.export",
         "user.manage",
         "role.manage",

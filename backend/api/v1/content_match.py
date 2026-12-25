@@ -21,12 +21,23 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.core.security import get_current_admin_user, get_current_user
+from backend.core.authz import (
+    AuthzContext,
+    ensure_content_job_access,
+    ensure_environment_access,
+    get_authz,
+    resolve_write_project,
+)
+from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import ContentJobs, ContentMatches, TestEnvironments, Users
 from backend.services import content_match, interpret
 
 router = APIRouter(prefix="/content", tags=["content-match"])
+
+#: 读内容匹配结果需要的权限码；新建匹配任务需要写码（TASK-AUTH-002）
+READ_PERMISSION = "workspace.redteam.read"
+WRITE_PERMISSION = "workspace.redteam.write"
 
 MODE_GUIDE = [
     {
@@ -53,6 +64,7 @@ class PreviewRequest(BaseModel):
     region: Optional[str] = Field(None, max_length=200)
     threshold: Optional[float] = Field(None, ge=0.0, le=1.0)
     environment_id: str = Field(..., max_length=80)
+    project_id: Optional[str] = Field(None, max_length=80)
 
 
 class JobRequest(PreviewRequest):
@@ -110,10 +122,11 @@ async def list_modes(current_user: Users = Depends(get_current_user)) -> Dict[st
 async def preview(
     payload: PreviewRequest,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
     _validate_mode(payload.mode)
-    env = _resolve_env(db, payload.environment_id)
+    _resolve_env(db, payload.environment_id)
+    env = ensure_environment_access(ctx, payload.environment_id, permission=READ_PERMISSION)
     scope_host = content_match.resolve_scope_host(payload.scope)
     if not payload.scope and payload.region:
         return {
@@ -150,10 +163,17 @@ async def preview(
 async def create_job(
     payload: JobRequest,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_admin_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
     _validate_mode(payload.mode)
-    env = _resolve_env(db, payload.environment_id)
+    _resolve_env(db, payload.environment_id)
+    env = ensure_environment_access(ctx, payload.environment_id, permission=WRITE_PERMISSION)
+    project_id = resolve_write_project(
+        ctx,
+        payload.project_id,
+        WRITE_PERMISSION,
+        fallback_project_id=getattr(env, "project_id", None),
+    )
     if payload.mode == "image" and not payload.image_base64:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="图片模式必须上传一张参考图片"
@@ -179,6 +199,7 @@ async def create_job(
 
     job = ContentJobs(
         job_id="CJ-" + uuid.uuid4().hex[:10].upper(),
+        project_id=project_id,
         mode=payload.mode,
         query_text=(payload.query_text or None),
         scope=(payload.scope or None),
@@ -186,7 +207,7 @@ async def create_job(
         threshold=payload.threshold if payload.mode == "image" else None,
         environment_id=env.id,
         environment_ref=env.environment_id,
-        created_by=getattr(current_user, "username", None),
+        created_by=getattr(ctx.user, "username", None),
         status="PLANNED",
     )
     db.add(job)
@@ -203,12 +224,17 @@ async def create_job(
 @router.get("/jobs")
 async def list_jobs(
     limit: int = Query(20, ge=1, le=100),
+    project_id: Optional[str] = Query(None, max_length=80),
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> List[Dict[str, Any]]:
-    rows = db.scalars(
-        select(ContentJobs).order_by(ContentJobs.created_at.desc()).limit(limit)
-    ).all()
+    query = select(ContentJobs)
+    if project_id:
+        project = ctx.ensure_project(project_id, READ_PERMISSION)
+        query = query.where(ContentJobs.project_id == project.id)
+    else:
+        query = ctx.scope_query(query, ContentJobs.project_id)
+    rows = db.scalars(query.order_by(ContentJobs.created_at.desc()).limit(limit)).all()
     return [content_match.job_to_dict(row) for row in rows]
 
 
@@ -225,9 +251,9 @@ def _resolve_job(db: Session, ref: str) -> ContentJobs:
 async def get_job(
     ref: str,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    job = _resolve_job(db, ref)
+    job = ensure_content_job_access(ctx, ref, permission=READ_PERMISSION)
     data = content_match.job_to_dict(job)
     matches = db.scalars(
         select(ContentMatches)
@@ -254,7 +280,7 @@ async def get_job(
 async def interpret_job(
     ref: str,
     db: Session = Depends(get_db),
-    current_user: Users = Depends(get_current_user),
+    ctx: AuthzContext = Depends(get_authz),
 ) -> Dict[str, Any]:
-    job = _resolve_job(db, ref)
+    job = ensure_content_job_access(ctx, ref, permission=READ_PERMISSION)
     return interpret.interpret_content_job(content_match.job_to_dict(job))

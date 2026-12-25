@@ -9,6 +9,78 @@
 
 **文档位置（2026-12-24 起）**：全部项目文档已从仓库根目录迁入 `docs/`：状态与验收在 `docs/status/`、路线与计划在 `docs/planning/`、架构与数据在 `docs/architecture/`、阶段报告在 `docs/reports/phases/`、截图在 `docs/acceptance/`；索引见 `docs/README.md`。根目录只保留 `README.md`。迁移前备份：`D:\D\docs-root-backup-20261224.zip`。
 
+## 0-B. TASK-PI-001 快照（2026-12-25 深夜，项目情报 MVP 结论以本小节为准）
+
+> 本轮把"项目"从"名称 + 状态 + 描述 + `project_id`"升级为**能关联源码仓库、版本、技术栈和静态分析成果的项目档案**。完整报告见 `TASK-PI-001_IMPLEMENTATION_REPORT.md`；范围边界以用户批准的三条拍板为准（`analysis_runs` 语义不变、PI-001 只批只读 MVP、真实库成员授权暂不授权）。
+> 下方 §0-A（DOC-001）与 §0（AUTH-002）的表数 / 迁移号 / 测试数**已被本节取代**，引用请用本节。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| 迁移 head | `0026_project_source_profiles` | `python -m backend.db.migrate verify` → `at head` |
+| 数据库表数 | **48**（ORM 46 + `network_evidence` + `alembic_version`） | `gen_database_schema_doc.py` → `tables 48 orm 46 rev 0026` |
+| 权限码 / 授权行 | **47 / 94**（新增 `developer.center.project.manage`，只进 superadmin） | `SELECT count(*) FROM permissions / role_permissions` |
+| OpenAPI | **155 paths / 185 operations / 0 重复** | `gen_api_inventory.py` → `routes=185 openapi_paths=155 operations=185 tables=48 pages=45` |
+| 新增接口 | 5 条（`GET/PUT /projects/{id}/profile`、`POST/GET /projects/{id}/source-scans`、`GET /projects/{id}/source-scans/{scan_ref}`） | `docs/api/02_API_INTERFACE_CATALOG.md` API-112…116 |
+| 新增表 | `project_profiles`（19 列，`project_id` UNIQUE）、`project_source_scans`（23 列） | `DATABASE_SCHEMA.md` §2.12 |
+| 项目成员关系 | 真实库仍 **0 行**（用户明确"暂不授权"，只用副本库验证隔离） | `SELECT count(*) FROM project_memberships` |
+| 真实库扫描/档案数据 | `project_profiles` **0 行**、`project_source_scans` **0 行**（真实库无成员关系 → 无人触发写接口，属预期） | `DATABASE_SCHEMA.md` 表行数 |
+| 真实扫描能力（副本库） | 本仓库：commit `8bdac5b5a12879f4b04b8609ca272b62db6579c2`、`file_total=749`、`primary_kind=python` | 真实 HTTP 探针 + 证据 JSON |
+| 后端全量测试 | **428 passed / 0 failed / 677.34s** | `pytest backend\tests -q` |
+| 前端 | `tsc --noEmit` exit 0；`vitest` **88 passed / 14 files / 973.09s**；`build` **44.39s** | 本轮最终代码状态实测 |
+| 本轮明确不做 | llama.cpp / AI 推理、真实构建、测试调度、部署、运行日志与错误日志、定时任务 | 页面与 API 均标 `NOT_IMPLEMENTED`，无对应代码 |
+
+### 0-B.1 本轮修掉的三类"基线失配"（不是产品缺陷，是测试基线落后于迁移）
+
+| 位置 | 现象 | 处理 |
+|---|---|---|
+| `backend/tests/test_migrations.py:17` | `HEAD = "0025_project_scope_extensions"` → 6 条迁移用例失败 | 改为 `0026_project_source_profiles`（迁移号常量本就该随 head 前进） |
+| `test_authz_rbac_isolation.py:635-638`、`test_project_scope_extensions.py:998-1000` | 断言 `permissions 46 / role_permissions 93 / revision 0025` | 按 0026 口径改 `47 / 94 / 0026`，**未删任何用例** |
+| `test_developer_center.py:38` | 断言方法级端点 `180` | 改 `185`（+5 条 projects 端点），并补注释说明增量来源 |
+| `test_project_profile.py`（本轮新写） | 临时造全局角色 `pytest-pi-manager-*` 污染了 `test_project_scope_extensions.py:773` 的角色集合断言 | 用例内 `try/finally` 清理 `role_permissions` / `user_roles` / `project_memberships` / `project_profiles` / `roles`，**不放宽既有断言** |
+
+> 纪律复核：`project_memberships` 仍为 0 行是用户明确定下的状态，不是缺陷；因此本节所有隔离结论最高只到 **TESTED**（专项测试 + 真实 HTTP 探针 + 副本库），**PRODUCTION_ACCEPTED 一律未标**；真实账号的浏览器走查本轮仍无法进行（`yeling` 密码未知），已如实记未验证。
+
+## 0-A. TASK-DOC-001 审计快照（2026-12-25 晚，DOC 审计结论以本小节为准）
+
+> 本节只回答"开发管理中心现在到底能做什么"。完整判定见 `DOC_CURRENT_IMPLEMENTATION_AUDIT.md`，缺口与方案见 `DOC_MISSING_FEATURES.md`、`DOC_INTEGRATION_GAP_REPORT.md`、`TASK-PI-001_IMPLEMENTATION_PLAN.md`。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| 审计时 HEAD | `8bdac5b5`（`main`，`origin/main...main = 0 0`，AUTH-002 未提交） | `git rev-parse` / `git status` |
+| 能力判定（22 类 + 证据与报告 = 23 项） | TESTED 9 / CONFIGURED 1 / CODE_ONLY 2 / NOT_IMPLEMENTED 11 / PRODUCTION_ACCEPTED 0 | `DOC_CURRENT_IMPLEMENTATION_AUDIT.md` §2 |
+| 统一项目档案 | **不存在**（`test_campaigns` 仅 10 字段） | E2E step 2 字段清单 + `db/models.py` |
+| 开发中心 `NOT_IMPLEMENTED` | 19 项，其中项目业务侧 9 项 | `backend/api/v1/developer_center.py` |
+| 端到端闭环 | **24 VERIFIED / 0 FAILED / 10 NOT_AVAILABLE** | `scripts/audit/doc_e2e_closure.py` → `docs/status/doc_e2e_result.json`（副本库） |
+| 三库区分 | 开发测试库 / 本地真实库 `test_database.db` / 副本库；**无生产库** | `DOC_CURRENT_IMPLEMENTATION_AUDIT.md` §7 |
+| 本轮代码修复 | 4 处响应体补 `project_id`（analysis/crawler/content/laboratories 序列化器） | `git diff` 四个 service 文件各 +1 行 |
+
+## 0. TASK-AUTH-002 快照（2026-12-25 晚，本文件内以本节数字为准）
+
+> 下面 §1、§2 等章节写于更早批次，其中的表数 / 迁移号 / 测试数 / OpenAPI 规模已被本轮取代；引用请用本节 + `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md §11` + `TASK-AUTH-002_IMPLEMENTATION_REPORT.md`。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| 迁移 head | `0025_project_scope_extensions` | `python -m backend.db.migrate current` |
+| 数据库表数 | **46** | `PRAGMA` / `gen_database_schema_doc.py`（`tables 46 orm 44`） |
+| 权限码 / 角色授权行 | **46 / 93**（superadmin 46 + redteam 19 + blueteam 14 + observer 14） | `SELECT count(*) FROM permissions / role_permissions` |
+| OpenAPI | **152 paths / 180 operations / 0 重复** | `gen_api_inventory.py` → `routes=180 openapi_paths=152 operations=180` |
+| 项目成员关系 | **0 行**（未自动授权，只输出清单） | `GET /admin/project-scope/handover`（`auto_assignment=false`） |
+| 待归属历史数据 | analysis 14 / crawl 5 / content 3 / egress 2 / laboratory 1 | `GET /admin/project-scope/unassigned` |
+| 五组模块项目隔离 | 已落码 + 已在真实库 0025 生效 | 专项 `test_project_scope_extensions.py` 24 条 |
+| 开发中心两层权限 | 全局 `developer.center.read` / 项目 `developer.center.project.read` | 7 个全局端点 + 4 个 `/project/*` 端点 |
+| 前端成员管理页 | `/access-control/members`（`ProjectMembersPage.tsx`） | `tsc --noEmit` exit 0、`vitest` 81 passed、`build` 24.23s |
+| 后端全量测试 | 见 §0.1 | `pytest backend\tests -q`（最终代码状态重跑） |
+
+### 0.1 后端全量测试（本轮最终代码状态）
+
+| 批次 | 结果 |
+|---|---|
+| 新增专项 `test_project_scope_extensions.py` | **24 passed** |
+| `test_authz_rbac_isolation` + `test_migrations` + `test_developer_center` | **48 passed**（TASK-AUTH-001 的 28 条全保留） |
+| 全量 `pytest backend\tests -q` | **384 passed / 0 failed / 448.93s**（2026-12-25 本轮最终代码状态实测，较 AUTH-001 的 360 净增 24 条新专项） |
+
+> 说明：`project_memberships` 仍为 0 行是**任务要求**（只输出授权清单，由管理员显式确认），不是缺陷；因此在真实库里还没有任何"项目成员视角"的浏览器走查，本节所有隔离结论的 TESTED 层级来自专项测试与真实库接口探针，PRODUCTION_ACCEPTED 一律未标。
+
 ## 1. 一句话结论
 
 MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**，并可在 GitHub Codespaces / 云主机容器里以 `0.0.0.0` 监听、经预览域名真实登录（公网入口已实测）；**「开发管理中心」已完成 P1（数据底座 + 只读管理入口 + 受控扫描）**：迁移 `0020` 建 `api_endpoints`/`api_calls`/`audit_log`，`0021` 增量补列（`auth_type`/`permission_level`/`discovery_source`/`is_active`、`actor_type`/`route_class`/`endpoint_id`/`endpoint_identity`、`actor_type`/`source_ip`），启动快照注册 **150 方法级端点 / 126 唯一路径**，请求观测（含 `route_class`/`actor_type`/端点关联）与 5 类审计点接入真实库，7 条接口（含 `GET /modules`、`POST /endpoints/scan`）+ `/developer-center` 页面（总览 / 接口清单 / 模块统计 / 调用记录 / 审计记录）已上线；其余 11 个中心仍未实现并在页面上显式标注（见 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` §15、§15.6）；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
