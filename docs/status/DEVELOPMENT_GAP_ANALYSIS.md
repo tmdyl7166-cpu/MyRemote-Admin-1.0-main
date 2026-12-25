@@ -552,3 +552,16 @@
 | 仍缺（按影响排序） | ① 开发管理中心 12 中心全部未实现；② 无 AI Provider 管理与模型主备；③ 无调用级观测与错误率；④ 无统一审计（配置/权限/部署变更无痕）；⑤ 6 个占位页仍是 `ModuleStatusPage`；⑥ Windows 下仍要两个终端起服务（启动协调器未做） | 顺序建议不变：先 P1 三张表与只读总览，再 P2 发现，再 P4 调用观测 |
 | 基线数字 | 后端 280 passed（263.51s）；前端 41 passed / 6 files（90.07s）；`npm run build` 27.25s；监控 48 passed（8.58s）；head `0019`；38 张表；119 路径；矩阵 47.6% 未变 | 新增的审计/设计文档不计入功能完成度；公网入口属平台能力，与设备中心同样记在基线段 |
 
+### 12.14 第十二批次后的差距变化（2026-12-25，开发管理中心 P1）
+
+| 项 | 本轮事实（可复核） | 差距变化 |
+|---|---|---|
+| 数据底座 | 迁移 `0020_developer_center_core` 建 `api_endpoints` / `api_calls` / `audit_log` + 索引；真库 `upgrade` + `verify` 通过（迁移前备份 `test_database.db.bak-20261225090753`），副本库实测 downgrade→0019（表删除）→upgrade→0020（表重建） | 补齐了"119 路径只在内存""无调用日志""配置/权限变更无痕"三项空缺中的全部三项：现在三张表都在库里且有真实数据 |
+| 端点注册 | `backend/developer_center/registry/api_registry.py`：`walk_routes()` 逐层累加 prefix（兼容 FastAPI 0.168.4 `_IncludedRouter`，子路由 `route.path` 是相对路径）、`normalize_path()`、`infer_auth()`（depends + 函数体 AST）、幂等 upsert + `removed` 标记 + 未变化行批量刷 `last_seen_at`；实测 **148 方法级 / 124 唯一路径 / 148 identity**，权限 user 94 / superuser 17 / admin 26 / public 8 / device_token 3 / unknown 0 | 从"路径只在运行时内存里"变成"有可查询快照 + 差异"。与 P0 的 143 / 119 相差正好 5（本轮新增的 developer-center 路由），无口径漂移；身份按 `METHOD + NORMALIZED_PATH`，不再按路径去重 |
+| 调用观测 | `observability_middleware` 生成/复用并回显 `X-Request-ID`；`call_log` 有界队列（5000）+ 单写线程 200 条/0.5s 批量落库；只记元数据，不读请求体、不落 Authorization/Cookie；`SKIP_PREFIXES` 跳过 `/api/v1/developer-center` 防自我放大 | 从"零调用观测"变成"有请求次数/状态/耗时/错误率的真实数据源"；**代价已登记**：进程被强杀最多丢最后一批（≤200 条或 ≤0.5s） |
+| 管理审计 | `security/audit.py` 独立会话写入 + `sanitize()`（password/secret/token/api_key/authorization/cookie/private_key → `[REDACTED]`）+ 字符串截断 200 + 整体限 4KB + 失败计数与 ERROR 日志；接入 `limits.update`（含失败分支）/`limits.reset`/`user.create`/`user.update` | 从"无审计"变成"关键管理操作可追溯"（操作人/动作/对象/前后脱敏摘要/结果/risk/correlation_id）；写入失败目前是"计数 + 日志 + 总览暴露"而非独立告警通道 |
+| 只读入口 | 5 条只读接口（`overview`/`endpoints`/`endpoints/{identity}`/`calls`/`audit`，`get_current_admin_user`）；前端 `/developer-center`：4 张统计卡 + 4 个 Tab + 筛选 + 详情 Drawer + 非 admin 提示 + 403 分支，未实现 11 项显式列出且无按钮 | 从"12 个中心全是提案"变成"1 个中心有真实只读入口"，其余 11 项在页面上写明未实现（不放假按钮） |
+| 口径遵守 | Provider 完全未碰（`providers`/`provider_models` 留给 P2）；部署零写操作（只有人工迁移命令，页面无重启/Shell/.env 入口）；UDA-Manager 只登记未接入 | 三个决定被严格遵守，P1 范围没有扩大 |
+| 仍缺（按影响排序） | ① Provider 接入（OpenAI 兼容 + 本机 LLM.CC）与模型管理；② 工具管理 / 工作流 / 实时监控整合 / 防御中心 / 网络与服务中心 / 系统配置只读视图 / 自动化测试 / 运行诊断 / 部署管理 / 外部项目（10 项）；③ 审计写入失败的独立告警通道；④ 6 个前端占位页；⑤ 主 API 仍无限流、无登录失败锁定 | 下一步按拍板口径进 P2（Provider 生命周期），不跳阶段 |
+| 基线数字 | 后端 **289 passed**（274.24s）；前端 **44 passed / 7 files**（144.76s）、`tsc --noEmit` exit 0、`npm run build` 43.75s；head `0020`；**41 张表**；**148 方法级端点 / 124 唯一路径**；矩阵 59 项 47.6%（九大子系统行未变，故总体未变） | 数字全部来自本轮真实执行；矩阵由官方 `progress.parse_matrix(Path(...))` 复算，0 告警 |
+

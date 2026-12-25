@@ -642,8 +642,8 @@ POST /api/v1/developer-center/calls
 | 验证 | 命令 | 结果 |
 |---|---|---|
 | 后端全量测试 | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **289 passed / 14 warnings / 274.24s** |
-| 前端单测 | `cd frontend; npx vitest run --pool=threads --maxWorkers=2` | 见 §16 日志 |
-| 类型检查 / 构建 | `npx tsc --noEmit` / `npm run build` | 见 §16 日志 |
+| 前端单测 | `cd frontend; npx vitest run --pool=threads --maxWorkers=2` | **44 passed / 7 files / 144.76s** |
+| 类型检查 / 构建 | `npx tsc --noEmit` / `npm run build` | tsc exit 0；build exit 0，`✓ built in 43.75s` |
 | 真机验收（真实 uvicorn） | `$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py` | **PASS**，7 项 checks 全 true，含 `x_request_id_echoed`、`call_rows_present`、`audit_rows_present` |
 | 迁移升降级 | `.\backend\venv\Scripts\python.exe scripts\audit\_p1_migration_check.py`（副本库） | downgrade→upgrade 均成功，表结构重建 |
 | 页面真机截图 | Playwright 登录 `dev-admin` 后访问 `/developer-center` | 总览、接口清单两张截图归档 `docs/acceptance/` |
@@ -679,8 +679,8 @@ P1 阶段新增的命令与证据（表内结果均为执行输出，非推算�
 | 快照注册实测 | 启动真实 uvicorn 后读取 `api_endpoints` | 148 方法级 / 124 路径 / 148 identity；重复启动 `refreshed 148`、其余差值为 0 |
 | 后端全量测试 | `.\backend\venv\Scripts\python.exe -m pytest backend\tests -q` | **289 passed / 274.24s**（新增 `backend/tests/test_developer_center.py` 9 条） |
 | 前端类型检查 | `cd frontend; npx tsc --noEmit` | exit 0 |
-| 前端单测 | `npx vitest run --pool=threads --maxWorkers=2` | 见下方日志摘录 |
-| 前端构建 | `npm run build` | 见下方日志摘录 |
+| 前端单测 | `npx vitest run --pool=threads --maxWorkers=2` | **Tests 44 passed (44) / Test Files 7 passed (7) / 144.76s**，exit 0 |
+| 前端构建 | `npm run build` | `✓ built in 43.75s`，exit 0（`dist/assets/vendor-antd-*.js 574.91 kB │ gzip 158.90 kB`） |
 | 真机验收 | `.\backend\venv\Scripts\python.exe scripts\audit\p1_acceptance.py` | `result: PASS`，7 项 checks 全 true |
 
 日志：`p1_pytest.log`、`p1_fe_tsc.log`、`p1_fe_vitest.log`、`p1_fe_build.log`、`p1_uvicorn.out.log`、`p1_uvicorn.err.log`、`p1_vite.out.log`（仓库根，临时文件）。
@@ -714,4 +714,20 @@ $env:PYTHONPATH="."
 | 日期 | 阶段 | 变更 | 验证 |
 |---|---|---|---|
 | 2026-12-25 | P0 | 建立本唯一进度文档；合并并删除原审计/设计两份文档；完成全仓只读审计（143 端点 / 119 路径 / 38 表 / 27 页面 / 68 前端调用 / 监控 20 REST） | 审计脚本真实执行；`openapi()` 条数一致；监控 48 passed；未修改任何业务代码 |
+| 2026-12-25 | P1 | 落地数据底座与只读管理入口：迁移 `0020`（`api_endpoints`/`api_calls`/`audit_log`）、启动快照注册、请求观测中间件、4 个审计接入点、5 条只读 API、`/developer-center` 页面 + 导航 + 路由 | 后端 289 passed；`migrate verify` 通过 + 副本库升降级实测；快照 148/124/148 且幂等；真机验收 PASS（7 checks）；前端 44 passed / tsc 0 / build 43.75s；两张页面截图归档 |
+
+### 编号操作记录（P1）
+
+| 编号 | 操作 | 结果 / 证据 |
+|---|---|---|
+| P1-01 | 真实库备份 + `migrate upgrade` 到 `0020` | 备份 `test_database.db.bak-20261225090753`；`verify` 通过 |
+| P1-02 | 副本库降级/升回演练 | `scripts/audit/_p1_migration_check.py`：0019 无三表 → 0020 有三表 |
+| P1-03 | 启动快照注册（真实 uvicorn） | `api_endpoints` 148 行；`refreshed 148 / changed 0 / removed 0` |
+| P1-04 | 请求观测接线 | `X-Request-ID` 回显一致；`api_calls` 有真机请求记录（含 4xx/5xx 分支） |
+| P1-05 | 审计接线（4 处） | `audit_log` 有 `limits.update` 等记录，敏感字段 `[REDACTED]` |
+| P1-06 | 后端全量测试 | `289 passed / 274.24s`（修掉迁移 HEAD 常量、审计取行、异步化后 `duration_ms` 三处） |
+| P1-07 | 前端类型检查 / 单测 / 构建 | tsc exit 0；44 passed；build 43.75s |
+| P1-08 | 真机验收脚本 | `scripts/audit/p1_acceptance.py` → `PASS`，证据 `docs/status/developer-center-p1-acceptance.json` |
+| P1-09 | 页面真机截图（重拍） | 首次误拍到 `/dashboard` 与红方设备中心，已重拍并逐张核对；`docs/acceptance/` 两张 |
+| P1-10 | 文档联动 | 本文档 §0/§2/§14/§15/§16/变更记录；矩阵、当前状态、版本、路线、差距五份同步 |
 

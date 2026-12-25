@@ -11,7 +11,7 @@
 
 ## 1. 一句话结论
 
-MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**，并可在 GitHub Codespaces / 云主机容器里以 `0.0.0.0` 监听、经预览域名真实登录（公网入口已实测）；**「开发管理中心」目前只完成了 P0 代码级审计与设计文档，尚无任何实现**（12 个中心均为提案，见 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md`）；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
+MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环境/场景/工具/任务/证据/策略，并能对指定输入做方案分析、受限执行、按图/按词找线索、并把结果翻译成自然语言的后端 + 前端骨架**；执行侧有 3 个受限 Runner + 7 条只读侦察探针（DNS/TLS/安全响应头/策略文件/端口面/Cookie 属性/跳转与 HSTS）+ 可配置的攻方出口（代理/证书/IP 查询）+ 本地图片相似度与名称匹配、已登记目标同源的真实爬虫采集；另外有**同意优先的红方设备测试中心**（设备登记 / 范围授权 / 合成样本任务 / 证据哈希，Windows 代理真机跑通）与**超级管理员限制中心 + 模块权限分配**，并可在 GitHub Codespaces / 云主机容器里以 `0.0.0.0` 监听、经预览域名真实登录（公网入口已实测）；**「开发管理中心」已完成 P1（数据底座 + 只读管理入口）**：迁移 `0020` 建 `api_endpoints`/`api_calls`/`audit_log`，启动快照注册 **148 方法级端点 / 124 唯一路径**，请求观测与 4 个审计点接入真实库，5 条只读 API + `/developer-center` 页面（总览 / 接口清单 / 调用记录 / 审计记录）已上线；其余 11 个中心仍未实现并在页面上显式标注（见 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` §15）；九大业务子系统里有 **1 个（Attack Simulation）具备可用闭环**，其余 8 个处于占位或未开始。功能验收矩阵实时完成度 **47.6%（59 项 / 0 告警，31 达成 / 8 部分 / 20 未开始；设备中心与限制中心为平台级能力，记在基线段不计入九大子系统）**。对照《攻方最终落地能力说明》22 章，**1 章基本达标、11 章部分、1 章占位、9 章未开始**，不具备"完成认定"条件。
 
 ---
 
@@ -19,16 +19,16 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 | 能力 | 状态 | 证据 |
 |---|---|---|
-| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **119**（`@router.*` 装饰器 137 个） |
-| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0019_recon_cookie_redirect`；`verify` → at head，exit 0；库中 **38 张表**（0018 新增 5 张设备/限制表 + `users.permissions`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR）、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行 |
-| 后端测试 | **可运行** | `pytest backend\tests -q` → **280 passed, 0 failed**(263.51s，2026-12-25 公网入口批次实测；在 274 条之上新增 `test_cloud_entry.py` 6 条) |
-| 前端测试 | 通过 | `npx vitest run --pool=threads --maxWorkers=2` → **41 passed / 6 files**（90.07s）。**说明**：默认 `npm run test:ci`（forks 池）在本机会 `Failed to start forks worker`，属本机负载限制，不是用例失败 |
-| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（27.25s）；`npx tsc --noEmit` 无输出 |
+| 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **124**（含 P1 新增的 5 条 developer-center 路径） |
+| 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0020_developer_center_core`；`verify` → at head，exit 0；库中 **41 张表**（0020 新增 `api_endpoints`/`api_calls`/`audit_log`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 13 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行（4 EXECUTED / 1 ERROR）、`lab_devices` 1 行、`lab_tasks` 2 行、`lab_events` 13 行（以上为 0019 时点实测，0020 未改这些表）；新表 `api_endpoints` 148 / `api_calls` 120 / `audit_log` 1（`scripts/audit/_p1_db_facts.py` 只读复跑）；副本库实测降级/升回 |
+| 后端测试 | **可运行** | `pytest backend\tests -q` → **289 passed, 0 failed**(274.24s，2026-12-25 P1 批次实测；在 280 条之上新增 `test_developer_center.py` 9 条) |
+| 前端测试 | 通过 | `npx vitest run --pool=threads --maxWorkers=2` → **44 passed / 7 files**（144.76s，较 41 增 3 条 developer center 用例）。**说明**：默认 `npm run test:ci`（forks 池）在本机会 `Failed to start forks worker`，属本机负载限制，不是用例失败 |
+| 前端构建 | 通过 | `npm run build`（`tsc --noEmit && vite build`）生成 dist（43.75s）；`npx tsc --noEmit` 无输出 |
 | 任务执行 | 同步 + 异步两条路径 | `POST /tasks/{ref}/execute` 走线程池（不阻塞事件循环）；`POST /tasks/{ref}/execute-async` → 202，后台执行，`GET /tasks/{ref}/steps` 查步骤 |
 | 监控服务 | 运行中 | 仅监听 `127.0.0.1:8787`，**20 个 REST + 1 个 `/ws`**（无鉴权，仅本机可访问） |
 | 监控测试 | 通过 | `development-monitor` 内 `pytest` → **48 passed / 8.58s**（2026-12-25 复跑）；`/api/tests` 实测已记录 backend / frontend / monitor 三类 |
 | 云端公网入口（Codespaces / 云主机） | **前后端均已实测** | `backend/core/config.py` 的 `detect_cloud_runtime()` 识别 `CODESPACES`/`GITPOD_WORKSPACE_ID`/`CLOUD_RUNTIME`/`DEV_CONTAINER` 等布尔标记与 `CODESPACE_NAME` 等名称型变量（非空即真），`resolved_host()` 云端给 `0.0.0.0`、本机 `127.0.0.1`、显式 `HOST` 优先；`CORS_ORIGIN_REGEX` 仅放 `https` 的已知预览域名后缀。真机实测：`CODESPACES=true` → `0.0.0.0:8000`；无该变量 → `127.0.0.1:8011`；vite `0.0.0.0:5173`；带 `Host: demo-5173.app.github.dev` 首屏 200 无 `Blocked request`；同域名 `/api/v1/health` 200（`schema_revision=0019`）、真实登录 200（`yeling`/admin/superuser/「夜灵」）；`evil.example.com` 不回 ACAO。配套：`.devcontainer/devcontainer.json`（5173 public、8000 private）、`.devcontainer/setup.sh`、`scripts/start_cloud.sh`、`backend/tests/test_cloud_entry.py`(6 条) |
-| 开发管理中心（Developer Center） | **P0 审计完成，功能未实现** | 按用户要求"先审计后开发"：唯一进度文档 `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` 给出只读盘点（**143 个方法级端点 / 119 个唯一路径** / 20 个 v1 模块 / 权限分布 超管 17·admin 21·登录 94·设备令牌 3·公开 8 / 38 张表 / 32 条工具台账 / 17 条能力目录 / 27 页面 / 68 处前端调用 / 6 个占位页 / 开发监控 20 REST+1 WS 无鉴权 / UDA-Manager 90 文件后端 0 真实引用），同一文档并入 12 中心 IA、新增表提案（`api_endpoints`/`providers`/`provider_models`/`api_calls`/`audit_log`/`config_items`/`workflows`/`findings`）、调用网关契约与 P0–P12 阶段表。**没有新增任何后端模块或页面**，`/developer-center` 路由不存在 |
+| 开发管理中心 / 控制中心（Developer Center） | **P1 已落地（只读阶段）** | 迁移 `0020_developer_center_core`：`api_endpoints`（身份 = `HTTP_METHOD + NORMALIZED_PATH`，故 148 方法级 / 124 唯一路径 / 148 identity）、`api_calls`（correlation_id/method/path/status/duration_ms/actor/error_type，异步队列批量落库，不读请求体、不落 Authorization/Cookie）、`audit_log`（操作人/动作/对象/前后脱敏摘要/结果/risk/correlation_id）。启动快照注册用 `walk_routes()` 逐层累加前缀（FastAPI 0.168.4 的 `_IncludedRouter` 把 `/api/v1` 放在 `include_context.prefix`，子路由 `route.path` 是相对路径），权限由 depends + 函数体 AST 推断（user 94 / superuser 17 / admin 26 / public 8 / device_token 3 / unknown 0）。中间件生成并回显 `X-Request-ID`，`SKIP_PREFIXES` 跳过 `/api/v1/developer-center` 防自我放大；审计接入 `limits.update`（含失败分支）/`limits.reset`/`user.create`/`user.update` 4 处，敏感字段 `[REDACTED]`。接口：`GET /overview`、`/endpoints`、`/endpoints/{identity}`、`/calls`、`/audit`（`get_current_admin_user`），`IMPLEMENTED` 4 项 / `NOT_IMPLEMENTED` 11 项显式返回。页面 `/developer-center`：4 张统计卡（148 端点 / 124 路径 / 24h 请求 / 24h 审计 / 失效 0）+ 4 个 Tab + 未实现清单。真机验收 `scripts/audit/p1_acceptance.py` → PASS（7 checks），证据 `docs/status/developer-center-p1-acceptance.json`，截图 `docs/acceptance/developer-center-p1-overview-20261225.png`、`...-endpoints-20261225.png`。**未做**：Provider、工具管理、工作流、实时监控整合、防御中心、网络/服务、系统配置只读视图、自动化测试、运行诊断、部署管理、外部项目（UDA-Manager 只登记） |
 | 凭据引用中心 | 后端可用，前端未接入 | 只存引用不存秘密；明文秘密字段 422；全局校验错误脱敏；轮换/停用/可用性接口齐全 |
 | 环境连接测试 | 后端可用（TCP） | `connect-test` 真实 socket，开放/关闭端口结果可区分；只允许环境内登记主机 |
 | 角色权限 | 前后端均已落地 | `users.role`（admin/observer）；观察用户所有写方法 403；顶栏与首页按角色显示"管理员/观察者只读"，观察者无新建入口 |
@@ -55,7 +55,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 
 ## 3. 已实现的能力（按层）
 
-### 3.1 后端（137 个路由装饰器 / 运行态 119 条 path）
+### 3.1 后端（运行态 124 条 path，`app.openapi()` 实测）
 
 - 身份与权限：JWT 登录、`/auth/me`（含 `role` 与 `permissions`）、`role=admin/observer/operator`；观察者写操作由中间件统一 403；operator 只能写被授予模块前缀的接口（当前仅 `/api/v1/redteam`）。
 - 红方设备测试中心：`/redteam`（15 条路由：入口说明、公共入口设备识别、下载中心、设备登记/列表/详情、心跳、范围授予、全量撤销、任务创建/列表/领取/完成、事件流）。设备端用 `X-Device-Token` 认证；任务完成必须回传 `synthetic=true` 的合成样本。
@@ -76,6 +76,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 - 证据：`/evidence`（校验、下载、只读）。
 - 事件：`/events`。
 - 策略：16 项检查的 Policy Engine，产出 `policy_evaluations` 并在前端 Policy Center 展示审批。
+- 开发管理中心（P1）：`/developer-center` 5 条只读接口（`overview` / `endpoints` / `endpoints/{identity}` / `calls` / `audit`，`get_current_admin_user`）+ 启动快照注册（148 方法级 / 124 唯一路径）+ 请求观测中间件（`X-Request-ID`）+ `audit_log` 写入函数（4 个接入点）。
 
 ### 3.2 执行侧
 
@@ -87,16 +88,16 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 - **已有** `task_steps` 步骤模型（`0007_task_steps`）：执行器按"策略校验 / 执行前纵深校验 / Runner 执行 / 证据归档"逐步落库，`step_started/step_finished` 写入事件流，`GET /tasks/{ref}/steps` 可查。
 - 能力层只放行 `isolated` / `strict` 隔离等级 + `authorized` 授权的环境；目标必须已在 `environment_targets` 登记。
 
-### 3.3 前端（22 个页面路由 + 根/兜底重定向；其中 6 个仍为占位页）
+### 3.3 前端（26 个页面路由，含 `/login` 与兜底重定向；其中 6 个仍为占位页）
 
-- 已接真实 API 的 17 个页面：登录、Dashboard、项目、环境、攻击模拟、任务、工具、证据、策略、设置、攻方能力中心（`/capabilities`，含「工具台账」）、报告中心（`/reports`）、攻防模式（`/operation-modes`）、目标分析与执行（`/target-analysis`）、攻击方出口与证书（`/egress`）、图片相似 / 名称匹配（`/content-match`）、测试环境管理。
+- 已接真实 API 的页面：登录、Dashboard、项目、环境、攻击模拟、任务、工具、证据、策略、设置、攻方能力中心（`/capabilities`，含「工具台账」）、报告中心（`/reports`）、攻防模式（`/operation-modes`）、目标分析与执行（`/target-analysis`）、攻击方出口与证书（`/egress`）、图片相似 / 名称匹配（`/content-match`）、测试环境管理、红方设备中心（`/redteam`）、限制中心与权限分配（`/access-control`）、爬虫采集（`/crawler`）、开发管理中心（`/developer-center`，P1 只读阶段）。
 - **占位页 6 个**（`ModuleStatusPage`）：区块链钱包、防御情报、链接模拟、优化中心、测试应用工厂、漏洞分析（其中 `/reports` 已替换为真实报告中心）。
 - 无 mock 业务数据、无假写入入口；后端缺口在页面上如实标注。
 
 ### 3.4 数据层
 
-- 30 张 ORM 表 + 2 张附加表（`alembic_version`、`network_evidence`）= **库中 32 张**（head `0015_egress_and_content_match`）。
-- 本轮新增 3 张表：`egress_profiles`（攻方出口/证书配置，密钥只存环境变量名）、`content_jobs`（图/词匹配任务，含 `results`/`results_hash`）、`content_matches`（命中明细，含相似度与来源 URL）。
+- 库中 **41 张表**（head `0020_developer_center_core`，`sqlite_master` 实测，`scripts/audit/_p1_db_facts.py` 可复跑）。
+- P1 新增 3 张表：`api_endpoints`（端点快照，身份 = `METHOD + NORMALIZED_PATH`，含权限分类与权限证据来源、`route_hash`、`status`、`first_seen_at`/`last_seen_at`）、`api_calls`（调用观测，correlation_id/method/path/status/duration_ms/actor/error_type，只存元数据）、`audit_log`（管理审计，前后脱敏摘要/result/risk/correlation_id）。
 - 上一批次新增 2 张表：`attack_tools`（工具台账，32 行种子）、`analysis_runs`（手动输入→方案→执行留痕）；`capability_catalog` 新增 `plain_purpose`/`plain_results`/`requires_tools`/`plan_hint`/`probe_key` 5 列。
 - 上一批次新增 4 张模式相关表：`laboratories`、`mode_policy_versions`、`operation_mode_configs`、`operation_mode_history`；`test_tasks` 加 `laboratory_id`/`operation_mode`/`mode_policy_version` 三列。
 - `capability_catalog`（15 行种子）、`tool_imports`（导入登记，只存元信息与静态分析结论）。

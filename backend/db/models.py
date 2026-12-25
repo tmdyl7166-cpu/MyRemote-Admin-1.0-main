@@ -890,11 +890,18 @@ class PlatformLimits(Base):
 # --- 开发管理中心（迁移 0020，P1 数据底座） ---
 
 class ApiEndpoints(Base):
-    """后端端点快照（启动时注册，迁移 0020）。
+    """后端端点快照（启动时注册，迁移 0020 / 0021）。
 
     身份规则：`endpoint_identity = METHOD + " " + NORMALIZED_PATH`。
-    同一个路径的不同方法（GET /users、POST /users）是**两条**记录，不能按路径去重。
-    `status`：active = 本次快照仍存在；removed = 上次有、本次没有（标记失效，不删除历史）。
+    同一个路径的不同方法（GET /users、POST /users）是**两条**记录，不能按路径去重；
+    路径参数在 `normalized_path` 里归一为 `{}`，所以 `/users/123` 不会多出一条定义。
+
+    - `status`：active = 本次快照仍存在；removed = 上次有、本次没有（标记失效，不删历史）。
+    - `is_active`：与 `status` 同步的布尔视图（0021 新增，便于 SQL 直接过滤）。
+    - `auth_type`：认证方式 jwt / device_token / none / unknown（0021 新增）。
+    - `permission_level`：SUPERUSER / ADMIN / AUTHENTICATED / DEVICE_TOKEN / PUBLIC / UNKNOWN（0021 新增）。
+    - `discovery_source`：startup_scan / manual_scan（0021 新增）。
+    - `metadata_json`：扩展信息（列名避开 `Base.metadata` 保留属性）。
     """
     __tablename__ = "api_endpoints"
 
@@ -912,9 +919,17 @@ class ApiEndpoints(Base):
     auth_kind = Column(String(30), nullable=False, default="unknown", index=True)
     # depends / function_body / none / mixed
     permission_source = Column(String(20), nullable=False, default="none")
+    # jwt / device_token / none / unknown（0021）
+    auth_type = Column(String(30), nullable=False, default="unknown", index=True)
+    # SUPERUSER / ADMIN / AUTHENTICATED / DEVICE_TOKEN / PUBLIC / UNKNOWN（0021）
+    permission_level = Column(String(30), nullable=False, default="UNKNOWN", index=True)
+    # startup_scan / manual_scan（0021）
+    discovery_source = Column(String(30), nullable=False, default="startup_scan", index=True)
     has_frontend_page = Column(Boolean, nullable=True)
     route_hash = Column(String(64), nullable=False)
     status = Column(String(20), nullable=False, default="active", index=True)
+    is_active = Column(Boolean, nullable=False, default=True, index=True)
+    metadata_json = Column("metadata_json", JSON, nullable=True)
     first_seen_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
     last_seen_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
@@ -922,7 +937,7 @@ class ApiEndpoints(Base):
 
 
 class ApiCalls(Base):
-    """API 调用记录（迁移 0020）。只存元数据：**不存请求体、不存 Authorization/Cookie/密钥**。"""
+    """API 调用记录（迁移 0020 / 0021）。只存元数据：**不存请求体、不存 Authorization/Cookie/密钥**。"""
     __tablename__ = "api_calls"
 
     id = Column(String, primary_key=True, default=_new_uuid)
@@ -934,6 +949,13 @@ class ApiCalls(Base):
     ok = Column(Boolean, nullable=False, default=False, index=True)
     duration_ms = Column(Float, nullable=False, default=0.0)
     actor_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
+    # user / device / anonymous（0021）
+    actor_type = Column(String(20), nullable=False, default="anonymous", index=True)
+    # api / health / static（0021）：健康检查与静态资源单独分类，不与业务调用混算
+    route_class = Column(String(20), nullable=False, default="api", index=True)
+    # 关联到的端点快照（0021）：匹配不到模板时为 NULL，不伪造关联
+    endpoint_id = Column(String, ForeignKey("api_endpoints.id"), nullable=True, index=True)
+    endpoint_identity = Column(String(400), nullable=True, index=True)
     client_ip = Column(String(64), nullable=True)
     req_bytes = Column(Integer, nullable=True)
     resp_bytes = Column(Integer, nullable=True)
@@ -942,9 +964,10 @@ class ApiCalls(Base):
 
 
 class AuditLog(Base):
-    """管理操作审计（迁移 0020）。before/after 存脱敏后的摘要，超限截断。
+    """管理操作审计（迁移 0020 / 0021）。before/after 存脱敏后的摘要，超限截断。
 
     `result`：success / failure。`risk`：low / medium / high。
+    `actor_type`：user / system（0021）。`source_ip`：操作来源地址（0021，不含代理链）。
     """
     __tablename__ = "audit_log"
 
@@ -952,6 +975,7 @@ class AuditLog(Base):
     audit_id = Column(String(32), unique=True, nullable=False, index=True)
     actor_id = Column(String, ForeignKey("users.id"), nullable=True, index=True)
     actor_name = Column(String(100), nullable=True, index=True)
+    actor_type = Column(String(20), nullable=False, default="user", index=True)
     action = Column(String(80), nullable=False, index=True)
     target_type = Column(String(60), nullable=False)
     target_ref = Column(String(200), nullable=True, index=True)
@@ -959,5 +983,6 @@ class AuditLog(Base):
     after_json = Column(JSON, nullable=True)
     result = Column(String(20), nullable=False, default="success", index=True)
     risk = Column(String(10), nullable=False, default="low")
+    source_ip = Column(String(64), nullable=True)
     correlation_id = Column(String(64), nullable=True, index=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

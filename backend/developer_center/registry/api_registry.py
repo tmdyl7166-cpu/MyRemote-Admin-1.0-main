@@ -15,6 +15,7 @@ import ast
 import hashlib
 import re
 import sys
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -39,8 +40,35 @@ KNOWN_PUBLIC_PREFIXES = ("/api/v1/redteam/portal/download/",)
 
 AUTH_HINT_CALLS = ("auth", "token", "permission", "scope", "guard", "superuser", "admin", "verify_device")
 
+# `auth_kind`（内部细粒度）→ `auth_type`（认证方式）与 `permission_level`（对外枚举）。
+# 对外枚举按用户口径固定为大写：SUPERUSER / ADMIN / AUTHENTICATED / DEVICE_TOKEN / PUBLIC / UNKNOWN。
+AUTH_TYPE_BY_KIND: Dict[str, str] = {
+    "superuser": "jwt",
+    "admin": "jwt",
+    "user": "jwt",
+    "device_token": "device_token",
+    "public": "none",
+    "unknown": "unknown",
+}
+PERMISSION_LEVEL_BY_KIND: Dict[str, str] = {
+    "superuser": "SUPERUSER",
+    "admin": "ADMIN",
+    "user": "AUTHENTICATED",
+    "device_token": "DEVICE_TOKEN",
+    "public": "PUBLIC",
+    "unknown": "UNKNOWN",
+}
+
 _ast_cache: Dict[str, ast.Module] = {}
 _src_cache: Dict[str, str] = {}
+
+
+def auth_type_for(kind: str) -> str:
+    return AUTH_TYPE_BY_KIND.get(kind, "unknown")
+
+
+def permission_level_for(kind: str) -> str:
+    return PERMISSION_LEVEL_BY_KIND.get(kind, "UNKNOWN")
 
 
 def utcnow() -> datetime:
@@ -160,6 +188,14 @@ class RouteRecord:
     permission_source: str = "none"
     route_hash: str = ""
     has_frontend_page: Optional[bool] = None
+
+    @property
+    def auth_type(self) -> str:
+        return auth_type_for(self.auth_kind)
+
+    @property
+    def permission_level(self) -> str:
+        return permission_level_for(self.auth_kind)
 
 
 def walk_routes(container, prefix: str = "", acc: Optional[List[Tuple[str, APIRoute]]] = None) -> List[Tuple[str, APIRoute]]:
@@ -287,8 +323,17 @@ def _collect(app, root: Path) -> List[RouteRecord]:
     return records
 
 
-def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = None) -> Dict[str, Any]:
-    """把本次发现的记录写入 `api_endpoints`，返回新增/更新/变更/失效统计。"""
+def snapshot(
+    db: Session,
+    records: List[RouteRecord],
+    now: Optional[datetime] = None,
+    discovery_source: str = "startup_scan",
+) -> Dict[str, Any]:
+    """把本次发现的记录写入 `api_endpoints`，返回新增/更新/变更/失效统计。
+
+    幂等规则：身份 = `METHOD + NORMALIZED_PATH`；已存在的行只更新元数据与 `last_seen_at`，
+    本次没出现的行标 `status="removed"` 且 `is_active=False`（保留历史，不物理删除）。
+    """
     now = now or utcnow()
     existing = {row.endpoint_identity: row for row in db.query(ApiEndpoints).all()}
     seen = set()
@@ -297,6 +342,8 @@ def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = 
 
     for record in records:
         seen.add(record.identity)
+        auth_type = record.auth_type
+        level = record.permission_level
         row = existing.get(record.identity)
         if row is None:
             db.add(
@@ -312,9 +359,13 @@ def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = 
                     tags=record.tags,
                     auth_kind=record.auth_kind,
                     permission_source=record.permission_source,
+                    auth_type=auth_type,
+                    permission_level=level,
+                    discovery_source=discovery_source,
                     has_frontend_page=record.has_frontend_page,
                     route_hash=record.route_hash,
                     status="active",
+                    is_active=True,
                     first_seen_at=now,
                     last_seen_at=now,
                     created_at=now,
@@ -336,8 +387,12 @@ def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = 
             row.tags = record.tags
             row.auth_kind = record.auth_kind
             row.permission_source = record.permission_source
+            row.auth_type = auth_type
+            row.permission_level = level
+            row.discovery_source = discovery_source
             row.last_seen_at = now
             row.status = "active"
+            row.is_active = True
             row.updated_at = now
             updated += 1
             continue
@@ -346,17 +401,18 @@ def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = 
             updated += 1
         touched.append(record.identity)
 
-    # 未变化的记录只批量刷新"最近发现时间"：一条 UPDATE，而不是逐行 148 次
+    # 未变化的记录只批量刷新"最近发现时间"：一条 UPDATE，而不是逐行 N 次
     for start in range(0, len(touched), 200):
         batch = touched[start : start + 200]
         db.query(ApiEndpoints).filter(ApiEndpoints.endpoint_identity.in_(batch)).update(
-            {"last_seen_at": now, "status": "active"}, synchronize_session=False
+            {"last_seen_at": now, "status": "active", "is_active": True}, synchronize_session=False
         )
 
     removed = 0
     for identity, row in existing.items():
         if identity not in seen and row.status == "active":
             row.status = "removed"
+            row.is_active = False
             row.updated_at = now
             removed += 1
 
@@ -370,9 +426,79 @@ def snapshot(db: Session, records: List[RouteRecord], now: Optional[datetime] = 
         "refreshed": len(touched),
         "changed": changed,
         "removed": removed,
-        "active": db.query(ApiEndpoints).filter(ApiEndpoints.status == "active").count(),
+        "active": db.query(ApiEndpoints).filter(ApiEndpoints.is_active.is_(True)).count(),
+        "discovery_source": discovery_source,
     }
 
 
 def snapshot_app(db: Session, app, root: Optional[Path] = None) -> Dict[str, Any]:
     return snapshot(db, collect_routes(app, root))
+
+
+# --- 请求 → 端点模板匹配（供观测中间件使用，启动时建一次索引，请求期不解析 AST） ---
+
+_request_index: List[Tuple[str, "re.Pattern[str]", str]] = []
+
+
+def _template_regex(normalized_path: str) -> str:
+    """把 `{a,b}` 归一形式还原成正则：`/x/{}` → `^/x/[^/]+$`。"""
+    parts = re.escape(normalized_path).split(r"\{\}")
+    return "^" + "[^/]+".join(parts) + "$"
+
+
+def build_request_index(records: List[RouteRecord]) -> int:
+    """用本次发现的记录重建匹配索引；返回条目数。"""
+    global _request_index
+    index: List[Tuple[str, "re.Pattern[str]", str]] = []
+    for record in records:
+        try:
+            index.append((record.method.upper(), re.compile(_template_regex(record.normalized_path)), record.identity))
+        except re.error:  # 极端路径不参与匹配，不影响其它端点
+            continue
+    _request_index = index
+    return len(index)
+
+
+def match_request(method: str, path: str) -> Optional[str]:
+    """把真实请求路径匹配到端点模板，返回 `endpoint_identity`；匹配不到返回 None（不伪造关联）。"""
+    method = (method or "").upper()
+    clean = (path or "").split("?")[0]
+    for item_method, pattern, identity in _request_index:
+        if item_method != method:
+            continue
+        if pattern.match(clean):
+            return identity
+    return None
+
+
+def request_index_size() -> int:
+    return len(_request_index)
+
+
+def rescan(db: Session, app, source: str = "manual_scan", root: Optional[Path] = None) -> Dict[str, Any]:
+    """手动重新扫描：强制重算（不用进程内缓存）→ 写库 → 重建匹配索引。
+
+    返回结构里带 `source`、`duration_ms`、`ok`，供接口回给前端；异常由调用方转成 HTTP 错误，
+    但**统计结果不会写成"成功"**：失败时 `ok=False` 且带 `error`。
+    """
+    started = time.perf_counter()
+    try:
+        records = collect_routes(app, root, use_cache=False)
+        result = snapshot(db, records, discovery_source=source)
+        build_request_index(records)
+        result.update(
+            {
+                "ok": True,
+                "source": source,
+                "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+                "scanned_at": utcnow().isoformat(),
+            }
+        )
+        return result
+    except Exception as exc:  # noqa: BLE001 - 扫描失败要有记录，不能假装成功
+        return {
+            "ok": False,
+            "source": source,
+            "duration_ms": round((time.perf_counter() - started) * 1000, 2),
+            "error": f"{type(exc).__name__}: {exc}",
+        }

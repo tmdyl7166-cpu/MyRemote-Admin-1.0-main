@@ -1,6 +1,6 @@
 # 夜灵 AI 全球攻防 实施路线（v4.4 · 管理员控制型平台 · S1–S21 + 攻方能力 A1–A11）
 
-> 版本：v4.4（2026-12-25，第十批次：云端公网入口实测 + 开发管理中心 P0 审计与设计；新增 S21 阶段）。
+> 版本：v4.5（2026-12-25，第十一批次：开发管理中心 P1 落地——`0020` 三表、启动快照注册、请求观测、管理审计、5 条只读接口、`/developer-center` 页面）。
 > 版本：v4.3（2026-12-24，第九批次：红方设备测试中心 + 平台限制中心 + 普通用户 + 两条侦察探针）。
 > 第九批次变更（0018 + 0019）：`0018_redteam_lab` 建 `lab_devices` / `lab_consents` / `lab_tasks` / `lab_events` / `platform_limits` 与 `users.permissions`；`/redteam` 15 条路由 + `/redteam` 页面（同意优先：设备登记 → 逐项授予 photo/contact/file → 下发合成样本任务 → 设备代理领取回传 → 证据 sha256），Windows 真实代理 `clients/windows/agent.py` 真机两轮 DONE；超级管理员限制中心 `GET/PATCH /admin/limits`、`POST /admin/limits/reset`、`GET /admin/permissions` 与 operator 模块权限（`redteam`/`crawler`/`analysis`/`content_match`）；真机普通用户 `yeling-user`；`0019` 追加 `web.cookie_attributes`、`web.redirect_behavior` 两条只读探针（available 10 / planned 7）；`/access-control` 页。矩阵 **59 项 / 47.6%**（31 达成 / 8 部分 / 20 未开始，0 告警；设备中心与限制中心为平台级，记基线段）。
 > 版本：v4.2（2026-12-24，第八批次：多账号 + 展示名 + 开发者广告位）。
@@ -215,20 +215,33 @@
 | 一键启动 | `scripts/start_cloud.sh`（后端 → 轮询 `/api/v1/health` → 前端，退出清理）；`.devcontainer/setup.sh`（幂等装依赖 + 迁移） | 脚本实跑；devcontainer 配 5173 public / 8000 private |
 | 开发管理中心 P0 | 只读审计 + 设计，不写功能代码 | `docs/status/DEVELOPER_CENTER_IMPLEMENTATION.md` |
 
-### 3.11 新阶段 S21：开发与运维控制中心（P0 已完成审计，功能未开始）
+### 3.10b 第十一批次（2026-12-25，开发管理中心 P1：数据底座 + 只读入口）
+
+| 项 | 实现 | 证据 |
+|---|---|---|
+| 迁移 | `0020_developer_center_core`：`api_endpoints` / `api_calls` / `audit_log` + 索引；`down_revision=0019_recon_cookie_redirect` | 真库 `upgrade` + `verify`（前备份 `test_database.db.bak-20261225090753`）；副本库 downgrade→0019→upgrade→0020 |
+| 端点注册 | `registry/api_registry.py`：`walk_routes` 前缀累加（FastAPI 0.168.4 `_IncludedRouter` 兼容）、`normalize_path`、`infer_auth`（depends + AST）、幂等 upsert、`removed` 标记 | 148 方法级 / 124 唯一路径 / 148 identity；rerun `refreshed 148 / changed 0 / removed 0` |
+| 请求观测 | `monitoring/call_log.py` 异步队列 + 批量落库；`main.py` `observability_middleware` 生成/回显 `X-Request-ID` | 真机 `X-Request-ID: p1-acceptance-read` 回显一致；`api_calls` 有 200/401/409 真实记录 |
+| 管理审计 | `security/audit.py`（独立会话、`sanitize`、4KB 上限、失败计数）；4 个接入点 | `audit_log` 有 `limits.update` 记录，敏感字段 `[REDACTED]` |
+| 只读接口 | `/api/v1/developer-center` 5 条（overview / endpoints / endpoints/{identity} / calls / audit） | `get_current_admin_user`；`NOT_IMPLEMENTED` 11 项显式返回 |
+| 前端 | `/developer-center`：4 统计卡 + 4 Tab + 筛选 + 详情 Drawer + 403/非 admin 分支；导航「治理与系统 → 开发管理中心」 | 44 passed / tsc 0 / build 43.75s；截图 2 张（`docs/acceptance/developer-center-p1-*.png`） |
+| 口径 | Provider 未碰；部署零写操作；UDA-Manager 只登记 | 与 §3.11 的 P5 边界一致 |
+
+### 3.11 新阶段 S21：开发与运维控制中心（P0/P1 已完成）
 
 | 子阶段 | 内容 | 验收 | 状态 |
 |---|---|---|---|
 | P0 | 全仓只读审计（路由/服务/表/台账/监控/UDA/缺口） | 数字可复核、重复风险清单确认 | **已完成**（仅文档） |
-| P1 | `0020` 迁移：`api_endpoints` / `api_calls` / `audit_log` + 总览只读接口 + 空壳页 | 迁移 upgrade/verify 通过；总览与 `/admin/dashboard`、`/status` 数字一致 | 未开始 |
-| P2 | 启动快照 + 路由差异 + 接口清单页 | 119 条全量入库；新增/移除可识别；与 openapi 条数相等 | 未开始 |
+| P1 | `0020` 迁移：`api_endpoints` / `api_calls` / `audit_log` + 只读接口 + 页面 | 迁移 upgrade/verify 通过；页面数据全部来自数据库 | **已完成**（148/124/148，真机验收 PASS 7 checks） |
+| P2 | 启动快照 + 路由差异 + 接口清单页 | 全量入库；新增/移除可识别；与 openapi 条数相等 | **已完成**（P1-B/C；`refresh` 返回 inserted/updated/removed；124 唯一路径 = `openapi()` 124） |
 | P3 | 工具配置/权限/运行态/调用测试（挂 `attack_tools`，不新建目录） | 32 条状态与 `detect` 一致；`not_installed` 不可启用 | 未开始 |
-| P4 | 调用网关 + 调试器 + `api_calls` + 实时监控（代理 dev-monitor，不新建 WS） | 真实状态码/耗时；每次调用有记录；回显无秘密 | 未开始 |
-| P5 | Provider / 模型 / 主备切换（Key 走 `credentials` 引用） | 连接测试可区分；Key 明文不出响应与日志 | 未开始 |
+| P4 | 调用网关 + 调试器 + `api_calls` + 实时监控（代理 dev-monitor，不新建 WS） | 真实状态码/耗时；每次调用有记录；回显无秘密 | **部分**：`api_calls` 与请求观测已落地；调用网关、调试器、WS 实时监控未做 |
+| P5 | Provider / 模型 / 主备切换（Key 走 `credentials` 引用） | 连接测试可区分；Key 明文不出响应与日志 | 未开始（口径：第一阶段只 OpenAI 兼容 + 本机 LLM.CC，不开放任意 REST） |
 | P6 | 工作流编排（顺序/条件/重试/人工审批） | 一条真实流程跑通并留步骤 | 未开始 |
 | P7 | `findings` / `defense_events` 闭环 | 测试产出 → 防御待办 → 复测回填 | 未开始 |
 | P8 | 启动协调器（体检→起服务→桌面才开浏览器） | Windows 一次到登录页；容器只打印地址 | 未开始 |
-| P9 | 全量验收与矩阵同步 | 后端/前端/构建/迁移全绿，矩阵有证据行 | 未开始 |
+| P9 | 部署管理（仅 migration verify/upgrade + 健康检查 + 白名单重启 + 日志/状态/备份检查） | 无 `.env` 编辑、无任意 Shell/进程/文件入口 | 未开始（口径已在 §3.10b 与实现文档 §14 固定） |
+| P10 | 全量验收与矩阵同步 | 后端/前端/构建/迁移全绿，矩阵有证据行 | 本轮已同步（289 passed / 44 passed / build 43.75s / head 0020 / 矩阵 59 项 47.6% 0 告警） |
 
 ---
 
