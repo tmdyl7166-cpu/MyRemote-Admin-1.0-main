@@ -43,7 +43,7 @@ npm run build             # 约 25s
 
 | 检查 | 通过标准 | 说明 |
 | --- | --- | --- |
-| `pytest backend\tests -q` | 全绿，无 xfail 冒充 | **332 passed / 292.99s**（2026-12-25 FRONT-10 批次实测，`p5_pytest.log`） |
+| `pytest backend\tests -q` | 全绿，无 xfail 冒充 | **360 passed / 352.97s**（2026-12-25 TASK-AUTH-001 批次实测，含新增 `test_authz_rbac_isolation.py` 28 条；上一批基线 332 passed） |
 | `npx tsc --noEmit` | 退出码 0 | 本轮 exit 0 |
 | `npx vitest run` | 全绿 | **12 files / 81 passed / 533.85s**（2026-12-25 实测，`p5_vitest2.log`；含新增 `frontendIa.test.tsx` 13 条） |
 | `npm run build` | 产出 `dist/`，无 error | **27.61s**（2026-12-25 实测） |
@@ -58,7 +58,7 @@ npm run build             # 约 25s
 | --- | --- | --- |
 | 1 | 接口编号 | 对应 `02` 的 `API-###` |
 | 2 | 请求 | 方法 + 路径 + 完整参数（真实值或脱敏值） |
-| 3 | 身份 | 用的哪个账号（超管 / operator / observer） |
+| 3 | 身份 | 用的哪个账号（超管 / 项目角色 / 无成员关系用户） |
 | 4 | 期望状态码 | 200/201/204/4xx |
 | 5 | 期望响应字段 | 关键字段必须出现在响应里 |
 | 6 | 副作用 | 写了哪张表、几行，是否写 `audit_log` |
@@ -87,29 +87,75 @@ Invoke-RestMethod -Method Post "http://127.0.0.1:8011/api/v1/range/authorize" -C
 - 期望：`policy_decision` ∈ {`AUTO_APPROVE`,`MANUAL_REVIEW`,`NO_SCOPE`}，且 `writes_performed=false`。
 - 副作用：`task_approvals` 行数不变、`audit_log` 行数不变（前后各查一次 count 对比）。
 
-## 3. 权限矩阵验收
+## 3. 权限矩阵验收（四身份，0024 之后以此为准）
+
+### 3.1 造账号（真实库或副本库，都可以复跑）
+
+| 账号 | 造法 | 期望身份 |
+| --- | --- | --- |
+| 超管 | `is_superuser=1`（现库 `yeling` / `dev-admin`，迁移 0024 已映射 `superadmin`） | 全局 |
+| 项目 A 红方 | `POST /api/v1/admin/members {"campaign_id":"PRJ-A","username":"u1","role_code":"redteam"}` | 项目 A `redteam` |
+| 项目 A 蓝方 | 同上 `role_code=blueteam` | 项目 A `blueteam` |
+| 项目 A 观察方 | 同上 `role_code=observer` | 项目 A `observer`（只读） |
+| 项目 B 红方 | 同上换 `PRJ-B` | 项目 B `redteam` |
+| 无成员关系用户 | 只建账号、不分配 | 无任何项目范围 |
+| 双重身份用户 | 项目 A `redteam` + 项目 B `blueteam` | 角色按项目分别生效 |
+
+### 3.2 正反向断言（自动化已固化，人工复核照此表）
 
 | 场景 | 账号 | 期望 |
 | --- | --- | --- |
-| 读列表 | observer | 200 |
-| 写任意业务 | observer | 403「观察用户仅有查看权限」 |
-| 改自己密码 | observer | 200 |
-| 写非授权模块 | operator | 403 |
-| 写被授予模块（`/redteam/*`） | operator | 允许 |
-| 平台只读维护模式 | 任意管理员 | 写 403，登录/改密/解除限制例外 |
+| 列出项目 | 超管 | 200，含全部项目 |
+| 列出项目 | 有成员关系的普通身份 | 200，只含自己被分配的项目 |
+| 列出项目 / 任务 | 无成员关系用户 | **403**（不是"200 + 空列表"，避免让人以为系统没数据） |
+| 读本项目任务 | 项目 A 红方 | 200 |
+| 读他项目任务（业务编号或 UUID 两种写法） | 项目 A 红方 | **404**，且两种写法 `detail` 完全一致 |
+| 改他项目/他项目目标/他项目凭据 | 项目 A 红方 | 404 |
+| 传别人的 `project_id` / `campaign_id` 过滤 | 项目 A 红方 | 200，但结果里不含他项目数据 |
+| 把任务改挂到他项目的环境 | 项目 A 红方 | 404/422，不接受 |
+| 观察方读授权范围 | 项目 A 观察方 | 200（任务、事件、靶场目标、台账、信息能力） |
+| 观察方 POST/PATCH/DELETE（任务/项目/靶场/成员） | 项目 A 观察方 | **403**（中间件拦，不依赖路由） |
+| 普通成员调 `/admin/members` | 项目 A 红方 | 403 |
+| 分配 `superadmin` 到项目 | 超管 | 422（只允许 PROJECT 作用域角色） |
+| 停用成员后访问 | 被停用账号 | 项目列表 403、对象详情 404 |
+| 角色矩阵 | 超管 | `GET /admin/roles` → 4 角色、superadmin 44 / redteam 18 / blueteam 13 / observer 13，observer 无任何 `.write` |
 
-复跑要点：同一请求换三个身份的 token，分别记录状态码；**不能用前端按钮是否可点代替**。
+### 3.3 一键复跑（专项用例，直连真实 API + 真实库）
+
+```powershell
+cd D:\D\MyRemote-Admin-1.0-main
+$env:PYTHONPATH="."
+.\backend\venv\Scripts\python.exe -m pytest backend\tests\test_authz_rbac_isolation.py -q
+# 期望：28 passed（含迁移 downgrade → upgrade 重放）
+```
+
+### 3.4 数据库迁移与回滚验收
+
+```powershell
+# 升级（真实库会自动备份 .bak-<时间戳>）
+.\backend\venv\Scripts\python.exe -m backend.db.migrate upgrade
+.\backend\venv\Scripts\python.exe -m backend.db.migrate verify     # 期望 0024_auth_rbac_project_scope
+
+# 回滚只在副本上做（migrate.py 无 downgrade 子命令）
+Copy-Item test_database.db p_probe.db
+$env:DATABASE_URL="sqlite:///D:/D/MyRemote-Admin-1.0-main/p_probe.db"
+.\backend\venv\Scripts\python.exe -c "from alembic import command; from backend.db.migrate import build_alembic_config; import os; command.downgrade(build_alembic_config(os.environ['DATABASE_URL']),'0023_info_capability')"
+```
+
+通过标准：回滚后 `role_permissions` / `project_memberships` 消失、`users` 行数不变；再 `upgrade` 回到 4 角色 / 44 权限 / 88 关联且**不产生重复行**。
 
 ## 4. 数据一致性验收
 
 | 检查 | 方法 | 通过标准 |
 | --- | --- | --- |
-| 迁移版本 | `python -m backend.db.migrate verify` | = `0023_info_capability` |
-| 表数量 | sqlite 只读查询 | 44 张业务表 |
-| 接口快照 | `GET /api/v1/developer-center/endpoints` | 与 `GET /openapi.json` 的 paths 数一致（142 路径 / 168 操作） |
+| 迁移版本 | `python -m backend.db.migrate verify` | = `0024_auth_rbac_project_scope` |
+| 表数量 | sqlite 只读查询 | 46 张（含 `alembic_version`） |
+| RBAC 种子 | `select count(*) from role_permissions` | 88（44+18+13+13），重复 `upgrade` 不变 |
+| 接口快照 | `GET /api/v1/developer-center/endpoints` | 与 `/openapi.json` 一致（145 路径 / 173 操作） |
 | 证据完整性 | `GET /api/v1/evidence/{ref}/verify` | `sha256_match=true` |
 | 信息能力字段 | `GET /api/v1/redteam/info/capabilities` | `fields_total` 与各类 `fields` 长度之和一致（当前 77） |
 | 红蓝结论 | 观察方 / 对照页 | 蓝方无数据时只允许"不可判定" |
+| 越权留痕 | `audit_log` 按 `action='authz.denied'` 查 | 每次被拒都有 1 行，`result='failure'` |
 
 ## 5. 前后端联调顺序（按依赖，不跳步）
 

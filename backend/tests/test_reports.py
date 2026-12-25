@@ -202,11 +202,12 @@ def test_observer_cannot_generate_or_read_others_report(client, superuser, opera
     denied = client.post(f"/api/v1/tasks/{task['task_id']}/reports", json={}, headers=observer)
     assert denied.status_code == 403
 
+    # TASK-AUTH-001：无项目成员关系的账号拿不到报告列表；详情/下载统一 404 防枚举
     detail = client.get(f"/api/v1/reports/{report['report_id']}", headers=observer)
-    assert detail.status_code == 403
+    assert detail.status_code == 404
     download = client.get(f"/api/v1/reports/{report['report_id']}/download", headers=observer)
-    assert download.status_code == 403
-    assert client.get("/api/v1/reports", headers=observer).json() == []
+    assert download.status_code == 404
+    assert client.get("/api/v1/reports", headers=observer).status_code == 403
 
     assert client.get(f"/api/v1/reports/{report['report_id']}", headers=admin).status_code == 200
 

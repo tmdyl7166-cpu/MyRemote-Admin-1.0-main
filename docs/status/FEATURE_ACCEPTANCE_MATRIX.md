@@ -100,9 +100,14 @@
 
 | 项 | 状态 | 证据 |
 | --- | --- | --- |
+| 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **360 passed / 0 failed / 352.97s**（2026-12-25 TASK-AUTH-001 后全量实测；新增 `test_authz_rbac_isolation.py` 28 条，旧断言按新权限策略同步 13 个文件） |
+| 四身份与 RBAC（0024） | TESTED | `roles`(4) / `permissions`(44) / `role_permissions`(88) / `user_roles`(2：`dev-admin`、`yeling` → `superadmin`) 全部真实落库；矩阵 superadmin 44 / redteam 18 / blueteam 13 / observer 13（observer 无任何 `.write`）；鉴权服务 `backend/core/authz.py`，唯一事实源 `backend/core/rbac_catalog.py`；`GET /admin/roles` 返回真实矩阵；专项用例 `test_authz_rbac_isolation.py::test_roles_matrix_endpoint_matches_seed` |
+| 项目级对象隔离（GAP-01） | TESTED | `/projects` `/tasks` `/environments` `/credentials` `/reports` `/evidence` `/events` `/range` `/redteam` `/redteam/info` `/admin/members` 全部改成 SQL 阶段项目过滤 + 对象级归属校验 + 统一 404；专项用例覆盖跨项目读/写/UUID 与业务编号篡改/`campaign_id` 扩大范围/停用成员失效/统计与台账计数不泄漏；**未完成**：`/analysis` `/crawler` `/content` `/egress` `/laboratories`（表无 `project_id`）、`/developer-center` 计数口径未定，见 `docs/api/06` 第 9 节 |
+| 管理员项目成员/角色管理 | TESTED | `GET /admin/roles`、`GET /admin/members`、`POST /admin/members`、`PATCH /admin/members/{id}`、`DELETE /admin/members/{id}`；只允许 `scope='PROJECT'` 角色、拒绝 `superadmin`(422)、重复分配幂等、停用立即失效；审计 `member.assign`/`member.reactivate`/`member.status`/`member.remove`；**前端尚未提供界面**（本轮范围禁止改前端） |
+| 越权审计留痕 | TESTED | 越权拒绝写 `audit_log`，`action='authz.denied'`、`result='failure'`；`test_denials_are_audited`、`test_member_assignment_is_audited` 断言真实落库；不记录密码/Token/私钥 |
 | 后端基线与 JWT 鉴权 | TESTED | 真实仓库 `pytest backend\tests -q` → **295 passed / 0 failed / 300.88s**（2026-12-25 P1 第二轮后全量实测；`test_developer_center.py` 由 9 条扩到 14 条，`test_migrations.py` 新增 `0021` 升降级 1 条） |
 | 前端构建与单测 | TESTED | `npx vitest run --pool=threads --maxWorkers=2` → **46 passed / 7 files / 132.42s**（`developerCenter.test.tsx` 由 3 条扩到 5 条）；`npx tsc --noEmit` exit 0；`npm run build` 通过（27.64s，2026-12-25 P1 第二轮复跑）。**口径说明**：默认 `npm run test:ci`（forks 池）在本机高负载下会 `Failed to start forks worker`，属机器限制，故用 threads 池实测 |
-| 数据库迁移 | TESTED | head = `0021_developer_center_alignment`（升级前自动备份 `test_database.db.bak-20261225100657`）；`migrate upgrade` + `verify` 实测通过，库中仍是 **41 张表**（0021 只给三表加列，不建表）；三表列数 `api_endpoints` 24 / `api_calls` 18 / `audit_log` 15；行数 `api_endpoints` 150 / `api_calls` 125 / `audit_log` 5（`scripts/audit/_p1_db_facts.py` 只读复跑）；副本库实测 0020→0021 加列回填→重复 upgrade→downgrade 回 0020（新列消失、旧列保留）→再 upgrade 恢复。**0019 时点实测的业务表行数**（0020/0021 未改动这些表）：`attack_tools` 32、`capability_catalog` 17（10 available = 3 执行器 + 7 只读探针）、`analysis_runs` 13、`egress_profiles` 2、`content_jobs` 3、`content_matches` 10、`crawl_runs` 5（4 EXECUTED / 1 ERROR）、`reports` 1、`tool_imports` 1、`environment_targets` 3、`users` 4 |
+| 数据库迁移 | TESTED | head = `0024_auth_rbac_project_scope`（升级前自动备份 `test_database.db.bak-20261225160702`）；`migrate upgrade` + `verify` 实测通过，库中 **46 张表**（0024 新增 `role_permissions`、`project_memberships`，并给 `roles` 加 `code`/`scope`）；迁移脚本 24 个；`roles` 4 / `permissions` 44 / `role_permissions` 88 / `user_roles` 2 / `project_memberships` 0；副本库实测 0024→0023 回滚（两表消失、users 保留）→重复 upgrade 回 4/44/88 无重复（`test_authz_rbac_isolation.py::test_migration_downgrade_and_replay`）。**上一时点（0021）**：41 张表、`api_endpoints` 150 行。 |
 | 执行引擎（步骤 / 异步 / 状态机） | TESTED | `task_steps` 落库 4 步（策略/预检/Runner/证据），`step_started`+`step_finished` 事件成对；`/execute-async` 202 → 收敛 EXECUTED；状态机含 QUEUED/RUNNING/PARTIAL；启动收敛僵尸任务为 UNKNOWN；墙钟型 flaky 用例已改断言并单文件复跑 20 passed |
 | 凭据引用中心（后端） | TESTED | `credentials` 表 + 7 条接口；明文秘密字段一律 422；422 响应不再回显提交值（全局脱敏）；轮换/停用/可用性均有专项测试 —— **前端页面未接入，不计为完整功能** |
 | 环境识别（A2） | TESTED | 真实 HTTP 指纹（`Server: SimpleHTTP/0.6 Python/3.12.10`、标题 `Directory listing for /`）+ 依赖状态 + 11 条能力逐条可执行性判定；7 条专项测试（可达/不可达/观察者 403/404/停用 409/凭据缺口/无目标告警）；浏览器 dev-admin 实测识别成功并渲染结果面板 |
@@ -131,14 +136,27 @@
 | CI 流水线 | BLOCKED | 仓库无 `.git/`、无 `.github/`，文档所述 GitHub Actions 运行记录在本机不可复核 |
 | 版本管理（Git） | BLOCKED | 无 `.git/`；`git init` 需用户批准（见 `NEXT_DEVELOPMENT_ROADMAP.md` §2.1） |
 
-## 5. 变更纪律
+## 5. 四段落地分级（与第 1 节 6 状态的关系，禁止混用）
+
+同一件事必须按"到底走到哪一步"分开写，不得用后一段冒名前一段：
+
+| 分级 | 判定标准 | 本文对应状态 | 示例（TASK-AUTH-001） |
+| --- | --- | --- | --- |
+| `CODE_ONLY` | 代码/接口/表已在仓库，但没有任何自动化或人工执行证据 | `IN_PROGRESS` / `IMPLEMENTED` | `/platform` 目录行数隐藏（代码在，只有回归覆盖，无专项用例） |
+| `CONFIGURED` | 迁移已在真实库执行、配置项/种子已生效 | `IMPLEMENTED`（数据库列 `TESTED`） | `0024` 已把 `role_permissions` 88 条、`superadmin` 映射写进 `test_database.db` |
+| `TESTED` | 自动化测试或人工复跑真实执行并通过，有文件+输出证据 | `TESTED` | `pytest backend\tests -q` → 360 passed；专项 28 passed |
+| `PRODUCTION_ACCEPTED` | 真实环境、真实账号、真实数据跑通，含失败路径，由人确认 | `VERIFIED` | **TASK-AUTH-001 尚未达到**：现库 `project_memberships` 仍 0 行，没有真实项目成员在真实环境里被授权并验收 |
+
+> 纪律：本轮所有 RBAC / 隔离条目最高只能标 `TESTED`。把"单元测试通过"写成"生产验收完成"属于违规。
+
+## 6. 变更纪律
 
 1. 任何功能状态变化，必须同时更新本表对应行，禁止只在代码里改而不改矩阵。
 2. 只有**真实执行并通过**的测试才能标 `TESTED`，禁止按"代码写完了"直接标。
 3. 只有按 `攻方最终落地能力说明.md` 完成端到端验收（含证据路径）才能标 `VERIFIED`。
 4. 每次更新在下方追加一行记录。
 
-## 6. 更新记录
+## 7. 更新记录
 
 | 日期 | 变更 | 依据 |
 | --- | --- | --- |
@@ -160,3 +178,4 @@
 | 2026-12-25 | 公网入口批次 + 开发管理中心 P0：基线 280 passed / 41 passed / 48 monitor passed / head 0019 / 38 张表 / 119 路径；基线段新增「云端公网入口（Codespaces / 云主机）」(TESTED) 与「开发管理中心 P0 审计」(NOT_IMPLEMENTED)；九大子系统行不变，总体仍 47.6% | 后端全量 280 passed（263.51s，较 274 增 6 条 `test_cloud_entry.py`）；前端 41 passed / 6 files（threads 池，90.07s）、`tsc --noEmit` exit 0、`npm run build` 27.25s；监控自测 48 passed（8.58s）；真机验证云端监听/Host 头/代理登录/CORS 四组；审计数字来自真实解析与 `sqlite3` 查询 |
 | 2026-12-25 | 开发管理中心 P1 批次：基线 **289 passed / 44 passed / head 0020 / 41 张表 / 148 方法级端点（124 唯一路径）**；基线段新增「开发管理中心 P1（数据底座 + 只读入口）」(TESTED)，后端/前端/迁移三条基线同步刷新；九大子系统行不变，故总体百分比不变（本项目按纪律只统计九大子系统） | 后端全量 289 passed（274.24s，较 280 增 9 条 `test_developer_center.py`）；`migrate upgrade`+`verify` 到 0020（前备份 `test_database.db.bak-20261225090753`），副本库升降级实测；快照 148/124/148 且幂等（`refreshed 148 / changed 0 / removed 0`）；真机验收 `scripts/audit/p1_acceptance.py` → PASS（7 checks）；前端 44 passed / 7 files（144.76s）、`tsc --noEmit` exit 0、`npm run build` 43.75s；截图 2 张（首次误拍已重拍核对） |
 | 2026-12-25 | 开发管理中心 P1 第二轮（八批次对齐）：基线 **295 passed / 46 passed / head 0021 / 41 张表 / 150 方法级端点（126 唯一路径）**；「开发管理中心 P1」行升级为 TESTED（含受控扫描、模块统计、`actor_type`/`source_ip`/权限等级）；后端/前端/迁移三条基线同步刷新；九大子系统行不变，总体百分比不变 | 后端全量 295 passed（300.88s，`test_developer_center.py` 14 条、`test_migrations.py` 增 0021 升降级 1 条）；`migrate upgrade`+`verify` 到 `0021_developer_center_alignment`（前备份 `test_database.db.bak-20261225100657`）；快照 150/126/150，**连续 3 次重启 `inserted=0 removed=0 active=150`**；临时路由增删可发现/可标失效；真机验收 30 checks **PASS**；前端 46 passed / 7 files（132.42s）、`tsc --noEmit` exit 0、`npm run build` 27.64s；P1 第二轮曾出现 31 failed（工具启停测试污染真实工具 `enabled` → 后续策略 `tool_registered` 全 deny），已改为专用临时工具并还原，复跑全绿 |
+| 2026-12-25 | TASK-AUTH-001 批次：基线 **360 passed / head 0024 / 46 张表 / 173 方法级端点（145 路径）**；平台基线段新增「四身份与 RBAC（0024）」「项目级对象隔离（GAP-01）」「管理员项目成员/角色管理」「越权审计留痕」四行（全部 TESTED，均未到 PRODUCTION_ACCEPTED）；新增第 5 节四段分级口径；九大子系统行不变 | 后端全量 360 passed（352.97s，含 `test_authz_rbac_isolation.py` 28 条）；`migrate upgrade`+`verify` 到 `0024_auth_rbac_project_scope`（前备份 `test_database.db.bak-20261225160702`）；副本库 downgrade→upgrade 幂等实测；启动快照 173（inserted 5）；`/openapi.json` 145 路径 / 173 操作；13 个旧测试文件按新权限策略同步（未删任何用例） |

@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0023_info_capability"
+HEAD = "0024_auth_rbac_project_scope"
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",

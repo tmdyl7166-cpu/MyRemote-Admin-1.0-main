@@ -10,7 +10,13 @@
 - 普通用户（operator）：默认无模块权限写 403，授予 redteam 后可登记设备。
 """
 
-from backend.tests.factories import auth_headers
+from backend.db.models import Users
+from backend.tests.factories import (
+    auth_headers,
+    grant_membership,
+    make_environment,
+    make_project,
+)
 
 
 def _register(client, superuser, os_family="windows"):
@@ -188,7 +194,15 @@ def test_maintenance_read_only_freezes_writes_and_can_be_reset(client, superuser
     assert bad.status_code == 422
 
 
-def test_operator_role_needs_granted_module_permission(client, superuser):
+def test_operator_role_needs_granted_module_permission(client, db, superuser):
+    """TASK-AUTH-001：旧 `users.permissions` 模块清单不再授予红方能力。
+
+    设备登记的真实闸门是「项目成员关系里的 device.manage」，且设备必须挂到
+    该项目的环境上；只改 legacy permissions 字段不再生效（不再是后门）。
+    """
+    project = make_project(db, superuser)
+    env = make_environment(db, project, superuser)
+
     created = client.post(
         "/api/v1/admin/users",
         json={
@@ -208,15 +222,16 @@ def test_operator_role_needs_granted_module_permission(client, superuser):
     assert login.status_code == 200
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-    # 没有模块权限：设备登记 403，但读可以
-    assert client.get("/api/v1/redteam/devices", headers=headers).status_code == 200
+    # 没有项目成员关系：列表 403，登记 403
+    assert client.get("/api/v1/redteam/devices", headers=headers).status_code == 403
     deny = client.post(
         "/api/v1/redteam/devices",
-        json={"os_family": "ios", "model": "iPhone"},
+        json={"os_family": "ios", "model": "iPhone", "environment_id": env.id},
         headers=headers,
     )
     assert deny.status_code == 403
 
+    # 只给旧 permissions 字段：仍然不生效（历史兼容字段不是授权来源）
     grant = client.patch(
         "/api/v1/admin/users/yeling-user",
         json={"permissions": ["redteam"]},
@@ -224,15 +239,25 @@ def test_operator_role_needs_granted_module_permission(client, superuser):
     )
     assert grant.status_code == 200, grant.text
     assert grant.json()["permissions"] == ["redteam"]
+    still_denied = client.post(
+        "/api/v1/redteam/devices",
+        json={"os_family": "ios", "model": "iPhone", "environment_id": env.id},
+        headers=headers,
+    )
+    assert still_denied.status_code == 403
 
+    # 真实授权：管理员分配项目 redteam 角色 → 才能登记设备
+    user = db.query(Users).filter(Users.username == "yeling-user").one()
+    grant_membership(db, project, user, "redteam")
+    assert client.get("/api/v1/redteam/devices", headers=headers).status_code == 200
     allow = client.post(
         "/api/v1/redteam/devices",
-        json={"os_family": "ios", "model": "iPhone", "note": "普通用户登记"},
+        json={"os_family": "ios", "model": "iPhone", "note": "普通用户登记", "environment_id": env.id},
         headers=headers,
     )
     assert allow.status_code == 201, allow.text
 
-    # 越权：普通用户仍不能创建项目
+    # 越权：项目成员仍不能创建项目（没有 project.create）
     assert client.post("/api/v1/projects", json={"name": "越权", "description": ""}, headers=headers).status_code == 403
 
 

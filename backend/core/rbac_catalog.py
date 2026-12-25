@@ -155,6 +155,8 @@ _BLUETEAM_PERMISSIONS = (
     "response.approve",
     "evidence.read",
     "report.read",
+    # 蓝方需要看红方执行记录才能做红蓝关联（只读）
+    "execution.read",
     "platform.read",
 )
 
@@ -170,6 +172,8 @@ _OBSERVER_PERMISSIONS = (
     "alert.read",
     "incident.read",
     "response.read",
+    # 观察方查看红方活动台账/执行记录（只读）
+    "execution.read",
     "platform.read",
 )
 

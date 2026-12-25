@@ -9,7 +9,7 @@ from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, sta
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.core.authz import AuthzContext, ensure_range_target_access, get_authz
+from backend.core.authz import DENIED_DETAIL, AuthzContext, ensure_range_target_access, get_authz
 from backend.core.security import get_current_user
 from backend.db.base import get_db
 from backend.db.models import RangeTargets, Users
@@ -99,14 +99,18 @@ def create_target(
     db: Session = Depends(get_db),
     user: Users = Depends(get_current_user),
 ):
-    # 目标创建：必须归属自己有 range.manage 权限的项目（project_id 由服务端校验，不信客户端）
+    # 目标创建：给了 project_id 就必须是自己有 range.manage 权限的项目（不信客户端）；
+    # 没给 project_id 只允许全局管理员创建"未归属项目"目标，且这类目标只对全局管理员可见。
     ctx = AuthzContext(db=db, user=user)
-    if not payload.project_id:
+    if payload.project_id:
+        payload.project_id = ctx.ensure_project(payload.project_id, "range.manage").id
+    elif not ctx.is_global_admin:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail="range target 必须归属一个项目（project_id 必填）",
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="普通身份创建靶场目标必须指定自己有权限的项目（project_id）",
         )
-    payload.project_id = ctx.ensure_project(payload.project_id, "range.manage").id
+    elif not ctx.has("range.manage"):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=DENIED_DETAIL)
     try:
         target = registry.create_target(db, payload.model_dump(), actor=user.username)
     except registry.RangeError as exc:

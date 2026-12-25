@@ -1,7 +1,7 @@
 {
-  "openapi_paths": 142,
-  "operation_count": 168,
-  "route_count": 168,
+  "openapi_paths": 145,
+  "operation_count": 173,
+  "route_count": 173,
   "routes": [
     {
       "path": "/api/v1/admin/dashboard",
@@ -48,10 +48,65 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/admin/members",
+      "method": "GET",
+      "name": "List Members",
+      "operation_id": "list_members_api_v1_admin_members_get",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/members",
+      "method": "POST",
+      "name": "Assign Member",
+      "operation_id": "assign_member_api_v1_admin_members_post",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/members/{membership_id}",
+      "method": "DELETE",
+      "name": "Remove Member",
+      "operation_id": "remove_member_api_v1_admin_members__membership_id__delete",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/members/{membership_id}",
+      "method": "PATCH",
+      "name": "Update Member Status",
+      "operation_id": "update_member_status_api_v1_admin_members__membership_id__patch",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/admin/permissions",
       "method": "GET",
       "name": "Permission Catalog",
       "operation_id": "permission_catalog_api_v1_admin_permissions_get",
+      "tags": [
+        "admin"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/admin/roles",
+      "method": "GET",
+      "name": "List Roles",
+      "operation_id": "list_roles_api_v1_admin_roles_get",
       "tags": [
         "admin"
       ],
@@ -1857,11 +1912,11 @@
     },
     {
       "name": "api_calls",
-      "rows": 1459
+      "rows": 1832
     },
     {
       "name": "api_endpoints",
-      "rows": 168
+      "rows": 173
     },
     {
       "name": "attack_scenarios",
@@ -1873,7 +1928,7 @@
     },
     {
       "name": "audit_log",
-      "rows": 10
+      "rows": 11
     },
     {
       "name": "capability_catalog",
@@ -1953,7 +2008,7 @@
     },
     {
       "name": "permissions",
-      "rows": 0
+      "rows": 44
     },
     {
       "name": "platform_limits",
@@ -1962,6 +2017,10 @@
     {
       "name": "policy_evaluations",
       "rows": 14
+    },
+    {
+      "name": "project_memberships",
+      "rows": 0
     },
     {
       "name": "range_checks",
@@ -1976,8 +2035,12 @@
       "rows": 1
     },
     {
+      "name": "role_permissions",
+      "rows": 88
+    },
+    {
       "name": "roles",
-      "rows": 0
+      "rows": 4
     },
     {
       "name": "task_approvals",
@@ -2017,14 +2080,14 @@
     },
     {
       "name": "user_roles",
-      "rows": 0
+      "rows": 2
     },
     {
       "name": "users",
       "rows": 5
     }
   ],
-  "table_count": 44,
+  "table_count": 46,
   "service_funcs": {
     "admin": [
       {

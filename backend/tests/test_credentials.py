@@ -105,13 +105,12 @@ def test_operator_cannot_manage_and_sees_masked_reference(client, superuser, ope
         f"/api/v1/credentials/{created['credential_id']}/disable", headers=op_headers
     ).status_code == 403
 
-    # 非创建者、非项目所有者：列表里看不到
+    # 非项目成员：列表与详情都不开放（TASK-AUTH-001：无成员关系 = 无项目范围；详情统一 404）
     listed = client.get("/api/v1/credentials", headers=op_headers)
-    assert listed.status_code == 200
-    assert listed.json() == []
+    assert listed.status_code == 403, listed.text
     assert client.get(
         f"/api/v1/credentials/{created['credential_id']}", headers=op_headers
-    ).status_code == 403
+    ).status_code == 404
 
 
 def test_rotate_and_disable(client, superuser):

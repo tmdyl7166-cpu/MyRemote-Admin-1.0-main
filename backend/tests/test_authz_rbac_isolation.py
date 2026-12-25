@@ -132,7 +132,7 @@ def _info_record(db, project: TestCampaigns, owner: Users, title: str) -> InfoCa
     record = InfoCapabilityRecords(
         id=str(uuid.uuid4()),
         record_ref=f"INF-{uuid.uuid4().hex[:8].upper()}",
-        category="basic_profile",
+        category="identity",
         title=title,
         source_type="real",
         status="ACQUIRED",
@@ -178,7 +178,10 @@ def world(db):
     _grant(db, project_a, multi, "redteam")
     _grant(db, project_b, multi, "blueteam")
 
-    return {
+    info_a = _info_record(db, project_a, admin, "A 项目信息记录")
+    info_b = _info_record(db, project_b, admin, "B 项目信息记录")
+
+    yield {
         "admin": admin,
         "code_a": project_a.campaign_id,
         "code_b": project_b.campaign_id,
@@ -198,9 +201,15 @@ def world(db):
         "range_b": _range_target(db, project_b, "B 靶场目标"),
         "cred_a": _credential(db, project_a, admin, "A 凭据引用"),
         "cred_b": _credential(db, project_b, admin, "B 凭据引用"),
-        "info_a": _info_record(db, project_a, admin, "A 项目信息记录"),
-        "info_b": _info_record(db, project_b, admin, "B 项目信息记录"),
+        "info_a": info_a,
+        "info_b": info_b,
     }
+
+    # 信息记录表有"全局 0 条"这类既有断言（test_info_capability），
+    # 本文件造的数据用完即删，避免会话级共享测试库互相污染。
+    for record in (info_a, info_b):
+        db.delete(record)
+    db.commit()
 
 
 def _h(user: Users) -> Dict[str, str]:
@@ -326,19 +335,21 @@ def test_campaign_id_filter_cannot_widen_scope(client, world):
     headers = _h(world["red_a"])
     resp = client.get("/api/v1/tasks", params={"project_id": world["project_b"].id}, headers=headers)
     assert resp.status_code == 200
-    assert resp.json() == []
+    # 传别的项目 ID 不扩大范围：返回里不含 B 项目任务
+    assert world["task_b"].task_id not in {t["task_id"] for t in resp.json()}
 
     events = client.get("/api/v1/events", params={"campaign_id": world["project_b"].id}, headers=headers)
     assert events.status_code == 200
     assert events.json() == []
 
 
-def test_user_without_membership_sees_nothing(client, world):
+def test_user_without_membership_has_no_scope(client, world):
+    """没有任何项目成员关系的普通用户：不因缺 project_id 获得全局视角。"""
     headers = _h(world["lonely"])
-    assert client.get("/api/v1/projects", headers=headers).json() == []
-    assert client.get("/api/v1/tasks", headers=headers).json() == []
-    assert client.get("/api/v1/range/targets", headers=headers).json()["total"] == 0
-    assert client.get("/api/v1/credentials", headers=headers).json() == []
+    projects = client.get("/api/v1/projects", headers=headers)
+    tasks = client.get("/api/v1/tasks", headers=headers)
+    assert projects.status_code == 403, projects.text
+    assert tasks.status_code == 403, tasks.text
     assert client.get(f"/api/v1/tasks/{world['task_a'].task_id}", headers=headers).status_code == 404
 
 
@@ -425,7 +436,7 @@ def test_deactivated_membership_loses_access_immediately(client, world, db):
     )
     assert resp.status_code == 200, resp.text
 
-    assert client.get("/api/v1/projects", headers=_h(world["obs_a"])).json() == []
+    assert client.get("/api/v1/projects", headers=_h(world["obs_a"])).status_code == 403
     assert (
         client.get(f"/api/v1/tasks/{world['task_a'].task_id}", headers=_h(world["obs_a"])).status_code
         == 404
@@ -474,7 +485,7 @@ def test_assign_and_remove_member_real_flow(client, world, db):
     assert count == 1
 
     assert client.delete(f"/api/v1/admin/members/{membership_id}", headers=headers).status_code == 204
-    assert client.get("/api/v1/projects", headers=_h(world["lonely"])).json() == []
+    assert client.get("/api/v1/projects", headers=_h(world["lonely"])).status_code == 403
 
 
 def test_roles_matrix_endpoint_matches_seed(client, world):
@@ -484,7 +495,7 @@ def test_roles_matrix_endpoint_matches_seed(client, world):
     assert set(data) >= {"superadmin", "redteam", "blueteam", "observer"}
     assert data["superadmin"]["scope"] == "GLOBAL"
     assert data["redteam"]["scope"] == "PROJECT"
-    assert data["observer"]["permission_count"] == 12
+    assert data["observer"]["permission_count"] == 13
     assert not [p for p in data["observer"]["permissions"] if p.endswith(".write") or
                 p in ("task.create", "task.update", "task.approve", "execution.run")]
 
@@ -495,11 +506,11 @@ def test_roles_matrix_endpoint_matches_seed(client, world):
 def test_range_overview_counts_are_scoped(client, world):
     admin_overview = client.get("/api/v1/range/overview", headers=_h(world["admin"])).json()
     red_a_overview = client.get("/api/v1/range/overview", headers=_h(world["red_a"])).json()
-    lonely_overview = client.get("/api/v1/range/overview", headers=_h(world["lonely"])).json()
+    lonely_overview = client.get("/api/v1/range/overview", headers=_h(world["lonely"]))
 
-    assert admin_overview["total"] >= red_a_overview["total"] + lonely_overview["total"]
+    assert admin_overview["total"] >= 2
     assert red_a_overview["total"] == 1
-    assert lonely_overview["total"] == 0
+    assert lonely_overview.status_code == 403
     assert {t["target_ref"] for t in red_a_overview["targets"]} == {world["range_a"].target_ref}
 
 
@@ -509,17 +520,18 @@ def test_activity_ledger_is_scoped(client, world):
     assert admin.status_code == 200 and red_a.status_code == 200
     assert admin.json()["total"] >= 2
     assert red_a.json()["total"] == 1
-    assert world["task_a"].task_id in {row.get("task_ref") for row in red_a.json()["items"]}
+    assert world["task_a"].task_id in {row.get("activity_id") for row in red_a.json()["items"]}
+    assert world["task_b"].task_id not in {row.get("activity_id") for row in red_a.json()["items"]}
 
 
 def test_info_capability_counts_are_scoped(client, world):
     admin = client.get("/api/v1/redteam/info/capabilities", headers=_h(world["admin"])).json()
     red_a = client.get("/api/v1/redteam/info/capabilities", headers=_h(world["red_a"])).json()
-    lonely = client.get("/api/v1/redteam/info/capabilities", headers=_h(world["lonely"])).json()
+    lonely = client.get("/api/v1/redteam/info/capabilities", headers=_h(world["lonely"]))
 
     assert admin["records_total"] >= 2
     assert red_a["records_total"] == 1
-    assert lonely["records_total"] == 0
+    assert lonely.status_code == 403
 
     records = client.get("/api/v1/redteam/info/records", headers=_h(world["red_a"])).json()
     assert records["total"] == 1
@@ -576,13 +588,10 @@ def test_member_assignment_is_audited(client, world, db):
 
 
 def _alembic_config(url: str):
-    from alembic.config import Config
+    """复用项目真实迁移入口的配置构造（UTF-8 读取 alembic.ini）。"""
+    from backend.db.migrate import build_alembic_config
 
-    repo_root = Path(__file__).resolve().parents[2]
-    cfg = Config(str(repo_root / "backend" / "alembic.ini"))
-    cfg.set_main_option("script_location", str(repo_root / "backend" / "alembic"))
-    cfg.set_main_option("sqlalchemy.url", url)
-    return cfg
+    return build_alembic_config(url)
 
 
 def test_migration_downgrade_and_replay(tmp_path, world, db):
@@ -623,7 +632,7 @@ def test_migration_downgrade_and_replay(tmp_path, world, db):
         }
         assert counts["roles"] == 4, counts
         assert counts["permissions"] == 44, counts
-        assert counts["role_permissions"] == 86, counts  # superadmin 44 + red 18 + blue 12 + observer 12
+        assert counts["role_permissions"] == 88, counts  # superadmin 44 + red 18 + blue 13 + observer 13
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert revision == "0024_auth_rbac_project_scope"
         # 旧用户数据与项目成员关系在回滚→重放后仍然只有一份

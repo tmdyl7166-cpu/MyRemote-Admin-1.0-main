@@ -342,15 +342,15 @@ GET /redteam/info/records → total=0
 | 文档 | 内容 | 生成方式 |
 |---|---|---|
 | `01_API_ARCHITECTURE.md` | 分层、24 个路由模块前缀、统一规范、三道鉴权、观测体系 | 手写 |
-| `02_API_INTERFACE_CATALOG.md` | 168 端点 / 26 模块，API-001 起编号 | **脚本**（`tmp_gen_api_docs.py` → `tmp_gen_api_docs_md.py`，读 `app.openapi()`） |
+| `02_API_INTERFACE_CATALOG.md` | **173** 端点 / 26 模块，API-001 起编号 | **脚本**（`scripts/audit/gen_api_inventory.py` → `scripts/audit/gen_api_docs.py`，读 `app.openapi()`） |
 | `03_PAGE_API_MAPPING.md` | 43 个有服务调用页面 + 12 个无调用页面 + 一致性核对 | 同上 |
-| `04_DATA_MODEL_AND_FIELD_DICTIONARY.md` | 44 张表分组、未建表清单、九态枚举、12 类信息目录、前端↔后端字段对照 | 手写 |
+| `04_DATA_MODEL_AND_FIELD_DICTIONARY.md` | **46** 张表分组、未建表清单、九态枚举、12 类信息目录、前端↔后端字段对照 | 手写（表/DDL 由 `scripts/audit/gen_database_schema_doc.py` 生成到 `DATABASE_SCHEMA.md`） |
 | `05_BUSINESS_FLOWS_AND_SEQUENCES.md` | 8 张 mermaid 时序图，未实现链路用灰底标"无接口" | 手写 |
 | `06_API_IMPLEMENTATION_STATUS_AND_GAPS.md` | 已实现 15 / PARTIAL 6 / 预留登记 + GAP-01～06 | 手写 |
 | `07_API_ACCEPTANCE_AND_INTEGRATION.md` | 验收前置、10 项模板、权限矩阵、联调顺序、交付四层 | 手写 |
 | `api_inventory_snapshot.json` | 盘点快照（routes / tables / service_funcs / pages） | 脚本 |
 
-一致性实测：**前端调用未注册接口 = 0**；服务层 31 条函数未被页面静态引用（清单见 06）。
+一致性实测（2026-12-25 复跑，0024 / 173 操作）：**前端调用未注册接口 = 0**；服务层 36 条函数未被页面静态引用（清单见 03 与 06）。
 
 ## 9.4 关键坑（可复现）
 
@@ -376,8 +376,8 @@ GET /redteam/info/records → total=0
 - 蓝方 8 个区域只有窗口，**没有任何蓝方业务表与接口**；`verification` 页的"不可判定（缺蓝方数据）"是真实结论，不是占位文案。
 - 载体中心不生成 HTML 文件、不发链接、不建 `carriers/carrier_visits/carrier_consents/test_sessions` 表；8 条载体接口只在 `06` 登记为预留，**未注册进 FastAPI**。
 - 预留接口未接入 CI 校验（生成脚本可复跑，但未加进流水线）。
-- `p5_*.log`、`tmp_gen_api_docs*.py`、`p5_api_inventory.json` 仍在仓库根目录，未清理、未纳入 `.gitignore`。
-- Git 仍未提交。
+- 2026-12-25 TASK-AUTH-001 批次已把三个生成脚本从仓库根迁到 `scripts/audit/`（`gen_api_inventory.py` / `gen_api_docs.py` / `gen_database_schema_doc.py`），中间文件改为 `docs/api/api_inventory_source.json`，根目录 `tmp_*`、`p6_*`、`p2e_*` 已清理；`p1_*` / `p3_*` / `p5_*` 运行日志仍留在根目录（被 `.gitignore` 的 `*.log` 忽略，作为历史证据保留）。
+- Git 仍未提交（按用户要求本轮不 commit / 不 push）。
 
 ## 9.7 浏览器验收截图（2026-12-25，真实 token）
 
@@ -401,3 +401,70 @@ GET /redteam/info/records → total=0
 | `observer-correlation-tab-20261225.png` | 观察方「红蓝关联」：缺蓝方数据时不可判定 |
 
 截图过程发现并修掉两个真实缺陷（见 9.4 第 4、5 条）：`/app-factory` 重复路由遮住新页面、后端未重启导致 I09 少 5 个字段位；修复后已重截 `carrier-*`、`redteam-software-library`、`info-capability-application`、`redteam-info-directory`。
+
+## 10. TASK-AUTH-001：四身份 RBAC + 项目级对象隔离（2026-12-25 第五批）
+
+### 10.1 目标与边界
+
+把 superadmin / redteam / blueteam / observer 四身份真正落到后端，启用 RBAC（`roles` / `permissions` / `user_roles` / 新增 `role_permissions` / `project_memberships`），并以项目为边界实现对象级隔离，修掉 `06` 里的 GAP-01。
+
+**本轮明确不碰**：前端 UI、蓝方业务、载体中心、靶场执行逻辑；不许删表/清库让迁移通过；不许删旧测试。
+
+### 10.2 数据库（迁移 0024，已在真实库执行）
+
+| 项 | 实测 |
+|---|---|
+| head | `0024_auth_rbac_project_scope`（down_revision `0023_info_capability`） |
+| 升级前备份 | `test_database.db.bak-20261225160702` |
+| 表数 | **46**（新增 `role_permissions`、`project_memberships`；`roles` 加 `code` + `scope`） |
+| 种子 | roles **4** / permissions **44** / role_permissions **88** / user_roles **2**（`dev-admin`、`yeling` → superadmin）/ project_memberships **0** |
+| 兼容 | 只把 `is_superuser=1` 映射为 superadmin，不给 operator/observer 建任何成员关系（不伪造数据） |
+| 回滚 | 副本库实测 `0024 → 0023`：两张表消失、`users` 行保留；再 `upgrade` 恢复且不重复（4/44/88） |
+
+### 10.3 权限矩阵（`backend/core/rbac_catalog.py` 为唯一事实源）
+
+| 角色 | scope | 权限数 | 说明 |
+|---|---|---|---|
+| superadmin | GLOBAL | 44 | 全部权限码 |
+| redteam | PROJECT | 18 | 含 `execution.run`、设备与信息能力写 |
+| blueteam | PROJECT | 13 | 只读任务/执行 + 蓝方读 |
+| observer | PROJECT | 13 | **无任何 `.write`**、无 `execution.run`、无 `task.create/update/approve` |
+
+旧 `role='admin'`（非 superuser）走 `LEGACY_ADMIN_PERMISSIONS` 兼容：保留管理范围，但**不含** `user.manage` / `role.*` / `permission.manage` / `project.create` / `project.manage_members`。
+
+### 10.4 隔离口径（三层）
+
+1. **中间件**（`backend/main.py`）：观察方写方法一律 403（登录/改密除外）；`RBAC_WRITE_PREFIXES` 之外不动。
+2. **权限码**：每个端点在 `authz.require(code, campaign_id)` 处判权，无成员关系 → 列表 **403**（不是空数组）；有成员但缺权限 → 403。
+3. **对象级**：按业务编号或 UUID 解析对象 → 不属于授权范围统一 **404 `对象不存在或无权访问`**（两种标识 detail 相同，防枚举）；SQL 阶段用 `scope_query` 过滤，不靠取回后再筛。
+
+### 10.5 测试（真实执行）
+
+| 项 | 结果 |
+|---|---|
+| 专项 `backend\tests\test_authz_rbac_isolation.py` | **28 passed**（约 76s） |
+| 后端全量 `pytest backend\tests -q` | **360 passed / 352.97s / exit 0**（较 332 基线 +28） |
+| 监控自测 `development-monitor` | **48 passed / 8.92s**（含验收矩阵解析） |
+| 迁移回滚重放 | 专项用例内实测（副本库，不动真实库） |
+
+覆盖要点：超管全局、红/蓝/观察按项目读、双身份按项目生效、跨项目读/写 404、`environment_id` 篡改 422/404、传别人 `project_id` 不扩大、无成员 403、observer 五种写 403、普通成员调 `/admin/members` 403、分配 superadmin 422、停用成员立即失效、分配幂等与物理删除、`/admin/roles` 矩阵断言、靶场总览/台账/信息能力计数不泄漏、越权与成员变更留审计。
+
+### 10.6 接口与启动实测
+
+- OpenAPI：**145 paths / 173 operations / 0 重复**；admin 前缀 14 ops（新增 `GET /admin/roles`、`GET|POST /admin/members`、`PATCH|DELETE /admin/members/{id}`）。
+- 启动自检日志：`[startup] database schema revision verified: 0024_auth_rbac_project_scope`；快照 `discovered=173 / inserted=5 / updated=7 / active=173`。
+
+### 10.7 四段状态（口径见验收矩阵第 5 节）
+
+| 能力 | CODE_ONLY | CONFIGURED | TESTED | PRODUCTION_ACCEPTED |
+|---|---|---|---|---|
+| 四身份 + RBAC 表与矩阵 | 已 | 已（真实库 0024 + 种子） | 已（28 专项 + 全量 360） | **未做**（真实项目成员仍为 0 行） |
+| 项目级对象隔离 | 已 | 已 | 已 | **未做** |
+| 管理员成员/角色管理 API | 已 | 已 | 已 | **未做**（前端无入口，按本轮边界不改前端） |
+
+### 10.8 遗留（需拍板，不在本轮自行决定）
+
+1. `/analysis` `/crawler` `/content` `/egress` `/laboratories` 的表没有 `project_id`，当前仍按全局可见，未做项目隔离。
+2. `/developer-center` 的调用/审计**计数**是否按项目过滤未定。
+3. 旧 `operator` / `observer` 账号（`yeling-view`、`yeling-user`、`dev-observer`）严格模式下看不到任何项目数据；是否为其补真实成员关系涉及写业务数据，待确认。
+4. 前端缺"项目成员/角色"管理界面。

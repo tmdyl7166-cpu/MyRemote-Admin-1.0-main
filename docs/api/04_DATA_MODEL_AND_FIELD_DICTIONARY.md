@@ -1,13 +1,12 @@
 # 04 · 数据模型与字段字典
 
-> 数据事实：`test_database.db` 44 张表（Alembic 版本 `0023_info_capability`）。表清单与行数由 `tmp_gen_api_docs.py` 只读采集，快照在 `api_inventory_snapshot.json`。
-> 逐列 DDL 见 `docs/architecture/DATABASE_SCHEMA.md`；本文回答**对象之间的关系、状态枚举和对外字段口径**，避免同一字段在文档里出现两套定义。
+> 数据事实：`test_database.db` 46 张表（Alembic 版本 `0024_auth_rbac_project_scope`），2026-12-25 实测。表清单与逐列 DDL 由 `scripts/audit/gen_database_schema_doc.py` 从真实库重新生成到 `docs/architecture/DATABASE_SCHEMA.md`；本文回答**对象之间的关系、状态枚举和对外字段口径**，避免同一字段在文档里出现两套定义。
 
 ## 1. 核心业务对象与表
 
 | 业务对象 | 主要表 | 现状 | 说明 |
 | --- | --- | --- | --- |
-| 用户与权限 | `users`(5)、`roles`(0)、`user_roles`(0)、`permissions`(0) | 部分 | 实际鉴权靠 `users.is_superuser` / `users.role`；RBAC 三表已建但**未启用** |
+| 用户与权限 | `users`(5)、`roles`(4)、`user_roles`(2)、`permissions`(44)、`role_permissions`(88)、`project_memberships`(0) | 已启用（0024） | RBAC 四表已有关联；项目级身份靠 `project_memberships`；旧 `users.role/permissions/is_superuser` 仅兼容保留，见 1.1 |
 | 项目 | `test_campaigns`(1) | 真实 | `campaign_id`、`name`、`scope`(JSON：targets/allowed_tests) |
 | 环境 | `test_environments`(1)、`environment_targets`(4)、`environment_checks`(7) | 真实 | 环境与目标、连通检查 |
 | 任务 | `test_tasks`(3)、`task_steps`(8)、`task_executions`(2)、`task_events`(29)、`task_approvals`(4) | 真实 | 任务 → 步骤 → 执行 → 事件；审批独立成表 |
@@ -23,10 +22,39 @@
 | 远程靶场 | `range_targets`(2)、`range_checks`(2) | 真实 | 目标登记、四阶段连通检查（DNS/TCP/TLS/HTTP） |
 | 证据 | `evidence_records`(4)、`network_evidence`(0) | 真实 | 证据元数据 + 哈希；`network_evidence` 已建未用 |
 | 报告 | `reports`(1) | 真实 | 每次测试一份报告，独立追加 |
-| 事件与审计 | `audit_log`(10)、`api_calls`(1459)、`api_endpoints`(168)、`platform_limits`(1) | 真实 | 审计、调用观测、接口快照、平台开关 |
-| 迁移 | `alembic_version`(1) | 真实 | 当前 `0023_info_capability` |
+| 事件与审计 | `audit_log`(11)、`api_calls`(1832)、`api_endpoints`(173)、`platform_limits`(1) | 真实 | 审计（含 `authz.denied` 越权拒绝、`member.*` 成员分配）、调用观测、接口快照、平台开关 |
+| 迁移 | `alembic_version`(1) | 真实 | 当前 `0024_auth_rbac_project_scope` |
 
 **尚未建表的业务**（文档必须写清，不能当成已有数据）：蓝方八类业务 `defense_assets / defense_sources / defense_alerts / defense_incidents / defense_rules / defense_responses`，测试载体 `carriers / carrier_visits / carrier_consents / test_sessions`，执行节点 `execution_nodes`，远程采集 `range_collections`。
+
+### 1.1 身份 / 角色 / 权限 / 项目成员（0024）
+
+四张表的关系（缺一条 RBAC 就不成立）：
+
+```
+users ──< user_roles >── roles ──< role_permissions >── permissions
+  └──< project_memberships >── roles（只允许 scope='PROJECT'）
+        │
+        └── campaign_id → test_campaigns.id
+```
+
+| 表 | 关键列 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| `roles` | `id` / `code`(unique) / `name` / `description` / `scope` / `is_system_role` | `code` 唯一索引 | `code` ∈ `superadmin`/`redteam`/`blueteam`/`observer`；`scope` ∈ `GLOBAL`/`PROJECT` |
+| `permissions` | `id` / `name` / `codename`(unique) / `description` | `codename` 唯一 | 44 条，权限码即 `codename`（`task.read`、`role.assign`…） |
+| `role_permissions` | `role_id` → `roles.id` / `permission_id` → `permissions.id` / `granted_at` | 复合主键 `(role_id, permission_id)` | 角色→权限唯一事实源；种子来自 `backend/core/rbac_catalog.py` |
+| `user_roles` | `user_id` → `users.id` / `role_id` → `roles.id` / `assigned_at` | 复合主键 `(user_id, role_id)` | 全局角色；现库 2 行 = `dev-admin`、`yeling` → `superadmin`（迁移由 `is_superuser=1` 映射） |
+| `project_memberships` | `id` / `campaign_id` → `test_campaigns.id` / `user_id` → `users.id` / `role_id` → `roles.id` / `is_active` / `assigned_by` → `users.id` / `created_at` / `updated_at` | `uq_project_membership (campaign_id, user_id, role_id)`；三个索引 | 项目级角色（红/蓝/观察）；`is_active=0` 立即失去该项目访问；同一个用户在同一项目可以有多个不同角色，但不能重复同一角色 |
+
+**鉴权口径（对外必须一致）**
+
+| 判断 | 依据 |
+| --- | --- |
+| 是否超级管理员 | `users.is_superuser=1`（等价于全局 `superadmin` 角色），可跨项目 |
+| 某项目有什么身份 | `project_memberships` 中该 `campaign_id` 且 `is_active=1` 的 `role_id` |
+| 有没有某权限 | 角色 → `role_permissions` → `permissions.codename`，**并同时要求项目成员关系有效** |
+| 未归属项目的数据（`project_id IS NULL`） | 仅超级管理员可见（如未归属的靶场目标、信息记录） |
+| 旧字段 | `users.role`（`admin`/`operator`/`observer`）与 `users.permissions` 不再是授权来源，只保留兼容读与中间件前缀判断 |
 
 ## 2. 关键状态枚举
 
@@ -57,6 +85,9 @@
 | 载体四组状态 | 载体 / 链接 / 授权 / 测试会话，各自独立 5 态 | `frontend/src/config/carrier.ts`（**前端结构，无后端表**） |
 | 能力状态 | `available` / `planned` | `capability_catalog.status` |
 | 工具状态 | `installed` / `not_installed` | `attack_tools.status` |
+| 角色作用域 | `GLOBAL`（仅 superadmin）/ `PROJECT`（红/蓝/观察） | `roles.scope` |
+| 项目成员状态 | `is_active=1` 有效 / `0` 已停用（立即失去该项目访问） | `project_memberships.is_active` |
+| 审计结果 | `success` / `failure` | `audit_log.result`（越权拒绝为 `failure` + `action='authz.denied'`） |
 
 ## 3. 12 类信息目录（I01–I12）
 
@@ -112,7 +143,8 @@
 
 ## 6. 数据纪律
 
-1. 新增业务对象先核对 44 张表能否复用；不能复用再建表，且必须写 Alembic 迁移 + 更新 `DATABASE_SCHEMA.md` + 更新本文第 1 节。
+1. 新增业务对象先核对 46 张表能否复用；不能复用再建表，且必须写 Alembic 迁移 + 更新 `DATABASE_SCHEMA.md` + 更新本文第 1 节。
 2. 任何"设计中的对象"（载体、蓝方八类、执行节点）**不得**提前写进本文第 1 节的"主要表"列，只能写在"尚未建表"。
 3. 高敏类别（I01/I02/I03/I04）的示例数据只允许 `SAMPLE` 或 `REDACTED`；凭据类只允许字段名与掩码，禁止任何真实密钥、Token、私钥。
 4. 行数是验收时点快照，会随测试变化；引用时必须带时点。
+5. 新增权限码只能加在 `backend/core/rbac_catalog.py`（唯一事实源），再走幂等种子迁移落到 `permissions` / `role_permissions`；禁止在路由里硬编码角色名或模块名做判断。

@@ -1,7 +1,7 @@
 # 06 · API 实现状态与差距清单
 
 > 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
-> 时点：2026-12-25，`0023_info_capability`，44 表 / 168 操作 / 142 路径。
+> 时点：2026-12-25（0024 之后），`0024_auth_rbac_project_scope`，46 表 / 173 操作 / 145 路径。
 
 ## 1. 当前一致性核对（代码生成，可直接复现）
 
@@ -10,8 +10,8 @@
 | 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
 | 页面有服务调用 | 43 / 55 个页面 | 其余 12 个是纯结构预览或静态说明页 |
 | 后端注册但服务层未静态引用 | 31 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
-| OpenAPI 路径 / 操作 | 142 / 168 | 启动快照 `api_endpoints` 168 行 |
-| 真实调用记录 | `api_calls` 1459 行 | 证明"被调用过"，不证明业务完成 |
+| OpenAPI 路径 / 操作 | 145 / 173 | 启动快照 `api_endpoints` 173 行（0024 新增 5 个管理员 RBAC 端点） |
+| 真实调用记录 | `api_calls` 1832 行 | 证明"被调用过"，不证明业务完成 |
 
 ## 2. 31 条服务层未引用接口的分类
 
@@ -116,16 +116,48 @@
 
 | 编号 | 问题 | 影响 | 处理建议 |
 | --- | --- | --- | --- |
-| GAP-01 | `/platform/*`、`/redteam/activity-ledger`、`/range/*`、`/redteam/info/*` 只按登录过滤，**无对象级隔离** | 任一登录用户可读全部项目/目标 | 在查询层加 `project_id` 归属过滤 + 测试用例 |
+| GAP-01 | ~~`/platform/*`、`/redteam/activity-ledger`、`/range/*`、`/redteam/info/*` 只按登录过滤，**无对象级隔离**~~ | ~~任一登录用户可读全部项目/目标~~ | **已修复（0024 / TASK-AUTH-001，2026-12-25）**：`backend/core/authz.py` 统一鉴权 + 上述四组接口全部改成 SQL 阶段项目过滤 + 详情统一 404；证据见 `test_authz_rbac_isolation.py`（28 条）与完整回归 360 passed。**状态：TESTED（本机）**；生产环境验收未做 |
 | GAP-02 | `POST /range/authorize` 只读、不写审批 | 授权判定结果无法作为审批凭据 | 明确"判定 ≠ 审批"，需要审批时走 `task_approvals` |
-| GAP-03 | `roles/user_roles/permissions` 三表未启用 | 权限模型与表结构不一致，容易误判 | 要么启用 RBAC，要么在文档与页面标注"未启用" |
+| GAP-03 | ~~`roles/user_roles/permissions` 三表未启用~~ | ~~权限模型与表结构不一致，容易误判~~ | **已修复（0024，2026-12-25）**：补 `role_permissions`（88 条关联）与 `project_memberships`，`roles` 增 `code/scope`；四身份走 RBAC，旧 `users.role/permissions` 仅兼容。**状态：TESTED（本机，含迁移回滚重放）**；现库 `project_memberships` 仍 0 行——真实账号的项目角色尚未分配，属人工授权动作，不是代码缺口 |
 | GAP-04 | 观察方页面在蓝方无数据时仍需明确"不可判定" | 易被读成"未检测" | 页面强制文案 + 关联页禁止出现"已检测"（已有测试） |
 | GAP-05 | `/blueteam/sources` 导航指向 `/blueteam/logs`（复用真实日志状态页） | 路由与区域键不一致，易误解 | 保持复用，但页面标题明确"数据源与日志（真实接入状态）" |
 | GAP-06 | 38 个接口的参数化调用静态匹配脆弱 | 文档覆盖率统计会波动 | 生成脚本已归一化；新增 service 请用 `encodeURIComponent` 模板写法 |
 | GAP-07 | 前端路由曾出现同路径重复声明（`/app-factory` 同时指向旧 `TestApplicationFactoryPage` 与新 `CarrierCenterPage`），React Router 取先声明者 | 页面看起来"改了但没生效"，验收会被假象误导 | **已于 2026-12-25 修掉**（删除旧路由与 lazy import）；新增路由后必须扫重复 path，浏览器逐页截图确认 heading 与内容一致 |
 | GAP-08 | 后端改代码后未重启就验收 | 接口仍返回旧结构（I09 少 5 个字段位、页面显示"后端没有返回平台档案"） | 截图/验收前必须重启 uvicorn 并先 `curl` 关键接口核对字段数 |
 
-## 8. 完成度纪律
+## 8. 项目级隔离逐接口状态（0024 / TASK-AUTH-001 实测）
+
+> 分级：**TESTED** = 有自动化用例覆盖并通过；**CODE_ONLY** = 代码已改但没有专项用例；**BY_DESIGN** = 全局数据，本来就不该按项目过滤；**OPEN** = 仍是缺口。
+
+| 前缀（操作数） | 隔离方式 | 状态 | 证据 |
+| --- | --- | --- | --- |
+| `/projects`(8) | `scope_query` + `ensure_project` + 授权读写按 `project.update/read` | TESTED | `test_redteam_reads_own_project_only`、`test_cross_project_write_is_404` |
+| `/tasks`(21) | 列表 SQL 过滤；详情/子资源经 `ensure_task_access`；写端点按 `task.update/approve/execution.run` | TESTED | `test_cross_project_task_read_is_404`、`test_same_user_different_role_per_project` |
+| `/environments`(14) | 列表 SQL 过滤；`ensure_environment_access`；凭据挂载校验父子同项目 | TESTED | `test_task_ref_tampering_on_relation_fields`、完整回归 |
+| `/credentials`(7) | 列表 SQL 过滤；`ensure_credential_access`；写按 `credential.manage` | TESTED | `test_cross_project_range_and_credentials_is_404` |
+| `/reports`(3) | `project_id IN scope OR task_id IN (scope 内任务)`；详情/下载 404 | TESTED | `test_report_and_evidence_lists_are_scoped` |
+| `/evidence`(4) | 经 `task_id → test_tasks.campaign_id` 过滤；无归属仅超管 | TESTED | 同上 |
+| `/events`(2) | `campaign_id IN scope OR task_id IN (scope)` | TESTED | `test_campaign_id_filter_cannot_widen_scope` |
+| `/range`(10) | 目标列表 SQL 过滤 + `total` 同条件；总览/观察摘要按 `campaign_ids`；写 `range.manage` | TESTED | `test_range_overview_counts_are_scoped` |
+| `/redteam`(19) | 设备按 环境→项目 过滤；设备详情/授权/任务走 `ensure_device_access`；`/events` 按设备集合；`/activity-ledger` 按 `campaign_ids` | TESTED | `test_activity_ledger_is_scoped`、`test_observer_can_read_authorized_scope` |
+| `/redteam/info`(3) | 记录与统计按 `project_id IN scope`；`project_id IS NULL` 不对普通用户计数 | TESTED | `test_info_capability_counts_are_scoped` |
+| `/platform`(4) | 目录登录可读，但 `rows`/行数仅全局管理员；审批策略预览带 `project_id` 时先校验 | CODE_ONLY | 仅回归通过，无专项用例 |
+| `/admin`(14) | `dashboard/system/limits` 保持旧 admin 口径（全局计数）；`members/roles` 仅超管，分配 scope 校验 + 审计 | TESTED | `test_member_cannot_assign_roles_or_escalate`、`test_assign_and_remove_member_real_flow` |
+| `/auth`(4)、`/health`、`/status` | 与项目无关 | BY_DESIGN | — |
+| `/capabilities`(4)、`/scenarios`(5)、`/tools`(9)、`/attack-tools`(3) | 全局能力/场景/工具目录 | BY_DESIGN | 目录不含项目业务数据 |
+| `/analysis`(6)、`/crawler`(6)、`/content`(6)、`/egress`(8) | 只有 `created_by`，**没有** `project_id` 列，列表当前不做项目过滤 | **OPEN** | 属历史"按创建者"模型；见第 9 节遗留 |
+| `/laboratories`(3) | 通过 `environment_id → test_environments.project_id` 可归属，但本轮未接 `ensure_*` | **OPEN** | 同上 |
+| `/developer-center`(7) | 调用/审计计数仍全局 | **OPEN**（口径未定） | 见第 9 节遗留 |
+| `/operation-modes`(3) | 全局模式配置 | BY_DESIGN | 只有 1 份全局配置 |
+
+## 9. 遗留（本轮未做，必须写明）
+
+1. `/analysis`、`/crawler`、`/content`、`/egress`、`/laboratories` 仍是"按创建者/无隔离"的历史模型，表里没有 `project_id`。要真正项目化必须先加列+迁移，属于新一批工作。
+2. `/developer-center` 的调用计数、审计计数是否按项目过滤，涉及产品口径（运维观测 vs 项目数据），未拍板前保持全局，仅超管/旧 admin 可看。
+3. 现库 `project_memberships` 为 0 行：`yeling-view`、`yeling-user`、`dev-observer` 这些旧账号在严格模式下看不到任何项目数据，需要管理员在 `/admin/members` 显式分配（这是有意的安全默认，不是缺陷）。
+4. 前端尚无"项目成员/角色"管理界面（本轮范围禁止改前端），只能用 API 分配。
+
+## 10. 完成度纪律
 
 1. 完成度只能来自 `docs/status/FEATURE_ACCEPTANCE_MATRIX.md`；本文只描述 API 维度状态。
 2. 单元测试通过 ≠ 接口可用；接口可用 ≠ 业务完成；业务完成 ≠ 生产验收。

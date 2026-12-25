@@ -18,8 +18,9 @@
 ```powershell
 cd D:\D\MyRemote-Admin-1.0-main
 $env:PYTHONPATH="."
-.\backend\venv\Scripts\python.exe tmp_gen_api_docs.py       # 采路由/表/服务/页面 → p5_api_inventory.json
-.\backend\venv\Scripts\python.exe tmp_gen_api_docs_md.py    # 生成 02 / 03 + 快照
+.\backend\venv\Scripts\python.exe scripts/audit/gen_api_inventory.py       # 采路由/表/服务/页面 → docs/api/api_inventory_snapshot.json
+.\backend\venv\Scripts\python.exe scripts/audit/gen_api_docs.py            # 生成 02 / 03 + 快照
+.\backend\venv\Scripts\python.exe scripts/audit/gen_database_schema_doc.py # 重生成 docs/architecture/DATABASE_SCHEMA.md（读真实库 PRAGMA）
 ```
 
 生成脚本的两条硬规则：

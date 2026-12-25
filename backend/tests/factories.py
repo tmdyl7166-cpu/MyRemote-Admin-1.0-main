@@ -204,6 +204,27 @@ def make_runner_context(
     )
 
 
+def grant_membership(db: Session, project: TestCampaigns, user, role_code: str, *, is_active: bool = True):
+    """给用户分配项目角色（真实写 project_memberships，走迁移 0024 的种子角色）。"""
+    from sqlalchemy import select
+
+    from backend.db.models import ProjectMemberships, Roles
+
+    role = db.scalar(select(Roles).where(Roles.code == role_code))
+    assert role is not None, f"角色种子缺失：{role_code}"
+    membership = ProjectMemberships(
+        id=str(uuid.uuid4()),
+        campaign_id=project.id,
+        user_id=user.id,
+        role_id=role.id,
+        is_active=is_active,
+    )
+    db.add(membership)
+    db.commit()
+    db.refresh(membership)
+    return membership
+
+
 def get_scenario(db: Session, scenario_id: str) -> AttackScenarios:
     scenario = db.query(AttackScenarios).filter(AttackScenarios.scenario_id == scenario_id).first()
     assert scenario is not None, f"种子场景缺失: {scenario_id}"

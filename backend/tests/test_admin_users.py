@@ -10,7 +10,8 @@
 - 不能把自己降级或停用（409）。
 """
 
-from backend.tests.factories import auth_headers
+from backend.db.models import Users
+from backend.tests.factories import auth_headers, grant_membership, make_project
 
 
 def test_superuser_creates_admin_with_display_name_and_can_login(client, superuser):
@@ -42,7 +43,7 @@ def test_superuser_creates_admin_with_display_name_and_can_login(client, superus
     assert me.json()["is_superuser"] is True
 
 
-def test_observer_account_is_read_only(client, superuser):
+def test_observer_account_is_read_only(client, db, superuser):
     created = client.post(
         "/api/v1/admin/users",
         json={
@@ -61,6 +62,11 @@ def test_observer_account_is_read_only(client, superuser):
     assert login.status_code == 200
     token = login.json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
+
+    # TASK-AUTH-001：项目读权限来自显式成员分配（管理员分配项目 A 的 observer）
+    project = make_project(db, superuser)
+    viewer = db.query(Users).filter(Users.username == "night-viewer").one()
+    grant_membership(db, project, viewer, "observer")
 
     # 读：允许
     assert client.get("/api/v1/projects", headers=headers).status_code == 200

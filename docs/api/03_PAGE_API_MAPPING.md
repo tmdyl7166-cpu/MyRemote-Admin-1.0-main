@@ -2,12 +2,12 @@
 
 > 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。
 > 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。
-> 页面（有服务调用）43 个；被前端引用的接口 120 个；后端注册 167 个。
+> 页面（有服务调用）43 个；被前端引用的接口 120 个；后端注册 173 个操作（归一化后 172 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
 
 ## 一致性核对
 
 - 前端调用了但后端没有注册：**0 个**
-- 后端注册但前端服务层没有引用：**31 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
+- 后端注册但前端服务层没有引用：**36 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
 
 ## 页面映射
 
@@ -441,5 +441,5 @@
 | OptimizationCenterPage | 无 services 调用（结构预览 / 静态说明） |
 | RangeNodesPage | 无 services 调用（结构预览 / 静态说明） |
 | SettingsPage | 无 services 调用（结构预览 / 静态说明） |
-| ~~TestApplicationFactoryPage~~ | **已下线**：旧 `/app-factory` 页面不再注册路由（2026-12-25 删除重复路由），该路径现由 `CarrierCenterPage` 承接；文件仍留在 `src/pages/` 但无引用，属待清理死代码 |
+| TestApplicationFactoryPage | 无 services 调用（结构预览 / 静态说明） |
 | VulnerabilityAnalysisPage | 无 services 调用（结构预览 / 静态说明） |

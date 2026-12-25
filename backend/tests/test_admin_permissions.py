@@ -11,17 +11,22 @@ import uuid
 
 from backend.tests.factories import (
     auth_headers,
+    grant_membership,
     make_environment,
     make_project,
     make_target,
 )
 
 
-def test_observer_cannot_write_but_can_read(client, operator):
+def test_observer_cannot_write_but_can_read(client, db, superuser, operator):
+    # TASK-AUTH-001：读权限来自项目成员关系，不再来自"登录即可读"
+    project = make_project(db, superuser)
+    grant_membership(db, project, operator, "observer")
     headers = auth_headers(operator)
 
     listed = client.get("/api/v1/projects", headers=headers)
-    assert listed.status_code == 200
+    assert listed.status_code == 200, listed.text
+    assert project.campaign_id in {p["campaign_id"] for p in listed.json()}
 
     created = client.post(
         "/api/v1/projects",
@@ -29,7 +34,8 @@ def test_observer_cannot_write_but_can_read(client, operator):
         headers=headers,
     )
     assert created.status_code == 403, created.text
-    assert "观察用户" in created.json()["detail"]
+    # TASK-AUTH-001：中间件文案改为"观察方仅有查看权限"（角色语义已由 RBAC 承接）
+    assert "观察方" in created.json()["detail"]
 
     cred = client.post(
         "/api/v1/credentials",

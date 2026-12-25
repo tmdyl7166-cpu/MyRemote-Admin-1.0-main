@@ -107,7 +107,8 @@ def test_full_task_lifecycle_and_evidence_verification(client, superuser, operat
     assert task["policy"]["requires_approval"] is True
 
     forbidden = client.get(f"/api/v1/tasks/{task_ref}", headers=auth_headers(operator))
-    assert forbidden.status_code == 403
+    # TASK-AUTH-001：对象级越权统一回 404（不区分"不存在"与"无权"，避免枚举探测）
+    assert forbidden.status_code == 404
 
     submitted = client.post(f"/api/v1/tasks/{task_ref}/submit", json={"comment": "提交审批"}, headers=admin)
     assert submitted.status_code == 200, submitted.text

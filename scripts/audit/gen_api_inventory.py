@@ -1,18 +1,23 @@
-"""生成 docs/api 所需真实数据：路由清单、表清单、前端服务→接口、页面→服务。
+r"""生成 docs/api 所需真实数据：路由清单、表清单、前端服务→接口、页面→服务。
 
 只读：不写数据库、不改配置。
-用法：$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe tmp_gen_api_docs.py
+用法（仓库根目录执行）：$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe scripts\audit\gen_api_inventory.py
+输出：docs/api/api_inventory_snapshot.json（供 scripts/audit/gen_api_docs.py 使用）
 """
 from __future__ import annotations
 
 import json
 import re
 import sqlite3
+import sys
 from pathlib import Path
 
-from backend.main import app
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parent
+from backend.main import app  # noqa: E402
+
 FRONT = ROOT / "frontend" / "src"
 DB = ROOT / "test_database.db"
 
@@ -112,7 +117,8 @@ payload = {
     "service_funcs": service_funcs,
     "pages": pages,
 }
-out = ROOT / "p5_api_inventory.json"
+out = ROOT / "docs" / "api" / "api_inventory_snapshot.json"
+out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 print(f"routes={len(routes)} openapi_paths={openapi_paths} operations={operation_count} tables={len(tables)} pages={len(pages)}")
 print(f"written {out}")

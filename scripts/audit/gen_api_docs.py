@@ -1,6 +1,7 @@
-"""从 p5_api_inventory.json 生成 docs/api 的两份"由代码推导"的文档。
+r"""从 docs/api/api_inventory_snapshot.json 生成 docs/api 的两份"由代码推导"的文档（02 / 03 + 快照）。
 
-只读 JSON，不碰数据库与配置。
+只读 JSON，不碰数据库与配置。用法（仓库根目录执行）：
+$env:PYTHONPATH="."; .\backend\venv\Scripts\python.exe scripts\audit\gen_api_inventory.py; .\backend\venv\Scripts\python.exe scripts\audit\gen_api_docs.py
 """
 from __future__ import annotations
 
@@ -8,11 +9,11 @@ import json
 from collections import Counter, OrderedDict
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs" / "api"
 DOCS.mkdir(parents=True, exist_ok=True)
 
-data = json.loads((ROOT / "p5_api_inventory.json").read_text(encoding="utf-8"))
+data = json.loads((DOCS / "api_inventory_snapshot.json").read_text(encoding="utf-8"))
 routes = data["routes"]
 tables = data["tables"]
 pages = data["pages"]
@@ -71,7 +72,7 @@ for module in sorted({item["module"] for item in numbered}, key=lambda m: (-len(
 lines = [
     "# 02 · API 接口完整目录（由代码生成）",
     "",
-    "> 生成脚本：`tmp_gen_api_docs.py`（读取 `app.openapi()` 与 SQLite 只读连接）。",
+    "> 生成脚本：`scripts/audit/gen_api_inventory.py` → `scripts/audit/gen_api_docs.py`（读取 `app.openapi()` 与 SQLite 只读连接）。",
     f"> 生成时点：{__import__('datetime').datetime.now().strftime('%Y-%m-%d %H:%M')}；"
     f"OpenAPI 路径 {data['openapi_paths']} 条、操作 {data['operation_count']} 条；数据库 {data['table_count']} 张表。",
     "",
@@ -80,7 +81,7 @@ lines = [
     "- 本文件只收录**启动时真实注册**的接口，`/openapi.json` 里没有的路径不会出现在这里。",
     "- 「认证」列：`需要` 表示 OpenAPI 里声明了 security；`无` 表示该接口不声明 security（多数是 health / status / 登录）。",
     "- 预留接口（页面已设计、后端未实现）不在本文件，统一登记在 `06_API_IMPLEMENTATION_STATUS_AND_GAPS.md`。",
-    "- 改完接口请重跑：`$env:PYTHONPATH=\".\"; .\\backend\\venv\\Scripts\\python.exe tmp_gen_api_docs.py`，再重跑本文件生成脚本。",
+    "- 改完接口请重跑：`$env:PYTHONPATH=\".\"; .\\backend\\venv\\Scripts\\python.exe scripts\\audit\\gen_api_inventory.py`，再跑 `scripts\\audit\\gen_api_docs.py` 重写本文件。",
     "",
     "## 模块分布",
     "",
@@ -139,7 +140,7 @@ map_lines = [
     "",
     "> 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。",
     "> 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。",
-    f"> 页面（有服务调用）{len(pages)} 个；被前端引用的接口 {len(used_by_pages)} 个；后端注册 {len(route_keys)} 个。",
+    f"> 页面（有服务调用）{len(pages)} 个；被前端引用的接口 {len(used_by_pages)} 个；后端注册 {len(routes)} 个操作（归一化后 {len(route_keys)} 个键，`/health` 与 `/api/v1/health` 归一为同一键）。",
     "",
     "## 一致性核对",
     "",

@@ -55,9 +55,9 @@ def test_operator_cannot_access_others_project_or_create(client, superuser, oper
     project = _create_project(client, admin)
 
     # 普通用户看不到他人项目，也不能读取或修改
+    # TASK-AUTH-001：没有项目成员关系的账号不再拥有项目列表读权限（旧模型是"所有登录用户可读"）
     listed = client.get("/api/v1/projects", headers=op)
-    assert listed.status_code == 200
-    assert all(p["id"] != project["id"] for p in listed.json())
+    assert listed.status_code == 403, listed.text
 
     assert client.get(f"/api/v1/projects/{project['id']}", headers=op).status_code in (403, 404)
     assert client.put(f"/api/v1/projects/{project['id']}", json={"name": "越权"}, headers=op).status_code in (403, 404)
