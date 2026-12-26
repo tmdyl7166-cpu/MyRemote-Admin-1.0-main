@@ -86,7 +86,7 @@ export default function SettingsPage() {
         description="当前系统名称、默认语言与会话超时由前端构建配置与后端环境变量决定，无法在此页动态修改。"
       />
       <Space wrap size={12}>
-        <Tag icon={<SettingOutlined />}>系统名称：夜灵 AI 全球攻防</Tag>
+        <Tag icon={<SettingOutlined />}>系统名称：Local AI Development &amp; Research Platform（本地 AI 开发与专业研究平台）</Tag>
         <Tag>默认语言：右上角切换</Tag>
         <Tag>令牌有效期：由后端 ACCESS_TOKEN_EXPIRE_MINUTES 决定</Tag>
       </Space>
@@ -115,8 +115,8 @@ export default function SettingsPage() {
         <KvGrid
           items={[
             { label: 'UDA-Manager（既有系统）', value: <Tag color="blue">独立子系统 · 不修改不接管</Tag> },
-            { label: 'AI Red Team 管理端（本系统）', value: <Tag color="green">Vite + React + TypeScript + Ant Design</Tag> },
-            { label: 'AI Red Team 后端 API', value: backend.connected ? <Tag color="green">已连接</Tag> : <Tag color="gold">未连接</Tag> },
+            { label: '平台管理端（本系统）', value: <Tag color="green">Vite + React + TypeScript + Ant Design</Tag> },
+            { label: '平台后端 API', value: backend.connected ? <Tag color="green">已连接</Tag> : <Tag color="gold">未连接</Tag> },
             { label: 'AI 引擎（可选）', value: <Tag>可选 AI 能力未启用</Tag> },
             { label: 'Policy Engine', value: <Tag color="green">已接入后端（强制策略检查）</Tag> },
             { label: '执行节点', value: <Tag>尚未接入执行节点</Tag> },
@@ -125,7 +125,7 @@ export default function SettingsPage() {
       </PanelCard>
       <PanelCard title="架构约束说明" hint={<Tag>约束</Tag>}>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 2, fontSize: 13 }}>
-          <li><ThunderboltOutlined /> AI Red Team 为独立安全测试平台，与 UDA-Manager 完全解耦，不修改、不接管 UDA-Manager 的任何代码与数据。</li>
+          <li><ThunderboltOutlined /> Local AI Development &amp; Research Platform 为本地 AI 开发与专业研究平台，与 UDA-Manager 完全解耦，不修改、不接管 UDA-Manager 的任何代码与数据；安全研究能力作为平台专业研究领域之一保留，并继续受项目授权、权限、工具策略与审批约束。</li>
           <li><ApiOutlined /> AI 引擎属于可选增强组件，关闭或不可用时系统核心功能保持可用，不得成为启动依赖。</li>
           <li><SafetyCertificateOutlined /> 所有高风险操作必须经过 Policy Engine 与人工审批；AI 不得绕过策略自动执行。</li>
           <li><FolderOpenOutlined /> 原始证据只读保存，测试结论必须由证据支撑，检测（DETECTED）与拦截（BLOCKED）严格区分。</li>

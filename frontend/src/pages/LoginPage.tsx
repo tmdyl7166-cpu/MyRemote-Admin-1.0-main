@@ -3,13 +3,14 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { Alert, App, Button, Checkbox, Form, Input, Space, Tag, Typography } from 'antd'
 import {
   ApiOutlined,
-  AuditOutlined,
-  BugOutlined,
+  AppstoreOutlined,
+  DatabaseOutlined,
   ExperimentOutlined,
   LockOutlined,
+  PartitionOutlined,
   SafetyCertificateOutlined,
   ThunderboltOutlined,
-  WalletOutlined,
+  ToolOutlined,
 } from '@ant-design/icons'
 import { useAuth } from '../contexts/AuthContext'
 import { useBackend } from '../contexts/BackendContext'
@@ -17,12 +18,12 @@ import { errorMessage } from '../services/http'
 import BrandPromo from '../components/BrandPromo'
 
 const FEATURES = [
-  { icon: <ThunderboltOutlined />, text: 'Attack Simulation 攻击模拟中心' },
-  { icon: <ApiOutlined />, text: 'Defense Intelligence 防御情报中心' },
-  { icon: <BugOutlined />, text: 'Vulnerability Analysis 漏洞分析' },
-  { icon: <AuditOutlined />, text: 'Evidence Center 证据与审计' },
-  { icon: <WalletOutlined />, text: 'Blockchain & Wallet Security' },
-  { icon: <SafetyCertificateOutlined />, text: 'Policy Engine 策略与审批' },
+  { icon: <AppstoreOutlined />, text: '本地模型 · Provider · Agent 统一管理' },
+  { icon: <PartitionOutlined />, text: 'DAG 工作流与工具能力中心' },
+  { icon: <DatabaseOutlined />, text: '知识库与能力评估体系' },
+  { icon: <ExperimentOutlined />, text: '专业研究能力与执行实验环境' },
+  { icon: <ThunderboltOutlined />, text: '任务队列 · Worker · Execution Control' },
+  { icon: <SafetyCertificateOutlined />, text: 'RBAC · 审核 · 证据 · 报告与审计' },
 ]
 
 interface LoginFormValues {
@@ -41,7 +42,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null)
 
   const from = (location.state as { from?: string } | null)?.from
-  const redirectTo = from && from !== '/login' ? from : '/control/overview'
+  const redirectTo = from && from !== '/login' ? from : '/ai-overview'
 
   useEffect(() => {
     if (!initializing && session) navigate(redirectTo, { replace: true })
@@ -69,19 +70,20 @@ export default function LoginPage() {
         <div>
           <Space align="center" size={12}>
             <span className="art-logo-mark" style={{ width: 44, height: 44, fontSize: 18 }}>
-              ART
+              AI
             </span>
             <div>
-              <div style={{ fontSize: 18, fontWeight: 700 }}>夜灵 AI 全球攻防</div>
+              <div style={{ fontSize: 18, fontWeight: 700 }}>Local AI Development &amp; Research Platform</div>
               <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)' }}>
-                安全攻防模拟与防御验证平台
+                本地 AI 开发与专业研究平台
               </div>
             </div>
           </Space>
-          <h1>安全测试管理控制台</h1>
+          <h1>统一本地 AI 开发与研究平台</h1>
           <p>
-            独立运行的安全攻防模拟与防御验证平台。在明确授权的测试环境中组织安全测试任务，
-            模拟授权测试场景，检验目标防御系统的识别、检测、拦截、记录与追踪能力，并保留完整测试证据与审计记录。
+            面向本地 AI 模型、Provider、Agent、工具能力、知识库、DAG 工作流、执行任务、
+            专业研究项目与评估体系的综合开发与研究平台。复用现有真实后端认证、RBAC、项目权限、
+            Tool Registry、任务队列与执行控制、工作流引擎、Developer Center、证据、报告与审计能力。
           </p>
           <div className="login-feature-list">
             {FEATURES.map((f) => (
@@ -94,7 +96,7 @@ export default function LoginPage() {
         <div>
           <BrandPromo dark />
           <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.45)', marginTop: 10 }}>
-            认证与项目管理已接入真实后端 API · 独立运行，不依赖 UDA-Manager 防御项目
+            认证、项目、RBAC、任务队列与执行控制均复用现有真实后端 API
           </div>
         </div>
       </div>
@@ -102,10 +104,10 @@ export default function LoginPage() {
       <div className="login-panel">
         <div className="login-card">
           <Typography.Title level={3} style={{ marginTop: 0, marginBottom: 4 }}>
-            登录管理后台
+            登录平台
           </Typography.Title>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 16, fontSize: 13 }}>
-            使用管理员账号进入 AI Red Team 安全测试控制台
+            使用平台账号进入 Local AI Development &amp; Research Platform
           </Typography.Paragraph>
 
           {backend.connected ? (
@@ -152,7 +154,7 @@ export default function LoginPage() {
                 { min: 3, message: '用户名至少 3 个字符' },
               ]}
             >
-              <Input size="large" prefix={<ExperimentOutlined />} placeholder="例如：admin" autoComplete="username" />
+              <Input size="large" prefix={<ApiOutlined />} placeholder="请输入平台账号" autoComplete="username" />
             </Form.Item>
             <Form.Item
               label="密码"
@@ -165,7 +167,7 @@ export default function LoginPage() {
               <Checkbox>记住登录状态（保存在浏览器本地）</Checkbox>
             </Form.Item>
             <Button type="primary" htmlType="submit" size="large" block loading={submitting}>
-              登录控制台
+              登录平台
             </Button>
           </Form>
 

@@ -6,6 +6,7 @@
 - 关联：`LOCAL_AI_PLATFORM_ARCHITECTURE.md` / `LOCAL_AI_API_CONTRACT.md` / `LOCAL_AI_PERMISSION_MATRIX.md` / `LOCAL_AI_DATABASE_DESIGN.md`
 - 实测现状：`frontend/src/router/index.tsx` 68 条路由；`frontend/src/pages/` 61 个页面；`frontend/src/config/navigation.tsx` 62 个导航项（12 个 preview）；200 条 `apiRequest` 调用全部匹配后端（P0 证据 `local_ai_p0_frontend_inventory.json`）。
 - **P1 只定义目标导航与页面结构，不修改路由/导航/页面代码；完整重构在 P2 执行。** 当前运行中的前端仍是旧“五工作区 + 观察方”导航，P2 之前下文“目标信息架构”不代表已上线。
+- **P2 实施结果（2026-12-26）**：`TASK-LOCAL-AI-P2-001` 已按任务书 §三 落地 **12 个一级导航**（将 Provider 服务中心独立为 03，其余模块顺延；详见 §7 与 `docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`）。下文 §1–§6 为 P1 阶段原始 11 导航设计合同，保留作历史依据；当前运行导航/页面能力/旧路由映射以 `frontend/src/config/{navigationData,pageCapabilities,legacyRoutes}.ts` 与 `docs/status/evidence/local_ai_p2_frontend_audit.json` 为准。
 
 ---
 
@@ -204,5 +205,33 @@
 - 每个一级导航至少包含一个二级页面行、依赖 API/领域/数据来源/权限/当前状态/计划阶段列。
 - 明确 P1 不改前端代码、P2 才实施；检查 `frontend/` 相对 `8831e4e` 未修改。
 - 旧页面/旧路由未删除（61 页面/68 路由仍在，由 P0 证据 + 现有前端代码校验）。
+
+---
+
+## 7. P2 实施结果与口径对齐（2026-12-26，12 个一级导航）
+
+P2 任务书 `TASK-LOCAL-AI-P2-001` §三 要求 12 个一级导航；相比 P1 11 导航设计，**Provider 服务中心独立为一级模块 03**，Agent 及之后模块编号顺延，内容与 P1 目标一致。P2 真实落地如下（源码与 JSON 证据为准）：
+
+| 编号 | P2 一级导航 | 路由 | 状态 | 二级数 | 说明 |
+|---|---|---|---|---:|---|
+| 01 | AI 系统总览 | `/ai-overview` | `PARTIAL` | 6 | 真实工具/工作流/任务/队列/Worker 聚合；模型/Provider/Agent/资源未接入显示“尚未接入” |
+| 02 | 本地模型中心 | `/models` | `INTERFACE_ONLY` | 9 | 总览入口 `INTERFACE_ONLY` + 8 子页 `PLANNED`；后端 `/models*` 不存在（P3） |
+| 03 | Provider 服务中心 | `/providers` | `INTERFACE_ONLY` | 8 | 总览入口 + 7 子页 `PLANNED`；后端 `/providers*` 不存在（P4）；凭据页只在 12 系统管理，只读脱敏 |
+| 04 | Agent 智能体中心 | `/agents` | `INTERFACE_ONLY` | 10 | 总览入口 + 9 子页 `PLANNED`；后端 `/agents*` 不存在（P5） |
+| 05 | DAG 工作流中心 | `/workflows` | `PARTIAL` | 8 | 复用真实 `RangeWorkflowsPage`/Workflow API；节点目录真实展示当前 4 类节点，未来节点标 `PLANNED · 尚未支持执行`（P6） |
+| 06 | 工具与能力中心 | `/capabilities` | `PARTIAL` | 11 | 复用 `ToolRegistryPage`/`ToolLifecyclePage`/`CapabilityCenterPage`；能力组合/验证等 5 子页 `PLANNED`（P7） |
+| 07 | 知识库中心 | `/knowledge` | `INTERFACE_ONLY` | 10 | 总览入口 + 9 子页 `PLANNED`；后端 `/knowledge-bases*` 不存在（P8） |
+| 08 | AI 开发工作台 | `/ai-workbench` | `PARTIAL` | 11 | 整合真实项目/任务/仓库画像；生成/修改/Agent 协作等 9 子页 `PLANNED`（P7） |
+| 09 | 专业研究能力 | `/research` | `PARTIAL` | 10 | 9 个研究分类；44 个旧专业研究页面全部归位复用，原 API 保留；安全约束不变（P9） |
+| 10 | 执行与实验环境 | `/execution` | `PARTIAL` | 14 | 复用队列/Worker/节点/环境/执行控制/审批/证据/报告；不改第二套调度；沙箱 `PLANNED`（P10） |
+| 11 | 能力评估中心 | `/evaluations` | `INTERFACE_ONLY` | 9 | 总览入口 + 8 子页 `PLANNED`；后端 `/evaluations*` 不存在（P10） |
+| 12 | 系统管理中心 | `/system` | `PARTIAL` | 14 | 用户/角色/权限/项目/成员/凭据/设置/审计/安全策略/健康/Developer Center/平台/API 矩阵/维护；10 个管理员页 `adminOnly` |
+
+**P2 实施口径**：
+- 页面能力注册 **170**（169 受保护 + 1 公开 `/login`）：`REAL_IMPLEMENTED` 51 / `PARTIAL` 37 / `INTERFACE_ONLY` 25 / `PLANNED` 57；所有 `PLANNED` 用统一 `PlannedModulePage`，`allowOperations=false`、`backendApis=[]`。
+- 二级导航 **121**，统一由 `navigationData.ts` 派生；旧 **65** 个唯一受保护路由全部兼容（64 重定向 + 1 原位保留 `/capabilities`）。
+- 统一状态 6 态功能状态 + 9 态 `UnifiedStatus`（`READY/RUNNING/STOPPED/FAILED/DEGRADED/NOT_CONFIGURED/NOT_IMPLEMENTED/PLANNED/PERMISSION_DENIED`）；不改写后端状态原值。
+- 详细清单/审计/测试/验收：`docs/status/LOCAL_AI_P2_ROUTE_INVENTORY.md`、`LOCAL_AI_P2_PAGE_INVENTORY.md`、`LOCAL_AI_P2_MIGRATION_REPORT.md`、`LOCAL_AI_P2_PERMISSION_VALIDATION.md`、`LOCAL_AI_P2_API_MAPPING.md`、`LOCAL_AI_P2_TEST_REPORT.md`、`LOCAL_AI_P2_ACCEPTANCE_REPORT.md`、`docs/status/evidence/local_ai_p2_frontend_audit.json`。
+- 状态数字与阶段口径以 `docs/status/CURRENT_PROJECT_STATE.md` 与 `docs/status/LOCAL_AI_EXECUTION_TRACKER.md` 为准；P3–P12 仍 `NOT_STARTED`。
 
 （完）

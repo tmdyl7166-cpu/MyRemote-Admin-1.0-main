@@ -1,10 +1,10 @@
 # 开发实施路线 · Local AI Development & Research Platform（P0–P12）
 
 - 文档编号：`PLAN-LOCAL-AI-ROADMAP`
-- 版本：5.0（2026-12-26，`TASK-LOCAL-AI-P1-001` P1-03 产出）
+- 版本：5.1（2026-12-26，P1-03 产出；P2 完成后同步 P2 状态与 12 导航口径）
 - 产品：**Local AI Development & Research Platform / 本地 AI 开发与专业研究平台**
-- 状态：P0 `VERIFIED`（8/8）；P1 `VERIFIED`（2026-12-26，A–H 验收通过，见 `LOCAL_AI_P1_ACCEPTANCE.md`）；**P2–P12 `NOT_STARTED`**。
-- 配套：`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`（每阶段 WBS/风险/门禁）、`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`（执行台账）、`docs/status/CURRENT_PROJECT_STATE.md`（唯一状态事实来源）、`docs/status/LOCAL_AI_P0_GAP_LIST.md`（缺口与 P1 处理状态）、`docs/status/LOCAL_AI_P1_DECISION_LOG.md`（ADR）。
+- 状态：P0 `VERIFIED`（8/8）；P1 `VERIFIED`（2026-12-26，A–H 验收通过，见 `LOCAL_AI_P1_ACCEPTANCE.md`）；**P2 `VERIFIED`（2026-12-26，`TASK-LOCAL-AI-P2-001`，见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`）；P3–P12 `NOT_STARTED`**。
+- 配套：`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`（每阶段 WBS/风险/门禁）、`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`（执行台账）、`docs/status/CURRENT_PROJECT_STATE.md`（唯一状态事实来源）、`docs/status/LOCAL_AI_P0_GAP_LIST.md`（缺口与 P1/P2 处理状态）、`docs/status/LOCAL_AI_P1_DECISION_LOG.md`（ADR）、`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`（P2 验收）。
 - **路线变更说明**：旧版“夜灵 AI 全球攻防 v4.x · S1–S21 + A1–A11”路线不再作为平台主开发路线，已由本 P0–P12 路线替代（旧路线原文保留在 Git 历史与 `docs/reports/phases/` 历史报告中，仅作历史依据）。旧红蓝、靶场、目标分析、设备测试、爬虫、内容匹配、出口、载体、漏洞/风控等功能保留为专业研究能力包，归入 P9 整理、P2 先做导航归位。
 
 ---
@@ -40,14 +40,15 @@
 - **验收条件**：用户任务书 A–H 全部满足；P0 文件/36 映射完整；P0 缺口状态同步；P1 自动检查 PASS；文档索引无失效链接；后端核心测试/前端 tsc+build 不回归；主库 SHA-256 与迁移 head 不变；无未批准删除/DB 变更；P2–P12 保持 `NOT_STARTED`。
 - **当前状态**：`VERIFIED`（2026-12-26）：P1 架构一致性检查 24/24 PASS；后端 pytest 556 passed；前端 `npx tsc --noEmit` + `npm run build` 通过；主库 SHA-256 `6F9F1612…E1B3` 与 69 表/`0035_execution_control` 不变；业务代码 diff 为空；P2–P12 保持 `NOT_STARTED`。P1 完成后停止并等待用户确认进入 P2。
 
-### P2 — 产品入口统一与前端 IA 重构
+### P2 — 产品入口统一与前端 IA 重构（`TASK-LOCAL-AI-P2-001`，已完成）
 
-- **目标**：将产品入口/导航/页面状态与 P1 信息架构对齐；旧功能保留兼容，消除“红蓝主导”的界面定位。
-- **主要模块**：`frontend/src/config/navigation.tsx`（11 个一级导航）、`frontend/src/router/index.tsx`（旧路由兼容/重定向）、布局/身份视图/页面状态标识、`frontend/package.json`、`backend/main.py` 标题描述元数据、前端测试；`docs/frontend/FRONTEND_INFORMATION_ARCHITECTURE.md` 改为兼容说明；按用户确认处理 `network_evidence` ORM 映射（ADR-013，无迁移）与 `.gitignore`/Git 索引卫生（ADR-016）。
-- **前置依赖**：P1 验收 + 用户确认；卫生/Git 清理需用户单独确认。
-- **交付物**：11 导航新 IA 代码与页面映射、旧路由兼容清单、前端测试/`tsc`/`build` 结果、更新后的 `LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`/`CURRENT_PROJECT_STATE.md`/状态文档/`LOCAL_AI_P2_ACCEPTANCE.md`；如确认则 `NetworkEvidence` ORM 映射（无新迁移）与卫生清理提交（单独）。
-- **验收条件**：旧页面/旧功能不删、旧路由可访问或重定向；旧红蓝归入 08 专业研究能力；preview/仅界面/未实现如实标注、无假数据；前端 `npx tsc --noEmit`、`npm run build`、测试通过；后端回归不破坏；文档状态一致。
-- **当前状态**：`NOT_STARTED`。
+- **目标**：按 P2 任务书将旧红蓝前端重构为 Local AI Development & Research Platform 的产品入口与信息架构：12 个一级模块、统一导航/布局/状态体系、页面能力注册表、旧路由兼容与旧专业研究模块归位；不修改业务后端、不新增 DB 迁移、不删除旧功能、不提前进入 P3。
+- **主要模块**：`frontend/src/config/{navigationData,navigation,pageCapabilities,legacyRoutes,researchCategories,status,identities}.*`、`frontend/src/router/index.tsx`、`frontend/src/layouts/AdminLayout.tsx`、`frontend/src/contexts/{ThemeContext,ProjectContext}.tsx`、`frontend/src/components/{PlannedModulePage,UnifiedStatusTag,PageStates}.tsx`、新增/重构页面、`frontend/src/index.css`、`frontend/src/services/{http,credentials}.*`、`frontend/index.html`、`frontend/package.json`（仅 `test:ci` 并发参数）。
+- **前置依赖**：P1 验收 + 用户 P2 授权；卫生/Git 清理/后端 ORM 仍需管理员单独确认（P2 未执行）。
+- **交付物（实际落盘）**：12 一级/121 二级导航配置、170 条页面能力注册表、64 条旧路由重定向 + 1 条原位保留、13 个新页面与 3 个共享组件、统一状态映射、P2 前端测试（4 个新测试文件 + `http.test.ts` 扩展）、`scripts/audit/local_ai_p2_frontend_audit.py`、`docs/status/evidence/local_ai_p2_frontend_audit.json`（18/18 PASS）、`local_ai_p2_verification.json`、8 份 P2 文档（`LOCAL_AI_P2_BASELINE.md`、`ROUTE_INVENTORY.md`、`PAGE_INVENTORY.md`、`MIGRATION_REPORT.md`、`PERMISSION_VALIDATION.md`、`API_MAPPING.md`、`TEST_REPORT.md`、`ACCEPTANCE_REPORT.md`）、状态/索引/路线/台账/缺口同步。
+- **验收条件**：12 一级入口、二级归属、页面全登记、真实功能不丢失、旧 65 路由兼容、沿用 RBAC/项目权限、真实 API 映射与缺口明确、状态区分清楚、全局布局/视觉一致、TypeScript/Build/测试通过、旧功能回归通过、DB/后端无变更、P3–P12 保持 `NOT_STARTED`。
+- **当前状态**：`VERIFIED`（2026-12-26）：审计 18/18 PASS；`tsc --noEmit` exit 0、`npm run build` exit 0；前端全量测试通过（具体以 `LOCAL_AI_P2_TEST_REPORT.md` 为准）；主库 SHA-256 不变、后端目录 diff 为空；P2 完成后停止，等待用户明确授权 P3。**未执行项**：真实浏览器登录实测（无授权临时后端/DB 副本，详见 P2 测试报告）、P1 安全卫生 H-01～H-07、`network_evidence` ORM 映射（保留待管理员确认）。
+- **口径说明**：P1 的 11 导航目标合同保留；P2 任务书将 Provider 服务中心独立为一级模块 03，最终实施 12 个一级导航（映射见 `LOCAL_AI_P2_BASELINE.md` §3 与 `LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md` §7）。
 
 ### P3 — 本地模型中心与模型运行时
 

@@ -11,7 +11,10 @@ import RangeChecksPage from '../pages/RangeChecksPage'
 import RangeAuthorizationPage from '../pages/RangeAuthorizationPage'
 import BlueTeamCorrelationPage from '../pages/BlueTeamCorrelationPage'
 import ObserverPage from '../pages/ObserverPage'
-import { NAV_GROUPS, NAV_ITEMS, findNavByPath, navItemsOfGroup } from '../config/navigation'
+import { PRIMARY_NAV, findNavByPath } from '../config/navigation'
+import { findPageCapability, PAGE_CAPABILITIES } from '../config/pageCapabilities'
+import { LEGACY_ROUTES } from '../config/legacyRoutes'
+import { BLUETEAM_AREAS } from '../config/blueTeamAreas'
 
 const ADMIN = {
   id: 'u1',
@@ -197,46 +200,61 @@ beforeEach(() => {
   writeStoredAuth({ access_token: 't', user: ADMIN, loginAt: '', remember: false })
 })
 
-describe('侧边栏五个业务工作区', () => {
-  it('五个工作区编号固定，爬虫归入红方攻方手段，靶场页面归入 05', () => {
-    expect(NAV_GROUPS.map((g) => g.code)).toEqual(['01', '02', '03', '04', '05'])
-    expect(NAV_GROUPS.map((g) => g.key)).toEqual(['control', 'redteam', 'blueteam', 'tools', 'range'])
+describe('P2 信息架构：旧专业研究模块归位到 /research', () => {
+  it('12 个一级模块存在，研究分类覆盖红蓝对抗与网络与系统分析', () => {
+    expect(PRIMARY_NAV).toHaveLength(12)
+    const research = PRIMARY_NAV.find((module) => module.id === 'research')!
+    const categoryRoutes = research.children.map((item) => item.route)
+    expect(categoryRoutes).toEqual(expect.arrayContaining(['/research/red-blue', '/research/network-system']))
 
-    const crawler = NAV_ITEMS.find((item) => item.key === 'crawler')
-    expect(crawler?.group).toBe('redteam')
-    expect(crawler?.labelZh).toContain('爬虫')
+    // 爬虫旧页归入网络与系统分析（资产采集中心）
+    expect(findPageCapability('/research/network-system/crawler')?.component).toBe('CrawlerPage')
+    expect(LEGACY_ROUTES.find((item) => item.from === '/crawler')?.to).toBe('/research/network-system/crawler')
 
-    const rangePages = navItemsOfGroup('range').map((item) => item.path)
+    // 旧远程靶场页面全部迁入 /research/network-system/range 下
+    const rangePages = PAGE_CAPABILITIES.filter(
+      (page) => page.moduleId === 'research' && page.route.startsWith('/research/network-system/range'),
+    ).map((page) => page.route)
     expect(rangePages).toEqual(
       expect.arrayContaining([
-        '/range',
-        '/range/targets',
-        '/range/targets/new',
-        '/range/checks',
-        '/range/authorization',
-        '/range/test-config',
-        '/range/tasks',
-        '/range/results',
-        '/range/evidence',
-        '/range/reports',
-        '/range/nodes',
+        '/research/network-system/range',
+        '/research/network-system/range/targets',
+        '/research/network-system/range/targets/new',
+        '/research/network-system/range/checks',
+        '/research/network-system/range/authorization',
+        '/research/network-system/range/test-config',
+        '/research/network-system/range/tasks',
+        '/research/network-system/range/results',
+        '/research/network-system/range/evidence',
+        '/research/network-system/range/reports',
       ]),
     )
 
-    // 蓝方是独立工作区，不是红方结果页
-    expect(navItemsOfGroup('blueteam').map((item) => item.path)).toEqual(
-      expect.arrayContaining(['/blueteam', '/blueteam/logs', '/blueteam/correlation']),
-    )
-    // 工具目录只有一套
-    expect(NAV_ITEMS.filter((item) => item.path === '/tools')).toHaveLength(1)
-    expect(NAV_ITEMS.find((item) => item.path === '/tools')?.group).toBe('tools')
+    // 蓝方 8 个业务区域全部迁入红蓝对抗研究
+    BLUETEAM_AREAS.forEach((area) => {
+      const canonical = area.key === 'sources'
+        ? '/research/red-blue/blueteam/logs'
+        : `/research/red-blue/blueteam/${area.key}`
+      expect(PAGE_CAPABILITIES.some((page) => page.route === canonical)).toBe(true)
+    })
+    expect(findPageCapability('/research/red-blue/blueteam/correlation')?.component).toBe('BlueTeamCorrelationPage')
+    expect(LEGACY_ROUTES.find((item) => item.from === '/blueteam/logs')?.to).toBe('/research/red-blue/blueteam/logs')
+
+    // 旧 /tools 归位到唯一的主工具注册表入口；分类页复用同一真实组件展示分类视图
+    expect(findPageCapability('/capabilities/registry')?.component).toBe('ToolRegistryPage')
+    expect(findPageCapability('/capabilities/categories')?.component).toBe('ToolRegistryPage')
+    expect(PAGE_CAPABILITIES.filter((page) => page.component === 'ToolRegistryPage' && page.route === '/capabilities/registry')).toHaveLength(1)
+    expect(LEGACY_ROUTES.find((item) => item.from === '/tools')?.to).toBe('/capabilities/registry')
   })
 
-  it('最长前缀匹配：目标详情不会被 /range/targets 抢走', () => {
-    expect(findNavByPath('/range/targets/RNG-AAA111')?.path).toBe('/range/targets')
-    expect(findNavByPath('/range/targets/new')?.path).toBe('/range/targets/new')
-    expect(findNavByPath('/range/nodes')?.path).toBe('/range/nodes')
-    expect(findNavByPath('/blueteam/logs')?.path).toBe('/blueteam/logs')
+  it('最长前缀匹配：研究领域二级导航按分类高亮，页面能力按完整路由匹配', () => {
+    expect(findNavByPath('/research/network-system/range/targets/RNG-AAA111')?.route).toBe('/research/network-system')
+    expect(findNavByPath('/research/network-system/range/targets/new')?.route).toBe('/research/network-system')
+    expect(findNavByPath('/research/red-blue/blueteam/logs')?.route).toBe('/research/red-blue')
+    expect(findPageCapability('/research/network-system/range/targets/RNG-AAA111')?.component).toBe('RangeTargetDetailPage')
+    expect(findPageCapability('/research/network-system/range/targets/new')?.component).toBe('RangeTargetNewPage')
+    expect(findPageCapability('/research/network-system/range/targets')?.component).toBe('RangeTargetsPage')
+    expect(findPageCapability('/execution/nodes')?.component).toBe('RangeNodesPage')
   })
 })
 

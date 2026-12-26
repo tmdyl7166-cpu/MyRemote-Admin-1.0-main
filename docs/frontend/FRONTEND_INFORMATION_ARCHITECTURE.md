@@ -5,8 +5,9 @@
 - **产品定位（已统一）**：**Local AI Development & Research Platform / 本地 AI 开发与专业研究平台**（控制台 `LOCAL AI CONTROL CENTER`）。旧“MyRemote-Admin 安全测试与攻防管理系统”定位及红蓝主导导航不再是产品主定位；旧红蓝/靶场等功能保留为**专业研究能力包**（P2 导航归位、P9 整理，不删除）。
 - **权威关系（避免两份 IA 冲突）**：
   - **目标信息架构（To-Be，P2 实施依据）**：`docs/architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`（11 个一级导航、二级页面、依赖 API、领域、数据来源、权限、状态、计划阶段及旧→新映射）。**新开发/重构只以该文档为目标。**
-  - **本文档（As-Is，现状记录）**：记录 P1 时点前端代码仍在运行的旧“五工作区 + 观察方” IA、旧专业页面细节与预览边界；P2 完成重构后本文档改为现状归档说明（旧路由兼容映射保留）。
+  - **本文档（As-Is，现状归档）**：记录 P1 时点前端代码曾运行的旧“五工作区 + 观察方” IA、旧专业页面细节与预览边界；**2026-12-26 P2 已完成重构，本文档自 P2 起仅作旧 IA 历史归档，不再代表当前运行界面。**
 - 代码实测基线（2026-12-26，P0 证据 `docs/status/evidence/local_ai_p0_frontend_inventory.json`）：**68 条路由 / 61 个页面 / 62 个导航项（12 个 preview）/ 200 条 `apiRequest` 全部匹配后端**。P1 **不修改**任何前端代码/路由/导航/页面，以下均为现状（不是 P1 已交付的新界面）。
+- **P2 实施后现状（2026-12-26，当前生效）**：`TASK-LOCAL-AI-P2-001` 已落地 **12 个一级导航 / 121 个二级导航 / 170 条页面能力 / 64 条旧路由重定向 + 1 条原位保留（覆盖 P0 全部 65 个旧受保护路由）**；旧 61 个页面文件全部保留，专业研究旧模块归入 `09 专业研究能力` 的 9 个研究分类。当前 IA 口径见 `docs/architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md` §7、`docs/status/LOCAL_AI_P2_ROUTE_INVENTORY.md`、`docs/status/LOCAL_AI_P2_PAGE_INVENTORY.md`、`docs/status/LOCAL_AI_P2_MIGRATION_REPORT.md` 与 `docs/status/evidence/local_ai_p2_frontend_audit.json`；下文旧“08 专业研究能力”等 P1 11 导航编号仅为历史归档。
 
 ---
 

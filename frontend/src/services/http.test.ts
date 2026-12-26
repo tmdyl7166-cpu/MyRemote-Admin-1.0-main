@@ -43,6 +43,51 @@ describe('http 统一请求层', () => {
     expect(handler).toHaveBeenCalledWith('Token 已过期')
   })
 
+  it('401 在未注册全局处理器时仍抛出明确 ApiError', async () => {
+    mockFetch(401, null)
+    await expect(apiRequest('/projects')).rejects.toMatchObject({ status: 401, detail: '未认证或凭据无效' })
+  })
+
+  it('404 返回统一 ApiError，detail 缺省时回退 HTTP 状态说明', async () => {
+    mockFetch(404, { detail: '项目不存在' })
+    await expect(apiRequest('/projects/missing')).rejects.toMatchObject({ status: 404, detail: '项目不存在' })
+    mockFetch(404, null)
+    await expect(apiRequest('/projects/missing')).rejects.toMatchObject({
+      status: 404,
+      detail: '请求失败（HTTP 404）',
+    })
+  })
+
+  it('调用方 AbortSignal 取消请求时返回 canceled=true 的 ApiError，不误报为后端错误', async () => {
+    let capturedSignal: AbortSignal | undefined
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_url: string, init?: RequestInit) => {
+        capturedSignal = init?.signal ?? undefined
+        if (init?.signal?.aborted) {
+          return Promise.reject(new DOMException('Aborted', 'AbortError'))
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')))
+        })
+      }),
+    )
+    const controller = new AbortController()
+    const pending = apiRequest('/tasks', { signal: controller.signal })
+    controller.abort()
+    const err = await pending.catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(ApiError)
+    expect(err).toMatchObject({ status: 0, detail: '请求已取消', canceled: true })
+    expect(capturedSignal?.aborted).toBe(true)
+
+    const preAborted = new AbortController()
+    preAborted.abort()
+    await expect(apiRequest('/tasks', { signal: preAborted.signal })).rejects.toMatchObject({
+      status: 0,
+      canceled: true,
+    })
+  })
+
   it('403 / 422 / 500 返回明确错误信息', async () => {
     mockFetch(403, { detail: '仅超级管理员可审批' })
     await expect(apiRequest('/tasks/x/approve', { method: 'POST' })).rejects.toMatchObject({

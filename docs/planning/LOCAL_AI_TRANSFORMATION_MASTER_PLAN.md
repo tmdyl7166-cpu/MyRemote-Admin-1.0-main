@@ -1,10 +1,10 @@
 # LOCAL_AI 平台转型总计划（P0–P12 Master Plan）
 
 - 文档编号：`PLAN-LOCAL-AI-MASTER`
-- 版本：1.0（2026-12-26）
+- 版本：1.1（2026-12-26，P2 完成后同步状态）
 - 产品：**Local AI Development & Research Platform**（本地 AI 开发与专业研究平台）
-- 适用仓库：`MyRemote-Admin-1.0-main`（当前基线 `8831e4e773438fb69c04cc88c779551ddb940e2a`）
-- 关联：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`（路线总览）、`docs/status/LOCAL_AI_P1_DECISION_LOG.md`（ADR）、`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`（执行台账）、`docs/status/CURRENT_PROJECT_STATE.md`（唯一状态事实来源）。
+- 适用仓库：`MyRemote-Admin-1.0-main`（P1 归档基线 `8831e4e773438fb69c04cc88c779551ddb940e2a`；P2 执行 HEAD `1f9e575f9fc5af31df18b476c6d9d5e59959d857`，P2 改动尚未提交）
+- 关联：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`（路线总览）、`docs/status/LOCAL_AI_P1_DECISION_LOG.md`（ADR）、`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`（执行台账）、`docs/status/CURRENT_PROJECT_STATE.md`（唯一状态事实来源）、`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`（P2 验收）。
 - 状态只用：`NOT_STARTED` / `IN_PROGRESS` / `BLOCKED` / `IMPLEMENTED` / `VERIFIED`（全平台集成阶段可增加 `INTEGRATED`，仅 P11 使用；不得把 P1 标 INTEGRATED）。
 
 ---
@@ -27,7 +27,7 @@
 |---|---|---|---|---|---|
 | P0 | 全仓只读审计与基线 | — | `VERIFIED`（8/8，2026-12-26） | 5 份审计文档 + 10 个证据 JSON + 3 个只读脚本 | 已通过（`LOCAL_AI_P0_ACCEPTANCE.md`） |
 | P1 | 产品定位与整体架构重构 | P0 | `VERIFIED`（2026-12-26；架构检查 24/24 PASS、后端 pytest 556 passed、前端 tsc/build 通过、主库哈希/表数/迁移 head 不变；见 `LOCAL_AI_P1_ACCEPTANCE.md`） | 7 份架构合同 + 基线/决策/总计划/跟踪/安全手册 + 文档入口重写 + P1 自动检查 | 用户 P1 验收标准 A–H（见 §4.2）；已通过，停止等待用户确认进入 P2 |
-| P2 | 产品入口统一与前端 IA 重构 | P1 | `NOT_STARTED` | 11 个一级导航落地；旧路由兼容；旧红蓝归入 08 专业研究能力并如实标注 preview；品牌/标题/包名统一；经确认的卫生/ORM 小项 | 前端 tsc/build/测试不回归；旧功能不删；预览/未实现如实标注；无假页面 |
+| P2 | 产品入口统一与前端 IA 重构 | P1 | `VERIFIED`（2026-12-26；审计 18/18 PASS、tsc/build 通过、前端全量测试通过；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`） | 12 一级/121 二级导航；170 页面能力（REAL 51/PARTIAL 37/INTERFACE_ONLY 25/PLANNED 57）；64 旧重定向 + 1 原位保留（覆盖 65 旧受保护路由）；统一布局/状态/API 映射；P2 文档与 JSON 证据 | 前端 tsc/build/测试通过；旧功能不删/旧路由兼容；未实现如实标注；无假数据；DB/后端不变；P3–P12 保持 `NOT_STARTED` |
 | P3 | 本地模型中心与模型运行时 | P2 | `NOT_STARTED` | `model_artifacts`/`model_versions`/`model_instances`/`model_capabilities`/`model_test_runs`；GGUF 存储管理；llama.cpp 服务加载/卸载/健康/测试；模型中心 API+UI | 真机加载真实 GGUF 模型；推理测试；文件不入 Git；迁移副本 upgrade/downgrade 往返；无假状态 |
 | P4 | 统一模型 Provider 与模型路由 | P3 | `NOT_STARTED` | `provider_definitions`/`provider_configurations`（只存 `credential_ref`）/`provider_model_bindings`/`provider_health_checks`/`provider_requests`；统一调用层与路由；Secret 零明文 | 健康检查/真实调用/请求日志；Secret 不出现在响应/日志/审计；权限与项目隔离测试 |
 | P5 | Agent 引擎与 Orchestrator | P3, P4, P2（Agent 中心 UI 阶段） | `NOT_STARTED` | Agent 定义/版本/模型/工具/知识库/能力绑定/执行/记忆；任务规划、工具选择、执行预算；Agent API+UI | 真实自然语言任务→规划→绑定工具调用；Agent 权限公式强制；越权/跨项目拒绝；审批/预算可追溯 |
@@ -45,17 +45,18 @@
 
 ## 3. 各阶段任务分解（WBS）
 
-### P2 — 产品入口统一与前端 IA 重构
+### P2 — 产品入口统一与前端 IA 重构（`TASK-LOCAL-AI-P2-001`，已 `VERIFIED`）
 
-- **目标**：让用户看到的产品入口/导航与 ADR-001 一致；旧功能不删、旧路由兼容、状态真实。
-- **模块**：`frontend/src/config/navigation.tsx`、`frontend/src/router/index.tsx`、页面壳/布局/身份视图、`frontend/package.json`、`backend/main.py` 标题描述（仅元数据）、前端测试。
-- **工作包**：
-  1. 按 `LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md` 建 11 个一级导航与二级页面映射；P2 只为已有页面/已批准占位建入口，未实现领域显示 `PLANNED` 占位（不建假数据页面）。
-  2. 旧五区路由保留/重定向到对应新区域；观察方只读入口归位；预览/仅界面页面统一标 `PREVIEW`/`INTERFACE_ONLY`/`UNAVAILABLE`。
-  3. 品牌/入口元数据统一（`backend.main` API title/description、`frontend/package.json` name、登录页/标题）；不改变 API 路径/行为。
-  4. 更新前端信息架构旧文档 `docs/frontend/FRONTEND_INFORMATION_ARCHITECTURE.md` 为指向/兼容说明，避免两份权威冲突；更新 API/状态文档数字。
-  5. 卫生与数据小项（需用户确认后）：`network_evidence` 补 ORM（ADR-013，无新迁移）；若用户确认可修改 `.gitignore` 并清理索引（ADR-016/runbook），否则只保留方案；不强行处理 13 SQL/根文件（待确认）。
-- **验收**：`npx tsc --noEmit` 通过、`npm run build` 通过、前端测试通过；旧页面/路由仍可访问或重定向；无假数据；`docs/frontend/FRONTEND_INFORMATION_ARCHITECTURE.md` 不再与主 IA 竞争；状态文档数字更新。
+- **目标**：按 P2 任务书将旧红蓝前端重构为 Local AI Development & Research Platform 的产品入口与信息架构：12 个一级模块、统一导航/布局/状态体系、页面能力注册表、旧路由兼容与旧专业研究模块归位；不修改业务后端、不新增 DB 迁移、不删除旧功能、不提前进入 P3。
+- **模块**：`frontend/src/config/*`（status/navigationData/navigation/pageCapabilities/legacyRoutes/researchCategories/identities）、`frontend/src/router/index.tsx`、`frontend/src/layouts/AdminLayout.tsx`、`frontend/src/contexts/{ThemeContext,ProjectContext}.tsx`、`frontend/src/components/{PlannedModulePage,UnifiedStatusTag,PageStates}.tsx`、新增页面、`frontend/src/services/{http,credentials}.*`、`frontend/src/index.css`、`frontend/index.html`、`frontend/package.json`（仅 `test:ci` 并发参数）、前端测试与 `scripts/audit/local_ai_p2_frontend_audit.py`。
+- **工作包（实际完成）**：
+  1. 建 12 个一级导航、121 个二级导航（Provider 服务中心独立为 03；与 P1 11 导航目标的对应见 `LOCAL_AI_P2_BASELINE.md` §3）。
+  2. 旧 65 个唯一受保护路由全部兼容（64 重定向 + 1 原位保留 `/capabilities`），保留 query/hash/动态参数与项目上下文；无重定向循环；权限检查穿透旧路由继续生效。
+  3. 品牌/入口元数据前端统一：`LoginPage`、`AdminLayout`、`index.html` 标题、`SettingsPage` 可见名称；后端 `backend/main.py` 与 `package.json` 包名未改（P2 禁止改后端；包名非 P2 任务必需）。
+  4. 页面能力注册 170 条 + 统一状态 6+9 态 + 统一状态组件/空错误加载态；`PLANNED` 57 页全部 `PlannedModulePage` 且 `allowOperations=false`、`backendApis=[]`；`INTERFACE_ONLY` 25 页无可用操作。
+  5. 旧专业研究模块按 9 个研究分类归位（55 页含 44 个旧页面复用），不删除旧页/旧 API；旧前端 IA 文档改为历史归档并指向新 IA §7。
+  6. 卫生/数据小项：按 P2 任务书禁止改后端与管理员未确认，`network_evidence` ORM（ADR-013）未实施；`.gitignore`/Git 索引（ADR-016）未改；13 裸 SQL 与根目录遗留未动 —— 均为待管理员确认，不在 P2 擅自执行。
+- **验收（实测）**：审计 `local_ai_p2_frontend_audit.json` 18/18 PASS；`npx tsc --noEmit` exit 0；`npm run build` exit 0；前端全量测试通过（`local_ai_p2_verification.json`）；主库 SHA-256 不变、后端/迁移目录 diff 为空；其余任务书验收项见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`。**浏览器真实登录实测未执行**（无临时后端/DB 副本授权），已在测试报告诚实记录原因与复现命令。
 
 ### P3 — 本地模型中心与模型运行时
 

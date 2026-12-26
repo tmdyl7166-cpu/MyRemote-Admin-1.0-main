@@ -3,7 +3,7 @@
 > **产品**：**Local AI Development & Research Platform**（本地 AI 开发与专业研究平台，控制台 `LOCAL AI CONTROL CENTER`）
 > **本文件是项目“当前状态”的唯一事实来源。** 快照日期：**2026-12-26**（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
 > 本文件只记录有证据、可复核的事实；每个关键数字给出日期、证据文件与验证方法。历史阶段报告、旧版本文件快照与 `docs/reports/phases/` 中的数字不再作为当前事实（原文保留在 Git 历史），若与本文件冲突以本文件及对应 P0/P1 证据 JSON 为准。
-> 文档索引：`docs/README.md`；路线/计划：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`、`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`；执行台账：`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`；P1 决策：`docs/status/LOCAL_AI_P1_DECISION_LOG.md`；P1 验收：`docs/status/LOCAL_AI_P1_ACCEPTANCE.md`。
+> 文档索引：`docs/README.md`；路线/计划：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`、`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`；执行台账：`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`；P1 决策：`docs/status/LOCAL_AI_P1_DECISION_LOG.md`；P1 验收：`docs/status/LOCAL_AI_P1_ACCEPTANCE.md`；**P2 验收：`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`**。
 
 ---
 
@@ -13,8 +13,8 @@
 |---|---|---|---|
 | P0 全仓只读审计与基线（`TASK-LOCAL-AI-P0-001`） | `VERIFIED` | 2026-12-26 | 8/8 验收通过；5 份 P0 文档 + 10 个证据 JSON + 3 个审计脚本；交付提交 `8831e4e`；见 `LOCAL_AI_P0_ACCEPTANCE.md` |
 | P1 产品定位与整体架构重构（`TASK-LOCAL-AI-P1-001`） | `VERIFIED` | 2026-12-26 | A–H 验收通过；基线/7 份架构合同/决策/总计划/路线/状态/安全手册/P1 检查脚本与 JSON/验收报告已落盘；P1 自动化架构检查 **24/24 PASS**（连续两次运行结构一致）；后端全量 pytest **556 passed**；前端 `npx tsc --noEmit` + `npm run build` 通过；主库 SHA-256 `6F9F1612…E1B3`、69 表、`0035_execution_control` 不变；业务代码 diff 为空；未删除文件/未新增迁移/未做不可逆清理；见 `LOCAL_AI_P1_ACCEPTANCE.md` |
-| P2 产品入口统一与前端 IA 重构 | `NOT_STARTED` | — | 等待 P1 验收 + 用户确认；不得提前执行 |
-| P3 本地模型中心与模型运行时 | `NOT_STARTED` | — | — |
+| P2 产品入口与前端 IA 重构（`TASK-LOCAL-AI-P2-001`） | `VERIFIED` | 2026-12-26 | 12 一级导航 / 121 二级导航 / 170 页面能力（REAL 51 / PARTIAL 37 / INTERFACE_ONLY 25 / PLANNED 57）/ 64 旧路由重定向 + 1 原位保留（覆盖 P0 65 旧受保护路由）/ 9 专业研究分类 / 74 页面文件；审计 18/18 PASS；`tsc --noEmit` 与 `npm run build` 通过；前端全量测试通过（结果见 `LOCAL_AI_P2_TEST_REPORT.md`）；主库 SHA-256 与后端 diff 不变；P2 文档/JSON 证据已落盘；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md` |
+| P3 本地模型中心与模型运行时 | `NOT_STARTED` | — | 等待 P2 完成后用户明确授权，P2 不自动进入 |
 | P4 统一模型 Provider 与模型路由 | `NOT_STARTED` | — | — |
 | P5 Agent 引擎与 Orchestrator | `NOT_STARTED` | — | — |
 | P6 DAG 工作流中心升级 | `NOT_STARTED` | — | — |
@@ -25,7 +25,7 @@
 | P11 全平台集成验收 | `NOT_STARTED` | — | — |
 | P12 Windows 本地部署、升级与恢复 | `NOT_STARTED` | — | — |
 
-**状态枚举**：阶段用 `NOT_STARTED`/`IN_PROGRESS`/`BLOCKED`/`IMPLEMENTED`/`VERIFIED`（仅 P11 可用 `INTEGRATED`）；能力/页面用 `REAL_IMPLEMENTED`/`PARTIAL`/`INTERFACE_ONLY`/`PREVIEW`/`PLANNED`/`UNAVAILABLE`。禁止把未实现能力写成 READY/VERIFIED。
+**状态枚举**：阶段用 `NOT_STARTED`/`IN_PROGRESS`/`BLOCKED`/`IMPLEMENTED`/`VERIFIED`（仅 P11 可用 `INTEGRATED`）；能力/页面用 `REAL_IMPLEMENTED`/`PARTIAL`/`INTERFACE_ONLY`/`DISABLED`/`BLOCKED`/`PLANNED`（旧 P1 文档保留 `PREVIEW`/`UNAVAILABLE` 历史口径）；P2 统一运行态 9 态 `READY`/`RUNNING`/`STOPPED`/`FAILED`/`DEGRADED`/`NOT_CONFIGURED`/`NOT_IMPLEMENTED`/`PLANNED`/`PERMISSION_DENIED`。禁止把未实现能力写成 READY/VERIFIED。
 
 ---
 
@@ -34,11 +34,13 @@
 | 项 | 真实值 | 证据/验证方法 |
 |---|---|---|
 | 当前分支 | `main` | `git rev-parse --abbrev-ref HEAD`（P1 基线读取） |
-| 当前 HEAD（P1 开始前） | `8831e4e773438fb69c04cc88c779551ddb940e2a`（P0 交付提交） | `git rev-parse HEAD`；`git log -1` |
+| 当前 HEAD（P2 开始前） | `1f9e575f9fc5af31df18b476c6d9d5e59959d857`（`main`，提交信息“P1更新”；工作区含 P2 未提交改动，尚未提交） | `git rev-parse HEAD`；审计 JSON `baseline.git_head` |
+| 当前 HEAD（P1 开始前） | `8831e4e773438fb69c04cc88c779551ddb940e2a`（P0 交付提交） | `git log -1` |
 | P0 审计时代码基线 | `73bda8651ad3da50e602a73d055f756247bf8465` | `LOCAL_AI_P0_ACCEPTANCE.md` / `LOCAL_AI_P0_REPOSITORY_AUDIT.md`；P0 交付提交 `8831e4e` 仅改 20 个文档/证据/脚本文件，未改业务代码，P0 数字对代码仍有效 |
 | P1 开始前工作区 | clean（无未提交变更） | P1-01 读取 `git status --short` 为空；证据 `LOCAL_AI_P1_BASELINE.md` |
 | P1 本轮改动范围（已复核） | 仅 `README.md`、`docs/**`、`scripts/audit/local_ai_p1_architecture_check.py`、`docs/status/evidence/local_ai_p1_architecture_check.json`（实际 `git status --short` 共 24 项，全部位于此范围）；**未改** `backend/`、`frontend/`、`worker-agent/`、`clients/`、`migrations/`、Alembic revisions、P0 证据 JSON、P0 脚本、其他 P0 文档（仅按要求追加 `LOCAL_AI_P0_GAP_LIST.md` §5） | `git status --short` + `git diff --name-only 8831e4e -- backend frontend worker-agent clients migrations development-monitor UDA-Manager` 实测为空（2026-12-26 P1 验收复核） |
-| 主库 SHA-256 | `6F9F161239AC061695F09F985D36514F876B26588465CD6EECE6A341DF10E1B3` | P1 基线只读查询 + 全部回归/验证结束后 `Get-FileHash -Algorithm SHA256 test_database.db` 复核**一致未变**；只读 SQLite 查询：69 表、`alembic_version=0035_execution_control`、`test_tasks=3`、`network_evidence=0` |
+| P2 改动范围（2026-12-26 实测，未提交） | 仅 `frontend/**`（P2 前端代码/测试/`package.json` 的 `test:ci` 并发参数）与 `docs/**`、`scripts/audit/local_ai_p2_frontend_audit.py`；**未改** `backend/`、`worker-agent/`、`clients/`、`migrations/`、`development-monitor/`、`UDA-Manager/`、Alembic revisions、P0/P1 证据 JSON；最终文件计数与清单见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md` §2 | `git status --short`；`git diff --name-only HEAD -- backend worker-agent clients migrations` 为空；审计 JSON `boundaries.protected_dirs_diff_vs_head=[]` |
+| 主库 SHA-256 | `6F9F161239AC061695F09F985D36514F876B26588465CD6EECE6A341DF10E1B3` | P1 基线只读查询 + P2 结束复核一致未变（`local_ai_p2_frontend_audit.json` `baseline.db_unchanged_vs_p1=true`）；只读 SQLite 查询：69 表、`alembic_version=0035_execution_control`、`test_tasks=3`、`network_evidence=0` |
 | 数据库迁移入口 | `backend/db/migrate.py`（upgrade/verify/downgrade 包装 Alembic；自动备份） | `.\backend\venv\Scripts\python.exe -m backend.db.migrate verify`（只读校验） |
 
 ---
@@ -52,13 +54,15 @@
 | Alembic head | `0035_execution_control` | `local_ai_p0_database_inventory.json`；`backend/alembic/versions/0035_execution_control.py` | 只读查 `alembic_version` 表 / `alembic heads`；`migrate verify` 校验 |
 | 迁移链 | 0001 → 0035（35 个 revision；`0035_execution_control` 最新） | `backend/alembic/versions/` | 列目录 + 读取 `down_revision` 链（P0 证据） |
 | 前端路由 / 页面 / 导航项 / preview 导航 | **68 / 61 / 62 / 12** | `docs/status/evidence/local_ai_p0_frontend_inventory.json` | 解析 `frontend/src/router/index.tsx` 路由、`frontend/src/pages/*.tsx` 文件、`frontend/src/config/navigation.tsx` 导航项/preview 标记（P0 脚本） |
-| 前端 `apiRequest` 调用 / 全部匹配后端 | **200 / 200** | `local_ai_p0_frontend_inventory.json`、`local_ai_p0_backend_inventory.json` | 提取前端调用路径与后端 206 路径模板匹配核对（P0 脚本） |
+| 前端 `apiRequest` 调用 / 全部匹配后端（P0 基线，只读保留） | **200 / 200** | `local_ai_p0_frontend_inventory.json`、`local_ai_p0_backend_inventory.json` | 提取前端调用路径与后端 206 路径模板匹配核对（P0 脚本） |
+| **P2 当前前端信息架构（2026-12-26 实测）** | **12 一级导航 / 121 二级导航 / 170 页面能力 / 74 页面文件 / 64 重定向 + 1 原位保留** | `docs/status/evidence/local_ai_p2_frontend_audit.json`；`LOCAL_AI_P2_ROUTE_INVENTORY.md`、`LOCAL_AI_P2_PAGE_INVENTORY.md` | `scripts/audit/local_ai_p2_frontend_audit.py`（纯 TS 配置导入 + 只读文件/Git/DB 检查）18/18 PASS；页面状态 REAL 51 / PARTIAL 37 / INTERFACE_ONLY 25 / PLANNED 57 |
+| **P2 当前前端 API 映射** | **88 页声明真实 API / 140 唯一真实 API；63 页声明规划 API / 50 唯一规划 API** | 同上 `api_mapping`；`LOCAL_AI_P2_API_MAPPING.md` | 对 `pageCapabilities.ts` 页面 `backendApis`/`plannedApis` 去重计数；缺 API 领域 `/models`、`/providers`、`/agents`、`/knowledge-bases`、`/evaluations` 均未伪造 |
 | 后端测试（静态） | **48 个测试文件 / 508 个 `test` 函数** | `local_ai_p0_codebase_metrics.json` | 扫描 `backend/tests/` 统计（静态计数；P1 实际回归结果见 `LOCAL_AI_P1_ACCEPTANCE.md`） |
 | 前端测试（静态） | **20 个测试文件 / 121 个用例** | `local_ai_p0_codebase_metrics.json` | 扫描 `frontend/src/**/*.test.*` / `frontend/src/test/` 统计（静态） |
 | P0 能力盘点 / 映射 / 缺口 | **41 / 36 / 20** | `local_ai_p0_module_inventory.json`、`local_ai_p0_migration_matrix.json`、`local_ai_p0_gap_list.json` | P0 只读盘点 JSON；36 映射分类 KEEP 4 / EXTEND 16 / MIGRATE 3 / ISOLATE 12 / RETIRE 1 / MERGE 0（+NEW 5）；20 缺口严重度 P0 6 / P1 10 / P2 4 |
 | P0 仓库卫生跟踪总数 | 总跟踪 20,523 文件；`development-monitor/frontend/node_modules` 19,759；P0 `build_dist` 类别 149（含根 dist 3 + `node_modules/*/dist/` 路径，统计与 node_modules 重叠）；`tsconfig.tsbuildinfo` 1；根遗留 9（含 4 个 token/session）；根目录 27 个 DB 备份、36 个日志 | `local_ai_p0_repo_hygiene.json` | `git ls-files` 统计 + 磁盘 `Get-ChildItem` 计数（P0 脚本）；详见 `LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md` §1 |
 
-**已过期/不再使用的数字（统一标记）**：旧 `CURRENT_PROJECT_STATE.md` 快照中的 64 表、124/143/150/168/236 等 API 数字、50 页面、旧文档中的 0024/0026/0034 迁移 head 等，均为历史阶段数字，**不是当前事实**；`docs/api/02_API_INTERFACE_CATALOG.md` 等脚本生成的旧快照（168 操作等）待 P2 后按脚本重生成；旧版 `DATABASE_SCHEMA.md` 的 64 表说明已加顶部基线提示，表清单/列细节以实际库与迁移文件为准。
+**已过期/不再使用的数字（统一标记）**：旧 `CURRENT_PROJECT_STATE.md` 快照中的 64 表、124/143/150/168/236 等 API 数字、50 页面、旧文档中的 0024/0026/0034 迁移 head 等，均为历史阶段数字，**不是当前事实**；`docs/api/02_API_INTERFACE_CATALOG.md` 等脚本生成的旧快照（168 操作等）**P2 阶段未重生成**（P2 零后端修改且未执行旧生成脚本），仍为历史快照；如需刷新应按对应脚本只读重生成并单独复核；旧版 `DATABASE_SCHEMA.md` 的 64 表说明已加顶部基线提示，表清单/列细节以实际库与迁移文件为准。
 
 ---
 
@@ -78,7 +82,7 @@
 | `evidence_records` / `findings` / `finding_events` / `credentials` | 4 / 0 / 0 / 0 | 证据/发现项/凭据表存在；凭据表当前 0 行（Provider Secret 仅引用） |
 | `api_calls` / `audit_log` / `api_endpoints` | 2765 / 13 / 185（旧启动快照） | 观测与审计真实存在；`api_endpoints` 185 低于当前 244 操作，下次真实启动重扫后核对（G-02 建议） |
 | `project_profiles` / `project_source_scans` | 0 / 0 | 项目画像/静态扫描表存在，无真实扫描数据 |
-| `network_evidence` | 0 行，17 列，无 ORM | ADR-013 方案 A：P2 补 `NetworkEvidence` ORM 映射（无新迁移）；P1 不改 |
+| `network_evidence` | 0 行，17 列，无 ORM | ADR-013 方案 A 原计划 P2 补 `NetworkEvidence` ORM 映射（无新迁移）；**P2 按任务书零后端修改约束未实施**，主库/后端未变，保持待管理员确认（G-16） |
 | 蓝方业务表 / 测试载体后端表 | 0 / 0 | 蓝方 8 区域当前 `PREVIEW`（窗口层）；测试载体中心 4 页 `PREVIEW`（不生成文件/链接） |
 
 > 以上行数来自 `local_ai_p0_database_inventory.json` 与 P1-01 基线只读查询；P1 未执行任何数据库写入/迁移；主库 SHA-256 在 P1 全部验证结束后复核一致（见 §2）。
@@ -109,7 +113,7 @@
 | **隔离执行/浏览器自动化（D09 目标）** | `UNAVAILABLE`（未验证） | `ENABLE_ISOLATED_EXECUTION=false`；无 Docker/VM 隔离实测；无浏览器自动化环境 | P10 |
 | **能力评估中心（D11）** | `PLANNED` / `NOT_EXIST` | 无评估套件/用例/运行/结果/退化分析/API/页面 | P10/P11 |
 | **专业研究能力（旧业务）** | 混合：见下 | 红方多项 `REAL_IMPLEMENTED`/`PARTIAL`；远程靶场 `PARTIAL`；蓝方 8 区域 `PREVIEW`；测试载体 4 页 `PREVIEW`；漏洞/逆向/钱包 `INTERFACE_ONLY`/`UNAVAILABLE`；观察方只读 `REAL_IMPLEMENTED`；不删除 | P2 归位 / P9 整理 |
-| **前端新 IA（11 导航）** | `PLANNED` | 当前仍为旧五工作区 + 观察方（68 路由/61 页面/62 导航/12 preview）；新 IA 仅在架构文档，未改代码 | P2 |
+| **前端新 IA（P2：12 一级导航）** | **已实施（`VERIFIED`）** | P2 已落地 12 个一级导航 / 121 个二级导航 / 170 页面能力 / 74 页面文件；旧 65 受保护路由 64 重定向 + 1 原位保留；旧 61 页面文件全部保留；模型/Provider/Agent/知识库/评估仅 `INTERFACE_ONLY`/`PLANNED` 入口（P3+ 后端未实现）；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md` | P2 完成；后续功能由 P3–P10 按页面能力接入 |
 | **Windows 部署/升级/恢复** | `PLANNED` / `NOT_EXIST` | `scripts/` 只有 `start_cloud.sh` 与审计/探针/测试辅助脚本；`migrate.py` 有自动备份/verify；无一键安装/诊断/升级/恢复脚本 | P12 |
 
 **旧专业能力逐项现状（P0 模块盘点摘要，不包装为 READY）**：
@@ -129,17 +133,19 @@
 - 主库 `test_database.db` 存在且被 Git 忽略（`*.db`）；根目录存在 27 个 DB 备份（P0 卫生数据，P1 未清理）。
 - `backend/venv`（85.38 MB）、`frontend/node_modules`（191.48 MB）、`development-monitor/frontend/node_modules`（126.37 MB，部分被 Git 跟踪）为本地依赖（P0 卫生数据，P1 未删）；`backend/.env` 当前不存在（配置迁移见 runbook）。
 - 旧启动日志（`p1_*.log` 等 36 个根日志）存在但为历史产物，P1 未读取/未清理；其中可能含旧令牌/敏感输出，**不得作为证据打印或提交**；P1 只读验证以当前实测与 P0/P1 脱敏证据 JSON 为准。
-- **P1 检查与回归结果**：见 `docs/status/LOCAL_AI_P1_ACCEPTANCE.md`（该文件在 P1 结束时生成并记录：P1 架构检查 PASS/FAIL、后端测试、前端 tsc/build、主库 SHA-256、迁移 head、P1 diff 范围）；截至本状态快照生成时 P1 验收尚未完成，不提前宣称通过。
+- **P1 检查与回归结果**：见 `docs/status/LOCAL_AI_P1_ACCEPTANCE.md`（P1 架构检查 24/24 PASS、后端 pytest 556 passed、前端 tsc/build 通过、主库 SHA-256 不变）。
+- **P2 检查与回归结果**：见 `docs/status/LOCAL_AI_P2_TEST_REPORT.md` 与 `docs/status/evidence/local_ai_p2_verification.json`（只读审计 18/18 PASS、TypeScript、Build、前端全量测试、旧功能回归；主库 SHA-256 不变、后端目录 diff 为空）。**浏览器真实登录/菜单/权限实测未执行**：原因与可复现命令见 `LOCAL_AI_P2_TEST_REPORT.md` §5；替代证据为 3 个新增 P2 测试文件（架构/路由/DOM，共用 `p2TestUtils.tsx`）+ `http.test.ts` 扩展 + 既有旧测试全量回归。
+- **当前限制**：模型/Provider/Agent/知识库/评估/资源监测/Git 历史卫生等仍为后续阶段或待管理员确认；未因 P2 改变。
 
 ---
 
-## 7. 待确认事项 / 风险（P1 不执行）
+## 7. 待确认事项 / 风险（P1/P2 均未执行）
 
 1. 凭据与仓库卫生（G-14/G-15）：`SECRET_KEY` 允许在什么窗口轮换、是否重置相关账号/令牌、是否清理 Git 索引/历史、是否改写 `smoke_live_api.py` 凭据读取方式 — 详见 `docs/status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md` §7（H-01～H-05）；P1 未读明文、未删除、未轮换、未执行 `git rm --cached`/`git filter-repo`。
 2. `network_evidence`（G-16）：P1 采用方案 A（P2 补 ORM 映射，无新迁移）；如用户要求删除表，需另立迁移/备份/回滚确认 — ADR-013。
 3. 13 个钱包裸 SQL（G-17）：原位保留、不执行；候选归档到 `docs/_archive/legacy-wallet-sql/` 需用户确认 — ADR-014。
 4. 根目录遗留文件/运行产物（G-18）：有价值历史文档候选归档到 `docs/_archive/`；不擅自删除/移动；运行产物清理需用户确认 — runbook。
-5. P1 结束后是否批准进入 P2（前端导航重构）；未获批准前 P2–P12 均保持 `NOT_STARTED`。
+5. P1 H-01～H-07（凭据轮换、Git 索引/历史清理、`smoke_live_api.py` 凭据改写、`network_evidence` 方案 A、13 个裸 SQL 归档、根目录遗留清理）仍待管理员确认；P2 未执行其中任何一项。P2 未获授权启动真实后端 + 临时数据库副本做浏览器登录实测；是否授权该临时环境验收另行确认。P2 已完成，P3 进入需用户明确授权；P3–P12 保持 `NOT_STARTED`。
 
 ---
 
@@ -149,29 +155,30 @@
 - P0（10 个，未改动）：`docs/status/evidence/local_ai_p0_{backend_inventory,frontend_inventory,database_inventory,repo_hygiene,codebase_metrics,http_probe,module_inventory,migration_matrix,gap_list,summary}.json`
 - P1：`docs/status/evidence/local_ai_p1_architecture_check.json`（P1-18 脚本生成，24 项检查 24 PASS / 0 FAIL）；`docs/status/LOCAL_AI_P1_BASELINE.md`、`docs/status/LOCAL_AI_P1_ACCEPTANCE.md`
 - P1 验收实测（2026-12-26）：后端全量 `pytest backend/tests -q` → `556 passed, 30 warnings in 642.92s`；前端 `npx tsc --noEmit` → exit 0、`npm run build` → exit 0（vite 29.56s，3155 modules；仅既有非致命 chunk 警告）；主库 SHA-256 未变（`6F9F1612…E1B3`）；业务目录相对 `8831e4e` diff 为空
+- P2：`docs/status/evidence/local_ai_p2_frontend_audit.json`（P2 审计脚本生成，18/18 PASS，含 170 页面能力/旧路由映射/API/权限/边界）；`docs/status/evidence/local_ai_p2_verification.json`（tsc/build/前端全量测试/审计/DB/后端边界的命令实测记录）；`docs/status/LOCAL_AI_P2_BASELINE.md`、`LOCAL_AI_P2_ROUTE_INVENTORY.md`、`LOCAL_AI_P2_PAGE_INVENTORY.md`、`LOCAL_AI_P2_MIGRATION_REPORT.md`、`LOCAL_AI_P2_PERMISSION_VALIDATION.md`、`LOCAL_AI_P2_API_MAPPING.md`、`LOCAL_AI_P2_TEST_REPORT.md`、`LOCAL_AI_P2_ACCEPTANCE_REPORT.md`
 - 文档索引：`docs/README.md`
 
 **只读复核命令（PowerShell，不修改数据库/业务代码）**：
 
 ```powershell
 Set-Location D:\D\MyRemote-Admin-1.0-main
-$env:PYTHONPATH = "."
 
-# Git 基线
+# Git 基线（P2 当前 HEAD 与工作区）
 git rev-parse --abbrev-ref HEAD; git rev-parse HEAD; git status --short
-git diff --name-only 8831e4e -- backend frontend worker-agent clients migrations
+git diff --name-only HEAD -- backend worker-agent clients migrations
 
-# 主库哈希与迁移/表数（只读）
+# 主库哈希（只读；P2 未变）
 Get-FileHash -Algorithm SHA256 test_database.db
 .\backend\venv\Scripts\python.exe -m backend.db.migrate verify
-.\backend\venv\Scripts\python.exe scripts\audit\local_ai_p1_architecture_check.py --json docs\status\evidence\local_ai_p1_architecture_check.json
 
-# 后端核心测试（示例；完整清单见 P1 验收报告）
-.\backend\venv\Scripts\python.exe -m pytest backend\tests -q
+# P2 只读审计（生成/核对 docs/status/evidence/local_ai_p2_frontend_audit.json）
+.\backend\venv\Scripts\python.exe scripts\audit\local_ai_p2_frontend_audit.py
 
-# 前端类型检查与构建（只读校验/产物不提交）
-Set-Location frontend; npx tsc --noEmit; npm run build
+# 前端类型检查、生产构建与全量测试（产物不提交）
+Set-Location frontend; npx tsc --noEmit; npm run build; npm run test:ci
 ```
+
+> 说明：P1 的 `local_ai_p1_architecture_check.py` 对应 P1 阶段门禁（要求 P2–P12 为 `NOT_STARTED`），P2 完成后该历史检查不再重跑覆盖 P1 JSON 证据；P1 证据文件只读保留。P2 当前门禁以 `local_ai_p2_frontend_audit.py`（18/18 PASS）与 `local_ai_p2_verification.json` 为准。P3–P12 仍全部 `NOT_STARTED`，P2 完成后停止，等待用户明确授权下一阶段。
 
 > 历史说明：旧版本文件（2026-12-25～12-26 早间快照）的旧数字与旧快照段落已由本文件替代；旧内容仍可在 Git 历史查看。`FEATURE_ACCEPTANCE_MATRIX.md`、`DEVELOPMENT_GAP_ANALYSIS.md`、`FINAL_DECLARATION_COMPLIANCE.md`、`FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` 等为旧路线阶段文档，其数字不覆盖本文件，保留为历史/专项记录。
 

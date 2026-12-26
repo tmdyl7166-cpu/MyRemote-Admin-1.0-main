@@ -7,7 +7,9 @@ import { AuthProvider } from '../contexts/AuthContext'
 import { BackendProvider } from '../contexts/BackendContext'
 import RedteamInfoCapabilityPage from '../pages/RedteamInfoCapabilityPage'
 import RedteamInfoCategoryPage from '../pages/RedteamInfoCategoryPage'
-import { NAV_ITEMS, navItemsOfGroup } from '../config/navigation'
+import { PRIMARY_NAV } from '../config/navigation'
+import { findPageCapability } from '../config/pageCapabilities'
+import { LEGACY_ROUTES } from '../config/legacyRoutes'
 
 const ADMIN = {
   id: 'u1',
@@ -194,13 +196,20 @@ beforeEach(() => {
   writeStoredAuth({ access_token: 't', user: ADMIN, loginAt: '', remember: false })
 })
 
-describe('信息获取能力 · 归属红方工作区', () => {
-  it('归入 02 红方，且不与工具中心/靶场重复', () => {
-    const item = NAV_ITEMS.find((entry) => entry.path === '/redteam/info-capabilities')
-    expect(item?.group).toBe('redteam')
-    expect(item?.labelZh).toBe('信息获取能力')
-    expect(navItemsOfGroup('redteam').map((entry) => entry.path)).toContain('/redteam/info-capabilities')
-    expect(NAV_ITEMS.filter((entry) => entry.path === '/redteam/info-capabilities')).toHaveLength(1)
+describe('信息获取能力 · 归属专业研究红蓝对抗领域', () => {
+  it('归入 /research/red-blue，旧路由映射到新路由且仅登记一次', () => {
+    const research = PRIMARY_NAV.find((module) => module.id === 'research')
+    expect(research?.children.map((item) => item.route)).toContain('/research/red-blue')
+    const item = findPageCapability('/research/red-blue/info-capabilities')
+    expect(item?.component).toBe('RedteamInfoCapabilityPage')
+    expect(item?.title).toBe('情报能力中心')
+    expect(item?.legacyRoutes).toContain('/redteam/info-capabilities')
+    expect(LEGACY_ROUTES.find((route) => route.from === '/redteam/info-capabilities')?.to).toBe(
+      '/research/red-blue/info-capabilities',
+    )
+    expect(
+      LEGACY_ROUTES.filter((route) => route.from === '/redteam/info-capabilities'),
+    ).toHaveLength(1)
   })
 })
 

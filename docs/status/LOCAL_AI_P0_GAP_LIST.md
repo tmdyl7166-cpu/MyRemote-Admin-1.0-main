@@ -204,3 +204,36 @@
 **P1 统计**：20 项全部登记 P1 处理状态；P1 文档/合同范围闭合的缺口：G-01（文档/定位，代码入口 P2）、G-02、G-10（合同）；方案/清单已定待用户确认：G-14、G-15、G-16、G-17、G-18；归属后续阶段：G-03、G-04、G-05、G-06、G-07、G-08、G-09、G-11、G-12、G-13、G-19、G-20。P0 原始 20 项与严重度统计不变；P1 不执行未确认的清理/轮换/删除，也不提前实现后续阶段能力。
 
 （P1 状态表结束）
+
+---
+
+## 6. P2 处理状态（2026-12-26，`TASK-LOCAL-AI-P2-001` 追加；P0 正文/证据与 P1 状态表保持原样不改）
+
+> 口径：`CLOSED_IN_P2` = 在 P2 前端信息架构范围内闭合；`PARTIAL_P2` = P2 完成本阶段部分，剩余受阶段边界/后端禁改约束；`PENDING_ADMIN` = 需管理员明确授权/确认，P2 未执行；`DEFERRED_TO_Pn` = 继续归属后续阶段（P2 只建入口/不伪造能力）。P0 原始 20 项分类与严重度统计不变。
+
+| 缺口 | P0 严重度 | P0 目标阶段 | P2 处理结果 | P2 状态 | 证据 |
+|---|---|---|---|---|---|
+| G-01 产品定义文档入口红蓝主导 | P1 | P1 | P2 完成前端产品入口与信息架构：登录页/全局布局/默认标题 `Local AI Development & Research Platform`、12 一级导航、专业研究归位 09；`index.html` 标题与系统设置页可见品牌已改；`backend/main.py` 标题与 `package.json` 包名属后端/包元数据，P2 按“禁止改后端”边界未动（不影响前端入口） | `PARTIAL_P2`（前端入口已统一；后端标题未授权） | `LOCAL_AI_P2_BASELINE.md`、`LOCAL_AI_P2_MIGRATION_REPORT.md`、前端代码 |
+| G-02 状态文档与代码/DB 漂移 | P1 | P1 | 更新 `CURRENT_PROJECT_STATE.md`（P2 状态/新 IA 数字/证据）、执行台账、路线/总计划/文档索引；P2 数字以审计 JSON 与测试证据为准；`docs/api/` 旧快照未重生成（非 P2 范围，继续标旧快照） | `CLOSED_IN_P2`（状态同步；API 旧快照另行刷新） | `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`、`local_ai_p2_frontend_audit.json` |
+| G-03 本地模型中心/Provider 缺失 | P0 | P3/P4 | P2 仅建立 `/models`、`/providers` 的 `INTERFACE_ONLY` 总览与 `PLANNED` 子页入口；无模型加载/Provider 调用引擎，AI 总览相关计数显示“尚未接入”；后端/表/API 未改 | `DEFERRED_TO_P3_P4`（入口已建，能力未实现） | `LOCAL_AI_P2_PAGE_INVENTORY.md`、`LOCAL_AI_P2_API_MAPPING.md` |
+| G-04 Agent 引擎/Orchestrator 缺失 | P0 | P5 | P2 仅建立 `/agents` 的 `INTERFACE_ONLY` 总览与 `PLANNED` 子页；未实现 Agent/Orchestrator、不提供可用创建/发布/执行按钮 | `DEFERRED_TO_P5`（入口已建） | `LOCAL_AI_P2_API_MAPPING.md`、审计 `planned_with_ops=[]` |
+| G-05 DAG 工作流能力不足 | P0 | P6 | P2 保留现有 4 节点引擎与旧真实页面，归入 `/workflows`；新增节点目录调用真实 `GET /workflows/node-types`，明确当前 4 类 vs 未来 `PLANNED · 尚未支持执行`；未重写 Workflow Engine | `DEFERRED_TO_P6`（导航/节点目录完成） | `LOCAL_AI_P2_MIGRATION_REPORT.md`、`p2Pages.test.tsx` |
+| G-06 统一能力档案缺失 | P1 | P7 | P2 建立 `/capabilities` 中心入口，保留真实工具注册/生命周期/能力目录；能力组合/依赖/验证 5 页 `PLANNED`，未建统一能力档案后端/表 | `DEFERRED_TO_P7`（入口已建） | `LOCAL_AI_P2_ROUTE_INVENTORY.md`、`LOCAL_AI_P2_API_MAPPING.md` |
+| G-07 知识库/向量索引缺失 | P0 | P8 | P2 仅建立 `/knowledge` 的 `INTERFACE_ONLY` 总览与 `PLANNED` 子页；未实现向量库/Embedding/RAG/后端表/API | `DEFERRED_TO_P8`（入口已建） | `LOCAL_AI_P2_API_MAPPING.md` |
+| G-08 AI 开发工作台闭环缺失 | P2 | P2/P7 | P2 建立 `/ai-workbench` 信息架构并整合真实项目/任务/项目画像/仓库分析入口；代码生成/修改/对话/Agent 协作/对比等 9 页 `PLANNED`；未实现闭环 | `DEFERRED_TO_P7`（P2 导航/真实入口整合完成） | `LOCAL_AI_P2_MIGRATION_REPORT.md`、`p2Pages.test.tsx` |
+| G-09 专业研究能力包不完整 | P1 | P9 | P2 按 9 个研究分类归位全部 55 个研究页面（44 旧页面复用/重定向，含蓝方 8 只读预览、靶场、漏洞、风控等）；未删除旧页、未改旧 API/业务；能力包整理仍 P9 | `PARTIAL_P2`（导航归位完成；能力包整理 P9） | `LOCAL_AI_P2_MIGRATION_REPORT.md` §3 |
+| G-10 统一事件模型/跨模块 trace_id 缺失 | P1 | P1/P10 | P2 未实现统一事件/trace；总览“最近执行记录”复用真实 `GET /events` 既有数据，不伪造新事件模型 | `DEFERRED_TO_P10` | `AiOverviewPage.tsx`、`LOCAL_AI_P2_API_MAPPING.md` |
+| G-11 能力评估中心缺失 | P1 | P10/P11 | P2 仅建立 `/evaluations` 的 `INTERFACE_ONLY` 总览与 8 个 `PLANNED` 子页；无评估执行引擎/表/API | `DEFERRED_TO_P10_P11`（入口已建） | `LOCAL_AI_P2_API_MAPPING.md` |
+| G-12 隔离执行环境未验证 | P1 | P10 | P2 保持 `/execution/sandbox` 为 `PLANNED`；不声称隔离执行已验证；既有执行控制/审批/环境真实页面原样保留 | `DEFERRED_TO_P10` | `LOCAL_AI_P2_ROUTE_INVENTORY.md` |
+| G-13 Windows 部署/升级/备份恢复缺失 | P1 | P12 | P2 不涉及部署脚本/安装器/备份恢复；未修改 | `DEFERRED_TO_P12` | 不变 |
+| G-14 Git 跟踪 node_modules/构建产物 | P0 | P1（卫生） | P2 未执行 `git rm --cached`/`.gitignore` 修改/清理；待管理员确认 H-03 | `PENDING_ADMIN` | 审计边界、`LOCAL_AI_P2_ACCEPTANCE_REPORT.md` |
+| G-15 Git 跟踪疑似凭据/弱密钥/历史 | P0 | P1（安全） | P2 未轮换 `SECRET_KEY`/账号令牌、未清 Git 历史、未改 `smoke_live_api.py`、未删除 token/session 文件；Provider 凭据页面仅脱敏只读；待管理员确认 H-01/H-02/H-04/H-05 | `PENDING_ADMIN` | 审计边界、`p2Pages.test.tsx` 凭据脱敏用例 |
+| G-16 `network_evidence` 无 ORM | P2 | P1 | P1 方案 A 原计划 P2 补 ORM，但 P2 任务书 §2.3/§八 要求不擅自修改后端且业务后端零修改；P2 实测 `backend/` diff 为空，未补 `NetworkEvidence` ORM、未新增迁移、未删表。需管理员明确授权后端改动后再实施 | `PENDING_ADMIN`（P2 未实施，保持 P1 方案记录） | `LOCAL_AI_P2_BASELINE.md` §4、审计检查 13/15 |
+| G-17 13 个裸 SQL 未纳管 | P2 | P1/P12 | 原位保留，未执行/未移动/未删除；待管理员确认归档到 `docs/_archive/legacy-wallet-sql/` | `PENDING_ADMIN` | 审计 `migrations_untracked=[]`、不变 |
+| G-18 根目录遗留文件/运行产物 | P2 | P1 卫生清理 | P2 只新增 P2 文档/脚本/证据，不改/不删旧根目录文件/日志/备份/依赖；待管理员确认清理 | `PENDING_ADMIN` | 审计 `git status`、不变 |
+| G-19 前端无后端页面/preview/未引用页 | P1 | P2 | P2 完成全量页面能力登记：170 条（169 受保护 + `/login`）；无缺失组件、无孤儿页面文件；旧 `TestApplicationFactoryPage` 登记为 INTERFACE_ONLY；`SettingsPage` 归 `/system/settings`（PARTIAL、仅真实 GET `/health`、`allowOperations=false`）；蓝方只读预览按 INTERFACE_ONLY 如实登记（7 个 BlueTeamAreaPage 仅 GET 例外）；旧文件不删除 | `CLOSED_IN_P2` | 审计检查 4/5/8/9、`LOCAL_AI_P2_PAGE_INVENTORY.md` |
+| G-20 已实现子系统业务表主库空行 | P2 | P6/P7/P10 等 | P2 不写库、不预置演示数据；总览与真实页面按真实 API 显示 0/空状态/“尚未接入”；未新增表/迁移 | `DEFERRED_TO_PHASES`（无假数据策略在 P2 前端继续执行） | `p2Pages.test.tsx`、审计 DB 哈希一致 |
+
+**P2 统计**：20 项全部追加 P2 状态；P2 范围内闭合 `CLOSED_IN_P2`：G-02、G-19；P2 部分完成 `PARTIAL_P2`：G-01（前端入口完成，后端标题未授权）、G-09（导航归位完成，整理 P9）；`PENDING_ADMIN`：G-14、G-15、G-16、G-17、G-18；继续归属后续阶段：G-03、G-04、G-05、G-06、G-07、G-08、G-10、G-11、G-12、G-13、G-20。P0 原始 20 项与严重度统计不变。
+
+（P2 状态表结束）

@@ -15,12 +15,15 @@ export interface StoredAuth {
 export class ApiError extends Error {
   readonly status: number
   readonly detail: string
+  /** 请求被调用方主动取消（AbortSignal）时为 true，不属于后端错误 */
+  readonly canceled: boolean
 
-  constructor(status: number, detail: string) {
+  constructor(status: number, detail: string, canceled = false) {
     super(detail)
     this.name = 'ApiError'
     this.status = status
     this.detail = detail
+    this.canceled = canceled
   }
 }
 
@@ -82,6 +85,8 @@ interface RequestOptions {
   notifyUnauthorized?: boolean
   /** 超时毫秒数，默认 10s；真实抓取类接口需要更长 */
   timeoutMs?: number
+  /** 调用方取消信号（组件卸载 / 快速切换页面时中止过期请求） */
+  signal?: AbortSignal
 }
 
 function extractDetail(payload: unknown, fallback: string): string {
@@ -106,7 +111,7 @@ function extractDetail(payload: unknown, fallback: string): string {
 }
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, auth = true, notifyUnauthorized = true, timeoutMs = REQUEST_TIMEOUT_MS } = options
+  const { method = 'GET', body, auth = true, notifyUnauthorized = true, timeoutMs = REQUEST_TIMEOUT_MS, signal } = options
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (auth) {
@@ -115,7 +120,20 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
   }
 
   const controller = new AbortController()
-  const timer = window.setTimeout(() => controller.abort(), timeoutMs)
+  let timedOut = false
+  let externallyCanceled = Boolean(signal?.aborted)
+  const onExternalAbort = () => {
+    externallyCanceled = true
+    controller.abort()
+  }
+  if (signal) {
+    if (signal.aborted) controller.abort()
+    else signal.addEventListener('abort', onExternalAbort, { once: true })
+  }
+  const timer = window.setTimeout(() => {
+    timedOut = true
+    controller.abort()
+  }, timeoutMs)
   let res: Response
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -125,12 +143,16 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       signal: controller.signal,
     })
   } catch {
-    throw new ApiError(
-      0,
-      controller.signal.aborted ? '后端 API 请求超时，请检查后端服务状态' : '无法连接后端 API，请确认后端服务已启动',
-    )
+    if (timedOut) {
+      throw new ApiError(0, '后端 API 请求超时，请检查后端服务状态')
+    }
+    if (externallyCanceled || signal?.aborted) {
+      throw new ApiError(0, '请求已取消', true)
+    }
+    throw new ApiError(0, '无法连接后端 API，请确认后端服务已启动')
   } finally {
     window.clearTimeout(timer)
+    signal?.removeEventListener('abort', onExternalAbort)
   }
 
   const raw = res.status === 204 ? '' : await res.text()

@@ -9,7 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest",
-    "test:ci": "vitest run"
+    "test:ci": "vitest run --maxWorkers=2"
   },
   "dependencies": {
     "@ant-design/icons": "^5.2.0",

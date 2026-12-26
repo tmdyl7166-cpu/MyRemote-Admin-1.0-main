@@ -1,12 +1,11 @@
 import type { BackendUser } from '../types/api'
-import type { NavGroupKey } from './navigation'
 
 /**
- * 四种固定身份（与 backend/platform/catalog.py 的四个身份工作台一致）：
- *   超级管理员 / 红方 / 蓝方 / 观察方
+ * 账号身份辅助定义（兼容既有测试与后续账号身份展示）。
  *
- * 注意：身份视图只决定「界面先给谁看哪些工作区」，是体验层过滤。
- * 真正的权限判定始终在后端中间件；前端隐藏菜单不构成任何安全边界。
+ * P2 起前端不再使用“身份视图”过滤侧边栏：全部一级/二级模块统一展示，
+ * 管理员专属页面由页面能力注册表 permission=admin + 路由守卫 + 后端 Admin 鉴权控制。
+ * 这里仅保留账号身份推断与职责说明，不构成任何权限边界。
  */
 export type IdentityKey = 'superadmin' | 'redteam' | 'blueteam' | 'observer'
 
@@ -14,13 +13,11 @@ export interface IdentityProfile {
   key: IdentityKey
   labelZh: string
   labelEn: string
-  /** 该身份默认可见的工作区（顺序不影响侧边栏顺序） */
-  workspaces: NavGroupKey[]
-  /** 登录后默认落地页 */
+  /** 统一信息架构下默认关注的模块 id（仅描述，不用于前端裁剪菜单） */
+  workspaces: string[]
+  /** 登录后默认落地页（统一为平台总览） */
   home: string
-  /** 一句话职责 */
   duty: string
-  /** 可写还是只读 */
   writeAccess: boolean
 }
 
@@ -29,36 +26,36 @@ export const IDENTITIES: IdentityProfile[] = [
     key: 'superadmin',
     labelZh: '超级管理员',
     labelEn: 'Super Admin',
-    workspaces: ['control', 'redteam', 'blueteam', 'tools', 'range', 'observer'],
-    home: '/control/overview',
-    duty: '统一控制、配置与管理；唯一能改执行策略、授权与留存策略的身份',
+    workspaces: ['ai-overview', 'models', 'providers', 'agents', 'workflows', 'capabilities', 'knowledge', 'ai-workbench', 'research', 'execution', 'evaluations', 'system'],
+    home: '/ai-overview',
+    duty: '统一管理平台模块、权限、执行策略与系统配置',
     writeAccess: true,
   },
   {
     key: 'redteam',
     labelZh: '红方',
     labelEn: 'Red Team',
-    workspaces: ['redteam', 'tools', 'range'],
-    home: '/redteam/overview',
-    duty: '在授权范围内组织测试活动、选择已登记工具与能力，并留痕',
+    workspaces: ['ai-overview', 'ai-workbench', 'research', 'execution'],
+    home: '/ai-overview',
+    duty: '在授权范围内使用平台工具、工作流与研究能力开展安全研究并留痕',
     writeAccess: true,
   },
   {
     key: 'blueteam',
     labelZh: '蓝方',
     labelEn: 'Blue Team',
-    workspaces: ['blueteam', 'tools', 'range'],
-    home: '/blueteam',
-    duty: '维护防御侧资产与数据源，产出日志、告警、事件与验证结论',
+    workspaces: ['ai-overview', 'ai-workbench', 'research', 'execution'],
+    home: '/ai-overview',
+    duty: '在授权范围内使用专业研究模块与平台执行能力开展防御验证',
     writeAccess: true,
   },
   {
     key: 'observer',
-    labelZh: '观察方',
+    labelZh: '观察者',
     labelEn: 'Observer',
-    workspaces: ['control', 'redteam', 'blueteam', 'tools', 'range', 'observer'],
-    home: '/observer',
-    duty: '跨工作区只读观察，不产出业务数据、不能修改任何配置',
+    workspaces: ['ai-overview', 'ai-workbench', 'research', 'execution'],
+    home: '/ai-overview',
+    duty: '按项目与账号权限只读查看平台数据，不能修改配置或执行写操作',
     writeAccess: false,
   },
 ]
@@ -70,10 +67,10 @@ export const IDENTITY_BY_KEY: Record<IdentityKey, IdentityProfile> = IDENTITIES.
 
 /**
  * 从后端账号推断身份：
- * - role=observer 或 roles 含 observer → 观察方
- * - 超级管理员（is_superuser 且 role 不是 observer）→ 超级管理员
- * - roles 含 redteam / blueteam → 对应红蓝方
- * - 其余管理员 → 超级管理员，普通用户 → 红方（最小可见面）
+ * - role=observer 或 roles 含 observer → observer
+ * - roles 含 blueteam / redteam → 对应身份
+ * - 超级管理员（is_superuser 且 role 不是 observer）→ superadmin
+ * - 其余普通用户 → redteam（最小可见面，仅用于描述）
  */
 export function identityOfUser(user: BackendUser | null | undefined): IdentityKey {
   if (!user) return 'observer'
@@ -85,8 +82,6 @@ export function identityOfUser(user: BackendUser | null | undefined): IdentityKe
   return 'redteam'
 }
 
-export function visibleWorkspaces(identity: IdentityKey, isAdmin: boolean): NavGroupKey[] {
-  // 非管理员账号不允许切换身份视图，只按账号推断结果呈现
-  if (!isAdmin) return IDENTITY_BY_KEY[identity].workspaces
+export function visibleWorkspaces(identity: IdentityKey, _isAdmin: boolean): string[] {
   return IDENTITY_BY_KEY[identity].workspaces
 }

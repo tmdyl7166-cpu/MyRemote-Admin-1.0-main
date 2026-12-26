@@ -5,7 +5,9 @@ import { MemoryRouter } from 'react-router-dom'
 import { writeStoredAuth } from '../services/http'
 import { AuthProvider } from '../contexts/AuthContext'
 import { BackendProvider } from '../contexts/BackendContext'
-import { NAV_GROUPS, NAV_ITEMS, OBSERVER_GROUP, findNavByPath, navItemsOfGroup } from '../config/navigation'
+import { ALL_NAV_ITEMS, PRIMARY_NAV, findNavByPath } from '../config/navigation'
+import { LEGACY_ROUTES } from '../config/legacyRoutes'
+import { findPageCapability } from '../config/pageCapabilities'
 import { IDENTITIES, identityOfUser } from '../config/identities'
 import { BLUETEAM_AREAS } from '../config/blueTeamAreas'
 import { CARRIER_STATUS_GROUPS, CARRIER_TYPES, SESSION_STAGES } from '../config/carrier'
@@ -176,67 +178,78 @@ beforeEach(() => {
   writeStoredAuth({ access_token: 't', user: ADMIN, loginAt: '', remember: false })
 })
 
-describe('导航：五个工作区 + 观察方独立视角', () => {
-  it('五个工作区编号固定，观察方不在 05 靶场里', () => {
-    expect(NAV_GROUPS.map((group) => group.code)).toEqual(['01', '02', '03', '04', '05'])
-    expect(NAV_GROUPS.map((group) => group.key)).toEqual(['control', 'redteam', 'blueteam', 'tools', 'range'])
-    expect(OBSERVER_GROUP.key).toBe('observer')
-    // 靶场分组不再包含观察方页面
-    expect(navItemsOfGroup('range').map((item) => item.path)).not.toContain('/observer')
-    expect(findNavByPath('/observer')?.path).toBe('/observer')
-    expect(findNavByPath('/observer')?.group).toBe('observer')
+describe('P2 导航：12 个一级模块与专业研究归位', () => {
+  it('12 个一级模块编号、key、路由固定', () => {
+    expect(PRIMARY_NAV.map((module) => module.code)).toEqual([
+      '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12',
+    ])
+    expect(PRIMARY_NAV.map((module) => module.id)).toEqual([
+      'ai-overview',
+      'models',
+      'providers',
+      'agents',
+      'workflows',
+      'capabilities',
+      'knowledge',
+      'ai-workbench',
+      'research',
+      'execution',
+      'evaluations',
+      'system',
+    ])
+    expect(PRIMARY_NAV.map((module) => module.route)).toEqual([
+      '/ai-overview',
+      '/models',
+      '/providers',
+      '/agents',
+      '/workflows',
+      '/capabilities',
+      '/knowledge',
+      '/ai-workbench',
+      '/research',
+      '/execution',
+      '/evaluations',
+      '/system',
+    ])
   })
 
-  it('红方与蓝方都按业务流程拆出二级分组', () => {
-    const redSubs = new Set(navItemsOfGroup('redteam').map((item) => item.sub))
-    expect(redSubs.has('information')).toBe(true)
-    expect(redSubs.has('carriers')).toBe(true)
-    expect(redSubs.has('activities')).toBe(true)
-
-    const blueSubs = new Set(navItemsOfGroup('blueteam').map((item) => item.sub))
-    ;['assets', 'sources', 'monitor', 'alerts', 'incidents', 'rules', 'response', 'verification'].forEach((sub) => {
-      expect(blueSubs.has(sub)).toBe(true)
-    })
-
-    expect(navItemsOfGroup('redteam').map((item) => item.path)).toEqual(
+  it('旧红蓝/靶场页面归入 /research 领域，并通过旧路由映射兼容', () => {
+    const research = PRIMARY_NAV.find((module) => module.id === 'research')!
+    expect(research.children.map((item) => item.route)).toEqual(
       expect.arrayContaining([
-        '/redteam/overview',
-        '/redteam/info-capabilities',
-        '/redteam/software-library',
-        '/app-factory',
-        '/app-factory/preview/html',
-        '/app-factory/records',
-        '/app-factory/sessions',
+        '/research',
+        '/research/red-blue',
+        '/research/network-security',
+        '/research/vulnerability',
+        '/research/reverse-engineering',
+        '/research/automation-testing',
+        '/research/data-analysis',
+        '/research/financial-risk',
+        '/research/network-system',
+        '/research/custom-projects',
       ]),
     )
-
-    expect(navItemsOfGroup('blueteam').map((item) => item.path)).toEqual(
-      expect.arrayContaining([
-        '/blueteam',
-        '/blueteam/assets',
-        '/blueteam/logs',
-        '/blueteam/monitor',
-        '/blueteam/alerts',
-        '/blueteam/incidents',
-        '/blueteam/rules',
-        '/blueteam/response',
-        '/blueteam/verification',
-      ]),
+    // 信息获取能力旧页迁移到红蓝对抗研究
+    const infoCapability = ALL_NAV_ITEMS.find((item) => item.id === 'research-red-blue-info-capabilities')
+    expect(infoCapability).toBeUndefined() // 旧页不在二级导航中，但注册表与旧路由映射必须存在
+    expect(LEGACY_ROUTES.find((item) => item.from === '/redteam/info-capabilities')?.to).toBe(
+      '/research/red-blue/info-capabilities',
     )
-    // 蓝方 8 个业务区域与导航条目一一对应（数据源区域复用已有的真实日志状态页 /blueteam/logs）
-    BLUETEAM_AREAS.forEach((area) => {
-      const path = area.key === 'sources' ? '/blueteam/logs' : `/blueteam/${area.key}`
-      expect(NAV_ITEMS.some((item) => item.path === path)).toBe(true)
-    })
+    expect(findPageCapability('/research/red-blue/info-capabilities')?.component).toBe('RedteamInfoCapabilityPage')
+    // 旧远程靶场页面归入网络与系统分析
+    expect(findPageCapability('/research/network-system/range/targets/RNG-AAA111')?.component).toBe('RangeTargetDetailPage')
+    expect(findPageCapability('/research/network-system/range')?.component).toBe('RangeOverviewPage')
+    // 旧路由不直接出现在新导航中，但重定向到新路由
+    expect(findNavByPath('/research/network-system/range/targets/RNG-AAA111')?.route).toBe('/research/network-system')
   })
 })
 
 describe('四种身份视图', () => {
   it('身份 → 工作区与首页', () => {
     expect(IDENTITIES.map((item) => item.key)).toEqual(['superadmin', 'redteam', 'blueteam', 'observer'])
-    expect(IDENTITIES.find((item) => item.key === 'observer')?.home).toBe('/observer')
+    expect(IDENTITIES.find((item) => item.key === 'observer')?.home).toBe('/ai-overview')
     expect(IDENTITIES.find((item) => item.key === 'observer')?.writeAccess).toBe(false)
-    expect(IDENTITIES.find((item) => item.key === 'redteam')?.home).toBe('/redteam/overview')
+    expect(IDENTITIES.find((item) => item.key === 'redteam')?.home).toBe('/ai-overview')
   })
 
   it('后端账号推断身份：超管 / 红方 / 蓝方 / 观察方', () => {

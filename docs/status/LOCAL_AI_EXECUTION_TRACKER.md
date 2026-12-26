@@ -11,8 +11,8 @@
 |---|---|---|---|---|
 | P0 | `TASK-LOCAL-AI-P0-001` 全仓只读审计与基线 | `VERIFIED` | 2026-12-26 | 5 份 P0 文档、10 个 `local_ai_p0_*.json`、3 个审计脚本；8/8 验收（`LOCAL_AI_P0_ACCEPTANCE.md`）；交付提交 `8831e4e` |
 | P1 | `TASK-LOCAL-AI-P1-001` 产品定位与整体架构重构 | `VERIFIED`（2026-12-26，A–H 验收通过） | 2026-12-26 | 基线、7 份架构合同、决策日志、总计划、路线、状态、前端 IA、安全手册、P1 检查脚本与 24/24 PASS 证据、验收报告；后端 pytest 556 passed、前端 tsc/build 通过、主库 SHA-256/69 表/`0035_execution_control` 不变（见 §2 与 `LOCAL_AI_P1_ACCEPTANCE.md`） |
-| P2 | 产品入口统一与前端 IA 重构 | `NOT_STARTED` | — | 尚未开始；等待用户确认 P1 验收后进入 |
-| P3 | 本地模型中心与模型运行时 | `NOT_STARTED` | — | 尚未开始 |
+| P2 | `TASK-LOCAL-AI-P2-001` 产品入口与前端信息架构重构 | `VERIFIED`（2026-12-26，P2-01～P2-10 验收通过） | 2026-12-26 | 12 一级/121 二级导航；170 页面能力（REAL 51/PARTIAL 37/INTERFACE_ONLY 25/PLANNED 57）；64 旧路由重定向 + 1 原位保留（覆盖 65 旧受保护路由）；9 研究分类/74 页面文件；审计 18/18 PASS；tsc/build/前端全量测试通过；8 份 P2 文档 + 2 份 JSON 证据（`LOCAL_AI_P2_ACCEPTANCE_REPORT.md`） |
+| P3 | 本地模型中心与模型运行时 | `NOT_STARTED` | — | 尚未开始；等待用户明确授权，P2 完成后停止 |
 | P4 | 统一模型 Provider 与模型路由 | `NOT_STARTED` | — | 尚未开始 |
 | P5 | Agent 引擎与 Orchestrator | `NOT_STARTED` | — | 尚未开始 |
 | P6 | DAG 工作流中心升级 | `NOT_STARTED` | — | 尚未开始 |
@@ -23,7 +23,7 @@
 | P11 | 全平台集成验收 | `NOT_STARTED` | — | 尚未开始 |
 | P12 | Windows 本地部署、升级与恢复 | `NOT_STARTED` | — | 尚未开始 |
 
-> 阶段状态不得越级：P2–P12 均为 `NOT_STARTED`；本地模型加载/Provider/Agent/DAG 新节点/知识库/评估/隔离环境/Windows 安装均未在 P1 实现，也未被标记为已实现。
+> 阶段状态不得越级：P0/P1/P2 已 `VERIFIED`；P3–P12 均为 `NOT_STARTED`；本地模型加载/Provider/Agent/DAG 新节点/知识库/评估/隔离环境/Windows 安装均未实现，也未被标记为已实现。P2 完成后停止，不自动进入 P3。
 
 ## 2. P1 执行步骤台账（P1-01 → P1-18 + 验收）
 
@@ -49,14 +49,29 @@
 | P1-18 | P1 自动化架构一致性检查 | 已完成（PASS） | `scripts/audit/local_ai_p1_architecture_check.py`、`docs/status/evidence/local_ai_p1_architecture_check.json` | 复用 P0 证据（不 import P0 顶层执行脚本）；只读、可重复、输出 PASS/FAIL+文件路径/原因；不写 DB/不改业务代码/不输出密钥；24 项检查 24 PASS / 0 FAIL，连续两次运行除 `generated_at` 外结构一致 |
 | P1 验收 | 回归测试与验收报告 | 已完成（`VERIFIED`） | `docs/status/LOCAL_AI_P1_ACCEPTANCE.md` | 后端全量 `pytest backend/tests -q`：556 passed（30 warnings，642.92s）；前端 `npx tsc --noEmit` exit 0、`npm run build` exit 0；DB 主库 SHA-256 `6F9F1612…E1B3`、69 表、`0035_execution_control` 不变；`git status --short` 24 项全部为 P1 文档/脚本/证据，业务目录 diff 为空；A–H 逐项通过；P2–P12 保持 `NOT_STARTED`，停止等待用户确认进入 P2 |
 
-## 3. P1 待用户确认事项（§待确认，不阻塞 P1 验收）
+## 4. P2 执行步骤台账（P2-01 → P2-10 + 验收）
+
+| 步骤 | 内容 | 状态 | 交付物（实际落盘） | 备注 |
+|---|---|---|---|---|
+| P2-01 | 前端代码现状审计 | 已完成 | `docs/status/LOCAL_AI_P2_BASELINE.md`、`LOCAL_AI_P2_ROUTE_INVENTORY.md`、`LOCAL_AI_P2_PAGE_INVENTORY.md` | 技术栈/旧路由 68/页面 61/导航 62/200 调用；对照 P0 65 旧受保护路由（不覆盖 P0 证据）；11→12 导航口径说明 |
+| P2-02 | 建立新的产品导航 | 已完成 | `frontend/src/config/navigationData.ts`、`navigation.tsx`、`AdminLayout.tsx`、`LOCAL_AI_P2_ROUTE_INVENTORY.md` | 12 一级 / 121 二级 / 图标 / 路由 / 权限 / 页面状态 / 面包屑 / 页面标题；统一配置派生 |
+| P2-03 | 重构全局布局 | 已完成 | `AdminLayout.tsx`、`contexts/ThemeContext.tsx`、`contexts/ProjectContext.tsx`、`index.css`、`App.tsx` | 左侧可折叠导航、顶部模块/页面标题/项目选择/全局搜索/任务状态/系统状态/通知/用户菜单；右侧面板默认关闭、按需显示；默认深色+浅色兼容；移动端 Drawer |
+| P2-04 | 页面能力注册表 | 已完成 | `config/pageCapabilities.ts`、`config/status.ts`、`components/{PlannedModulePage,UnifiedStatusTag,PageStates}.tsx`、`LOCAL_AI_P2_PAGE_INVENTORY.md` | 170 条能力（169 受保护 + `/login`）；6 功能态 + 9 统一态；权限/API/依赖/数据来源/空状态/操作边界；57 PLANNED 全部 `allowOperations=false`、`backendApis=[]` |
+| P2-05 | 整合已有真实功能 | 已完成 | `pages/AiOverviewPage.tsx`、`AiWorkbenchHomePage.tsx`、`CapabilitiesOverviewPage.tsx`、`CredentialsPage.tsx`、`ExecutionOverviewPage.tsx`、`ExecutionControlPage.tsx`、`ExecutionResultsPage.tsx`、`RepositoryAnalysisPage.tsx`、`SystemCenterPage.tsx`、`SystemHealthPage.tsx`、`WorkflowNodeCatalogPage.tsx` 等，复用 Developer Center/Workflows/Tool Registry/Queue/Worker/Execution Control/Evidence/Reports 等原组件 | 不删除旧页、不用静态页替换真实功能；64 重定向中 63 条原组件复用；`docs/status/LOCAL_AI_P2_MIGRATION_REPORT.md` |
+| P2-06 | 建立未来功能入口 | 已完成 | `/models`、`/providers`、`/agents`、`/knowledge`、`/evaluations` 总览 `PlannedModulePage`（`INTERFACE_ONLY`）+ 子页 `PLANNED`；`/ai-overview/resources` INTERFACE_ONLY | 统一视觉/导航/结构；显示真实状态与缺口 API；不伪造模型/Provider/Agent/知识库/评估运行数据；无可用假操作 |
+| P2-07 | 迁移专业研究模块 | 已完成 | `config/researchCategories.ts`、`pages/ResearchCenterPage.tsx`、`ResearchCategoryPage.tsx`、44 个旧研究页面路由归位 | 9 分类（红蓝 23 页/网络 6/漏洞 3/逆向 1/自动化 3/数据分析 1/金融风控 2/网络系统 14/自定义 1）；旧页/旧 API 全保留；安全约束/权限不变；`LOCAL_AI_P2_MIGRATION_REPORT.md` §3 |
+| P2-08 | 统一交互和视觉 | 已完成 | `index.css`、`PageStates.tsx`、`UnifiedStatusTag.tsx`、`PlannedModulePage.tsx`、`AdminLayout.tsx`、`CredentialsPage.tsx` | 统一卡片/表格/表单/弹窗/空/加载/错误/状态标签/搜索/分页/响应式；凭据只读脱敏；`docs/status/LOCAL_AI_P2_PERMISSION_VALIDATION.md`、`LOCAL_AI_P2_API_MAPPING.md` |
+| P2-09 | 全局回归测试 | 已完成 | `frontend/src/test/p2TestUtils.tsx`、`p2Architecture.test.tsx`、`p2Routing.test.tsx`、`p2Pages.test.tsx`、`services/http.test.ts`、`range.test.tsx`、`frontend/package.json`（test:ci `--maxWorkers=2`） | 12 导航/路由加载/二级有效/能力登记/旧路由兼容/未登录拦截/非管理员拒绝/项目作用域/401-403-404-500/无假数据/PLANNED 无操作/旧功能可用；TS/Build/全量测试结果见 `LOCAL_AI_P2_TEST_REPORT.md` 与 `local_ai_p2_verification.json` |
+| P2-10 | P2 最终验收 | 已完成（`VERIFIED`） | `scripts/audit/local_ai_p2_frontend_audit.py`、`docs/status/evidence/local_ai_p2_frontend_audit.json`（18/18 PASS）、`local_ai_p2_verification.json`、`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md` | 逐条验收证据、剩余问题与管理员决策事项；P3–P12 保持 `NOT_STARTED`；DB/后端无变化 |
+
+## 5. P1 待用户确认事项（§待确认，不阻塞 P1 验收）
 
 - 凭据轮换（`SECRET_KEY`、相关账号/令牌）、Git 索引/历史清理、`smoke_live_api.py` 凭据改写：见 `LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md` §7 H-01～H-06；P1 未执行任何一项。
 - `network_evidence` 方案 A（P2 补 ORM，无迁移）请确认；如需改为删除表需另立迁移/备份/回滚。
 - 13 个裸 SQL 是否归档到 `docs/_archive/legacy-wallet-sql/`；根目录遗留文件归档/清理；均待确认。
 - P1 验收通过后是否批准进入 P2。
 
-## 4. 后续阶段记录规则（从 P2 起）
+## 6. 后续阶段记录规则（从 P2 起）
 
 - 每阶段开始前：重读 `CURRENT_PROJECT_STATE.md`、本 tracker、master plan、对应领域架构合同；若上下文压缩/跨环境，先读真实文件与工具 schema，不凭记忆。
 - 每阶段完成后：新增 `LOCAL_AI_P{n}_BASELINE.md`（开始）与 `LOCAL_AI_P{n}_ACCEPTANCE.md`（结束），更新阶段状态表与本文件、master plan、路线、缺口清单、`docs/README.md`，保留旧证据，运行该阶段检查脚本并落 JSON 证据；停下等待用户确认下一阶段。

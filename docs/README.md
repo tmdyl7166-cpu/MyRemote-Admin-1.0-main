@@ -2,10 +2,10 @@
 
 本目录存放 **Local AI Development & Research Platform（本地 AI 开发与专业研究平台）** 的全部项目文档。仓库根目录仅保留入口 [`README.md`](../README.md) 作为 Markdown 入口；所有新文档按类别落位到 `docs/`，并先在本索引登记。
 
-- 文档索引版本：2.0（2026-12-26，`TASK-LOCAL-AI-P1-001` P1-03 重建）
+- 文档索引版本：2.1（2026-12-26，P1-03 重建；`TASK-LOCAL-AI-P2-001` 追加 P2 条目与状态说明）
 - 当前状态唯一事实来源：[`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md)
 - 产品定位：**Local AI Development & Research Platform / 本地 AI 开发与专业研究平台**
-- 状态口径：能力/页面用 `REAL_IMPLEMENTED` / `PARTIAL` / `INTERFACE_ONLY` / `PREVIEW` / `PLANNED` / `UNAVAILABLE`；阶段用 `NOT_STARTED` / `IN_PROGRESS` / `BLOCKED` / `IMPLEMENTED` / `VERIFIED`（仅 P11 可用 `INTEGRATED`）。
+- 状态口径：能力/页面用 `REAL_IMPLEMENTED` / `PARTIAL` / `INTERFACE_ONLY` / `DISABLED` / `BLOCKED` / `PLANNED`（P1 历史文档保留 `PREVIEW` / `UNAVAILABLE` 旧口径说明）；阶段用 `NOT_STARTED` / `IN_PROGRESS` / `BLOCKED` / `IMPLEMENTED` / `VERIFIED`（仅 P11 可用 `INTEGRATED`）。P2 统一状态为 9 态 `READY/RUNNING/STOPPED/FAILED/DEGRADED/NOT_CONFIGURED/NOT_IMPLEMENTED/PLANNED/PERMISSION_DENIED`。
 
 ---
 
@@ -14,7 +14,7 @@
 1. **所有角色先读**：根 [`README.md`](../README.md) → [`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md)（当前状态唯一事实来源）→ [`planning/NEXT_DEVELOPMENT_ROADMAP.md`](planning/NEXT_DEVELOPMENT_ROADMAP.md)（P0–P12 路线）→ [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md)（总计划/WBS/门禁）。
 2. **了解产品与架构**：当前架构 [`architecture/PROJECT_ARCHITECTURE.md`](architecture/PROJECT_ARCHITECTURE.md) → 产品说明 [`architecture/PROJECT_DESCRIPTION.md`](architecture/PROJECT_DESCRIPTION.md) → 目标架构 [`architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md`](architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md) → 领域模型 [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md)。
 3. **开发新能力前必读**：数据库 [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md)、事件 [`architecture/LOCAL_AI_EVENT_CONTRACT.md`](architecture/LOCAL_AI_EVENT_CONTRACT.md)、权限 [`architecture/LOCAL_AI_PERMISSION_MATRIX.md`](architecture/LOCAL_AI_PERMISSION_MATRIX.md)、API [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md)、前端 IA [`architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`](architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md)、决策 [`status/LOCAL_AI_P1_DECISION_LOG.md`](status/LOCAL_AI_P1_DECISION_LOG.md)。
-4. **追踪阶段/验收**：[`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) → P0 文档 [`status/LOCAL_AI_P0_REPOSITORY_AUDIT.md`](status/LOCAL_AI_P0_REPOSITORY_AUDIT.md)（+ 能力盘点/映射/缺口/验收）→ P1 基线 [`status/LOCAL_AI_P1_BASELINE.md`](status/LOCAL_AI_P1_BASELINE.md) → P1 验收 [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md)。
+4. **追踪阶段/验收**：[`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) → P0 文档 [`status/LOCAL_AI_P0_REPOSITORY_AUDIT.md`](status/LOCAL_AI_P0_REPOSITORY_AUDIT.md)（+ 能力盘点/映射/缺口/验收）→ P1 基线 [`status/LOCAL_AI_P1_BASELINE.md`](status/LOCAL_AI_P1_BASELINE.md) → P1 验收 [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md) → P2 基线 [`status/LOCAL_AI_P2_BASELINE.md`](status/LOCAL_AI_P2_BASELINE.md) → P2 验收 [`status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`](status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md)。
 5. **安全/清理操作**：[`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md)（方案与待确认手册；P1 未执行）。
 6. **历史资料**：`reports/phases/`（9 份旧阶段报告，只读存档，数字已过期）；`_archive/`（只读）；旧路线/旧阶段状态文件保留但不再作为当前主路线/状态依据。
 
@@ -83,8 +83,8 @@ docs/
 
 | 文档 | 状态 | 用途/维护 |
 |---|---|---|
-| [`architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`](architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md) | 生效（P1 新增，**目标 IA To-Be，P2 实施依据**） | 11 个一级导航、二级页面职责、依赖 API、后端领域、数据来源、权限、当前状态、计划阶段；页面状态 6 值；旧→新映射；P2 重构约束 |
-| [`frontend/FRONTEND_INFORMATION_ARCHITECTURE.md`](frontend/FRONTEND_INFORMATION_ARCHITECTURE.md) | 现状兼容说明（P1 修订） | 当前代码仍在运行的旧“五工作区 + 观察方”现状（As-Is）、旧页面细节/预览边界/四身份；目标见上篇；P2 后转为现状归档 |
+| [`architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`](architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md) | 生效（P1 目标 IA 合同 + P2 实施结果 §7） | P1 原始 11 个一级导航设计保留为历史合同；§7 记录 P2 任务书实施的 12 个一级导航（Provider 服务中心独立为 03）、二级页面、API/权限/状态与旧→新映射 |
+| [`frontend/FRONTEND_INFORMATION_ARCHITECTURE.md`](frontend/FRONTEND_INFORMATION_ARCHITECTURE.md) | 历史归档（P2 起仅 As-Is 记录） | P0/P1 时点旧“五工作区 + 观察方”IA 现状与预览边界；P2 已完成 12 导航重构，当前 IA 以 `LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md` §7 与 P2 清单为准 |
 | [`api/03_PAGE_API_MAPPING.md`](api/03_PAGE_API_MAPPING.md) | 旧快照（脚本生成，禁止手改） | 旧页面↔接口映射；P2 后按新前端/API 重新生成；当前页面/路由数以 `CURRENT_PROJECT_STATE.md` 为准 |
 | [`api/07_API_ACCEPTANCE_AND_INTEGRATION.md`](api/07_API_ACCEPTANCE_AND_INTEGRATION.md) | 旧验收文档（部分有效） | 历史权限矩阵/联调/验收命令；当前验证以 P1 验收报告为准 |
 
@@ -192,9 +192,9 @@ docs/
 
 | 文档 | 状态 | 用途 |
 |---|---|---|
-| [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md) | 生效（P1 新增） | P0–P12 转型总计划：原则、阶段总览、各阶段 WBS、阶段门禁、P1 验收标准、风险与假设、文档/证据规范 |
-| [`planning/NEXT_DEVELOPMENT_ROADMAP.md`](planning/NEXT_DEVELOPMENT_ROADMAP.md) | 生效（P1 重写） | P0–P12 路线：每阶段目标/主要模块/前置依赖/交付物/验收条件/当前状态；缺口→阶段映射；下一阶段门禁 |
-| [`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) | 生效（P1 新增） | 阶段总状态表 + P1 步骤台账（P1-01～P1-18/验收）+ 待确认事项 + 后续记录规则 |
+| [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md) | 生效（P1 新增，P2 完成后同步状态） | P0–P12 转型总计划：原则、阶段总览、各阶段 WBS、阶段门禁、P1 验收标准、风险与假设、文档/证据规范；P2 状态 `VERIFIED`、P3–P12 `NOT_STARTED` |
+| [`planning/NEXT_DEVELOPMENT_ROADMAP.md`](planning/NEXT_DEVELOPMENT_ROADMAP.md) | 生效（P1 重写，P2 完成后同步） | P0–P12 路线：每阶段目标/主要模块/前置依赖/交付物/验收条件/当前状态；P2 按 12 导航任务书对齐；缺口→阶段映射；下一阶段门禁 |
+| [`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) | 生效（P2 更新） | 阶段总状态表（P0/P1/P2 `VERIFIED`，P3–P12 `NOT_STARTED`）+ P1 步骤台账 + **P2-01～P2-10/验收步骤台账** + 待确认事项 + 记录规则 |
 | [`planning/AI_RED_TEAM_DEPLOYMENT_PLAN.md`](planning/AI_RED_TEAM_DEPLOYMENT_PLAN.md) | 历史参考（旧定位） | 旧红蓝部署计划；新部署（Windows 安装/升级/恢复）在 P12 设计，当前不代表新平台路线 |
 | [`planning/项目部署核心.md`](planning/项目部署核心.md) | 历史参考（旧定位） | 旧平台定位/核心功能/扩展性说明；产品定位以 README/PROJECT_DESCRIPTION 为准 |
 | [`planning/攻方最终落地能力说明.md`](planning/攻方最终落地能力说明.md) | 历史参考（旧专业能力） | 旧攻方能力体系定义（保留为 08 专业研究能力历史说明） |
@@ -206,18 +206,26 @@ docs/
 
 | 文档 | 状态 | 用途/维护 |
 |---|---|---|
-| [`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md) | **生效（唯一当前状态事实来源，P1 重写）** | 阶段状态、Git/DB 基线、关键数字（含证据文件与验证方法）、数据库关键行、能力/模块 6 态、待确认事项、复核命令 |
+| [`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md) | **生效（唯一当前状态事实来源，P2 更新）** | 阶段状态（P2 `VERIFIED`，P3–P12 `NOT_STARTED`）、Git/DB 基线、P2 新 IA 数字（12/121/170/65 等）、数据库关键行、能力/模块状态、待确认事项、复核命令 |
 | [`status/LOCAL_AI_P1_BASELINE.md`](status/LOCAL_AI_P1_BASELINE.md) | 生效（P1-01） | P1 执行前基线：Git/DB/P0 文件/P0 证据完整性、关键基线、P1 约束与检查口径 |
-| [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md) | 生效（P1 最终验收报告） | P1 执行摘要、代码/文档修改清单、架构/数据/事件/权限/API/前端设计、P0 缺口处理、未解决问题/风险/待确认、自动化检查与测试结果、P1 阶段状态（只有全部通过才 `VERIFIED`） |
+| [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md) | 生效（P1 最终验收报告） | P1 执行摘要、代码/文档修改清单、架构/数据/事件/权限/API/前端设计、P0 缺口处理、未解决问题/风险/待确认、自动化检查与测试结果、P1 阶段状态（`VERIFIED`） |
 | [`status/LOCAL_AI_P1_DECISION_LOG.md`](status/LOCAL_AI_P1_DECISION_LOG.md) | 生效（P1-17） | ADR-001～ADR-016：背景/证据/备选/选择/原因/影响/风险/后续阶段 |
-| [`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md) | 生效（P1-14 只读方案） | 不含明文的风险报告、`.gitignore` 检查与建议、凭据轮换手册、Git 索引/历史清理手册、本地配置迁移规划、待确认事项 |
-| [`status/evidence/`](status/evidence/) | 生效（机器证据目录） | P0 10 个 JSON（只读保留不手改）+ P1 `local_ai_p1_architecture_check.json`（脚本生成，不手改）；只放脱敏审计证据 |
+| [`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md) | 生效（P1-14 只读方案；P2 未执行） | 不含明文的风险报告、`.gitignore` 检查与建议、凭据轮换手册、Git 索引/历史清理手册、本地配置迁移规划、待确认事项 |
+| [`status/LOCAL_AI_P2_BASELINE.md`](status/LOCAL_AI_P2_BASELINE.md) | 生效（P2-01 / 基线） | P2 执行前基线、前端现状审计（技术栈/路由/页面/导航/权限/API/重复/旧页迁移）、11→12 导航口径对齐、不变量 |
+| [`status/LOCAL_AI_P2_ROUTE_INVENTORY.md`](status/LOCAL_AI_P2_ROUTE_INVENTORY.md) | 生效（P2-02） | 12 一级/121 二级/170 页面模式/64 重定向+1 保留完整映射表；路由生成、权限门禁、动态路由 |
+| [`status/LOCAL_AI_P2_PAGE_INVENTORY.md`](status/LOCAL_AI_P2_PAGE_INVENTORY.md) | 生效（P2-04） | 170 页面能力字段、状态/模块分布、新增页面/组件、状态边界与全量清单 |
+| [`status/LOCAL_AI_P2_MIGRATION_REPORT.md`](status/LOCAL_AI_P2_MIGRATION_REPORT.md) | 生效（P2-05～P2-07） | 65 旧路由/各模块迁移方式、9 个研究分类明细、真实功能整合与回归、剩余迁移事项 |
+| [`status/LOCAL_AI_P2_PERMISSION_VALIDATION.md`](status/LOCAL_AI_P2_PERMISSION_VALIDATION.md) | 生效（P2-08 / 权限） | 认证/页面/菜单/操作/项目作用域分层验证、159 authenticated/10 admin/1 public、管理员页/导航对照 |
+| [`status/LOCAL_AI_P2_API_MAPPING.md`](status/LOCAL_AI_P2_API_MAPPING.md) | 生效（P2-08 / API） | 88 页 140 唯一真实 API、63 页 50 唯一规划 API、统一 `apiRequest` 行为、5 个新领域缺口与页面映射 |
+| [`status/LOCAL_AI_P2_TEST_REPORT.md`](status/LOCAL_AI_P2_TEST_REPORT.md) | 生效（P2-09） | P2 审计 18/18 PASS、TypeScript/Build、前端全量测试、新增用例清单、浏览器实测说明与复现命令 |
+| [`status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`](status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md) | 生效（P2-10 最终验收报告） | P2 逐条验收表、最终执行报告（HEAD/文件统计/导航/路由/API/测试/DB/后端/剩余问题/管理员决策）、阶段状态 `VERIFIED`、P2 停止等待 P3 授权 |
+| [`status/evidence/`](status/evidence/) | 生效（机器证据目录） | P0 10 个 JSON（只读保留不手改）+ P1 `local_ai_p1_architecture_check.json`（P1 只读保留）+ P2 `local_ai_p2_frontend_audit.json`（脚本生成，18/18 PASS）+ P2 `local_ai_p2_verification.json`（命令实测结果证据）；只放脱敏审计证据 |
 | [`status/LOCAL_AI_P0_REPOSITORY_AUDIT.md`](status/LOCAL_AI_P0_REPOSITORY_AUDIT.md) | 生效（P0 审计基线，保留） | P0 全仓只读审计（244 操作/206 路径、68 路由/61 页面/200 调用、迁移链/69 表 vs 67 ORM、HTTP 探测、卫生/凭据风险、只读保证） |
 | [`status/LOCAL_AI_P0_MODULE_INVENTORY.md`](status/LOCAL_AI_P0_MODULE_INVENTORY.md) | 生效（P0 盘点，保留） | 41 项能力按 7 类状态与代码/接口/表/测试证据 |
 | [`status/LOCAL_AI_P0_MIGRATION_MATRIX.md`](status/LOCAL_AI_P0_MIGRATION_MATRIX.md) | 生效（P0 映射，保留） | 36 项新旧模块映射（KEEP/EXTEND/MIGRATE/MERGE/RETIRE/ISOLATE + 5 NEW）；分类统计不改 |
-| [`status/LOCAL_AI_P0_GAP_LIST.md`](status/LOCAL_AI_P0_GAP_LIST.md) | 生效（P0 缺口，P1 已追加状态表） | 20 项缺口（P0 6/P1 10/P2 4）证据/影响/建议 + **P1 处理状态表**（文档闭合/方案/待确认/后续阶段） |
+| [`status/LOCAL_AI_P0_GAP_LIST.md`](status/LOCAL_AI_P0_GAP_LIST.md) | 生效（P0 缺口，P1 + P2 已追加状态表） | 20 项缺口（P0 6/P1 10/P2 4）证据/影响/建议 + **P1 处理状态表** + **P2 处理状态表**（P2 范围闭合/待管理员确认/后续阶段） |
 | [`status/LOCAL_AI_P0_ACCEPTANCE.md`](status/LOCAL_AI_P0_ACCEPTANCE.md) | 生效（P0 验收，8/8 VERIFIED） | P0 验收逐条核对、交付物/证据清单、复跑命令、状态分级与待确认事项 |
-| `status/LOCAL_AI_P2_ACCEPTANCE.md` … `LOCAL_AI_P12_ACCEPTANCE.md` | `PLANNED`（未到阶段，未创建） | 后续各阶段验收报告，按阶段生成；当前不存在、不占位假完成 |
+| `status/LOCAL_AI_P3_ACCEPTANCE.md` … `LOCAL_AI_P12_ACCEPTANCE.md` | `PLANNED`（未到阶段，未创建） | 后续各阶段验收报告，按阶段生成；当前不存在、不占位假完成（P2 已交付 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`） |
 | [`status/FEATURE_ACCEPTANCE_MATRIX.md`](status/FEATURE_ACCEPTANCE_MATRIX.md)、[`status/DEVELOPMENT_GAP_ANALYSIS.md`](status/DEVELOPMENT_GAP_ANALYSIS.md)、[`status/FINAL_DECLARATION_COMPLIANCE.md`](status/FINAL_DECLARATION_COMPLIANCE.md)、[`status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md`](status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md) | 旧路线历史文档（保留） | 旧红蓝阶段/四身份/矩阵/差距；数字不再作为当前状态事实，不覆盖 `CURRENT_PROJECT_STATE.md` |
 | [`status/DEVELOPER_CENTER_IMPLEMENTATION.md`](status/DEVELOPER_CENTER_IMPLEMENTATION.md)、[`status/DEV_INFRA_AUDIT.md`](status/DEV_INFRA_AUDIT.md)、[`status/FULL_REPOSITORY_AUDIT.md`](status/FULL_REPOSITORY_AUDIT.md)、[`status/DOC_CURRENT_IMPLEMENTATION_AUDIT.md`](status/DOC_CURRENT_IMPLEMENTATION_AUDIT.md)、[`status/MILESTONE_PROGRESS.md`](status/MILESTONE_PROGRESS.md)、[`status/VERSION_HISTORY.md`](status/VERSION_HISTORY.md) | 历史/专项参考（保留） | 旧 Developer Center 实施/开发基础设施审计/旧全仓审计/文档审计/里程碑/版本历史；当前状态以 `CURRENT_PROJECT_STATE.md` 为准 |
 | [`status/FINAL_STATE_DOCUMENT.md`](status/FINAL_STATE_DOCUMENT.md) | 历史（只读） | 早期最终状态声明，不作为现状依据 |
