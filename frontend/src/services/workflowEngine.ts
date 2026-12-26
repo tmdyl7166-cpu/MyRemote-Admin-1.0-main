@@ -13,6 +13,9 @@ export type WorkflowRunStatus =
   | 'QUEUED'
   | 'RUNNING'
   | 'WAITING_APPROVAL'
+  | 'CANCELLING'
+  | 'CANCELLED'
+  | 'TIMEOUT'
   | 'SUCCEEDED'
   | 'PARTIAL'
   | 'FAILED'
@@ -20,6 +23,8 @@ export type WorkflowNodeStatus =
   | 'PENDING'
   | 'RUNNING'
   | 'WAITING_APPROVAL'
+  | 'CANCELLED'
+  | 'TIMEOUT'
   | 'SUCCEEDED'
   | 'FAILED'
   | 'SKIPPED'
@@ -274,10 +279,14 @@ export function decideWorkflowApproval(
 export const RUN_STATUS_META: Record<string, { label: string; color: string }> = {
   QUEUED: { label: '排队中', color: 'default' },
   RUNNING: { label: '执行中', color: 'processing' },
+  RUN_CANCELLING: { label: '正在取消', color: 'volcano' },
+  CANCELLING: { label: '正在取消', color: 'volcano' },
   WAITING_APPROVAL: { label: '等待审批', color: 'gold' },
   SUCCEEDED: { label: '成功', color: 'green' },
   PARTIAL: { label: '部分完成', color: 'orange' },
   FAILED: { label: '失败', color: 'red' },
+  CANCELLED: { label: '已取消', color: 'default' },
+  TIMEOUT: { label: '执行超时', color: 'magenta' },
 }
 
 export const NODE_STATUS_META: Record<string, { label: string; color: string }> = {
@@ -286,8 +295,13 @@ export const NODE_STATUS_META: Record<string, { label: string; color: string }> 
   WAITING_APPROVAL: { label: '等待审批', color: 'gold' },
   SUCCEEDED: { label: '成功', color: 'green' },
   FAILED: { label: '失败', color: 'red' },
+  CANCELLED: { label: '已取消', color: 'default' },
+  TIMEOUT: { label: '超时', color: 'magenta' },
   SKIPPED: { label: '已跳过', color: 'default' },
 }
+
+/** 运行中且可被取消的状态（终态一律不可再取消） */
+export const CANCELLABLE_RUN_STATUSES = ['QUEUED', 'RUNNING', 'WAITING_APPROVAL']
 
 export const NODE_TYPE_META: Record<string, { label: string; color: string }> = {
   start: { label: '起点', color: 'default' },

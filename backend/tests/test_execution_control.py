@@ -15,9 +15,13 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
@@ -476,6 +480,183 @@ def test_run_budget_blocks_downstream_workflow(client, db, world):
     assert ec.BUDGET_CONSUMED in events
 
 
+def test_node_budget_exhausted_stops_node(client, db, world):
+    """节点级预算：节点自己声明的 max_runtime_ms 必须真的决定进程看门狗期限。"""
+    headers = _headers(client, world["superuser"])
+    graph = {
+        "nodes": [
+            {"key": "start", "type": "start"},
+            {"key": "slow", "type": "tool", "tool_key": "proc_probe",
+             "params": {"command": "sleep_probe", "seconds": 60}, "timeout_seconds": 60,
+             "budget": {"max_runtime_ms": 1500}},
+            {"key": "end", "type": "end"},
+        ],
+        "edges": [{"from": "start", "to": "slow"}, {"from": "slow", "to": "end"}],
+    }
+    created = client.post(
+        "/api/v1/workflows",
+        headers=headers,
+        json={"project_id": world["project"].id, "name": "节点预算", "graph": graph},
+    )
+    assert created.status_code == 201, created.text
+    ref = created.json()["workflow_ref"]
+    assert client.post(f"/api/v1/workflows/{ref}/versions/1/freeze", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/workflows/{ref}/publish", headers=headers).status_code == 200
+    started = client.post(
+        f"/api/v1/workflows/{ref}/runs", headers=headers,
+        json={"environment_id": world["env"].environment_id},
+    )
+    assert started.status_code == 202, started.text
+    run_ref = started.json()["run_ref"]
+
+    # 工作流节点的进程挂在子工具运行上：先拿到节点的 tool_run_ref，再查进程台账
+    def _node_tool_run() -> str | None:
+        resp = client.get(f"/api/v1/workflows/runs/{run_ref}", headers=headers)
+        if resp.status_code != 200:
+            return None
+        for node in resp.json().get("nodes") or []:
+            if node.get("node_key") == "slow" and node.get("tool_run_ref"):
+                return node["tool_run_ref"]
+        return None
+
+    tool_run_ref = _wait(_node_tool_run, timeout=20.0)
+    assert tool_run_ref, "节点应当拉起子工具运行"
+    row = _wait(
+        lambda: _process_row(db, tool_run_ref)
+        if (_process_row(db, tool_run_ref) or None) and _process_row(db, tool_run_ref).pid
+        else None,
+        timeout=20.0,
+    )
+    assert row is not None, "节点应当真实启动进程"
+    pid = row.pid
+    assert _wait(lambda: _dead(pid), timeout=20.0), f"节点预算到期后 PID {pid} 仍存活"
+
+    last = None
+    deadline = time.monotonic() + 90
+    while time.monotonic() < deadline:
+        resp = client.get(f"/api/v1/workflows/runs/{run_ref}", headers=headers)
+        assert resp.status_code == 200
+        last = resp.json()
+        if last["status"] in ("SUCCEEDED", "PARTIAL", "FAILED", "TIMEOUT", "CANCELLED"):
+            break
+        time.sleep(0.2)
+    assert last["status"] == "TIMEOUT", last
+    nodes = {n["node_key"]: n for n in last["nodes"]}
+    assert nodes["slow"]["status"] == "TIMEOUT", nodes["slow"]
+    assert nodes["end"]["status"] == "SKIPPED", nodes["end"]
+    db.rollback()
+    node_budget = ec.find_budget(db, ec.LEVEL_NODE, f"{run_ref}:slow")
+    assert node_budget is not None
+    usage = ec._usage_row(db, node_budget)
+    assert int(usage.used_runtime_ms or 0) > 0
+    assert usage.exhausted_at is not None or usage.used_runtime_ms >= 1000
+
+
+def test_cancel_and_timeout_race_single_terminal(client, db, world):
+    """取消与超时同时发生：进程只能死一次，终态只能有一个。"""
+    headers = _headers(client, world["superuser"])
+    _set_tool_timeout(db, world["tool"], 2, max_seconds=2)
+    run = _enqueue(db, world, {"command": "sleep_probe", "seconds": 60})
+    assert _wait(lambda: (_process_row(db, run.run_ref) or None), timeout=20.0)
+    pid = _process_row(db, run.run_ref).pid
+
+    # 在超时看门狗（2s）临近到期时发起取消
+    time.sleep(1.5)
+    resp = _cancel(client, headers, "tool_run", run.run_ref, "与超时并发")
+    assert resp.status_code in (202, 409), resp.text
+    assert _wait(lambda: _dead(pid), timeout=15.0), f"PID {pid} 仍存活"
+
+    finished = tool_run_service.wait_for_run(run.run_ref, timeout=30.0)
+    assert finished is not None
+    assert finished.status in ("CANCELLED", "TIMEOUT"), finished.status
+    final = finished.status
+    # 再等一会儿，确认不会有第二个线程把它改成别的终态
+    time.sleep(1.5)
+    assert _run_status(db, run.run_ref) == final
+    db.rollback()
+    proc_row = _process_row(db, run.run_ref)
+    assert proc_row.kill_reason in (pc.KILL_CANCEL, pc.KILL_TIMEOUT)
+    assert proc_row.exited_at is not None
+
+
+def test_run_budget_not_reset_on_replay(client, db, world):
+    """同一个 idempotency_key 重放不会新建运行、也不会重置运行级预算。"""
+    headers = _headers(client, world["superuser"])
+    graph = {
+        "nodes": [
+            {"key": "start", "type": "start"},
+            {"key": "only", "type": "tool", "tool_key": "proc_probe",
+             "params": {"command": "sleep_probe", "seconds": 1}, "timeout_seconds": 30},
+            {"key": "end", "type": "end"},
+        ],
+        "edges": [{"from": "start", "to": "only"}, {"from": "only", "to": "end"}],
+    }
+    created = client.post(
+        "/api/v1/workflows",
+        headers=headers,
+        json={"project_id": world["project"].id, "name": "幂等重放", "graph": graph},
+    )
+    assert created.status_code == 201, created.text
+    ref = created.json()["workflow_ref"]
+    assert client.post(f"/api/v1/workflows/{ref}/versions/1/freeze", headers=headers).status_code == 200
+    assert client.post(f"/api/v1/workflows/{ref}/publish", headers=headers).status_code == 200
+    body = {"environment_id": world["env"].environment_id, "idempotency_key": "exec004-replay-key"}
+    first = client.post(f"/api/v1/workflows/{ref}/runs", headers=headers, json=body)
+    assert first.status_code == 202, first.text
+    run_ref = first.json()["run_ref"]
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        resp = client.get(f"/api/v1/workflows/runs/{run_ref}", headers=headers)
+        if resp.json()["status"] in ("SUCCEEDED", "PARTIAL", "FAILED", "TIMEOUT", "CANCELLED"):
+            break
+        time.sleep(0.2)
+    db.rollback()
+    budget = ec.find_budget(db, ec.LEVEL_RUN, run_ref)
+    usage_before = ec._usage_row(db, budget)
+    ops_before = int(usage_before.used_operations or 0)
+
+    replay = client.post(f"/api/v1/workflows/{ref}/runs", headers=headers, json=body)
+    assert replay.status_code in (200, 202), replay.text
+    assert replay.json()["run_ref"] == run_ref, "同一 idempotency_key 必须复用同一运行"
+    db.rollback()
+    budgets = db.scalars(
+        select(ExecutionBudgets).where(ExecutionBudgets.scope_ref == run_ref)
+    ).all()
+    assert len(budgets) == 1, "重放不能新建第二条运行级预算"
+    usage_after = ec._usage_row(db, budgets[0])
+    assert int(usage_after.used_operations or 0) == ops_before, "重放不能重置运行级用量"
+
+
+def test_concurrent_runs_accumulate_project_budget(db, world, superuser):
+    """并发运行在项目预算上累计消耗，不会各记一份、也不会漏记。"""
+    ec.upsert_budget(
+        db,
+        scope_kind=ec.LEVEL_PROJECT,
+        scope_ref=world["project"].id,
+        limits={"max_operations": 2, "max_concurrent_runs": 2},
+        project_id=world["project"].id,
+        actor=superuser,
+    )
+    _set_tool_timeout(db, world["tool"], 30, max_seconds=30)
+    first = _enqueue(db, world, {"command": "sleep_probe", "seconds": 1})
+    second = _enqueue(db, world, {"command": "sleep_probe", "seconds": 1})
+    for run in (first, second):
+        done = tool_run_service.wait_for_run(run.run_ref, timeout=60.0)
+        assert done is not None and done.status == "SUCCEEDED", (done.status, done.error)
+
+    db.rollback()
+    budget = ec.find_budget(db, ec.LEVEL_PROJECT, world["project"].id)
+    usage = ec._usage_row(db, budget)
+    assert int(usage.used_operations or 0) == 2, "两个运行必须累计记 2 次操作"
+    assert int(usage.active_runs or 0) == 0, "结束后并发占用必须归还"
+    assert int(usage.used_runtime_ms or 0) > 0
+
+    # 额度用尽后第三次必须被拒绝（不会因为并发/缓存漏扣）
+    with pytest.raises(Exception) as exc:
+        _enqueue(db, world, {"command": "sleep_probe", "seconds": 1})
+    assert "预算" in str(exc.value)
+
+
 def test_project_budget_isolated_between_projects(db, world, superuser):
     other = factories.make_project(db, superuser)
     ec.upsert_budget(
@@ -616,3 +797,155 @@ def test_recover_interrupted_releases_reservation(db, world, superuser):
         )
     ).all()
     assert affected
+
+
+# ---------------------------------------------------------------------------
+# 11. 重试不能绕过预算（真实执行路径：失败一次 = 真实消耗一次额度）
+# ---------------------------------------------------------------------------
+
+
+def test_retry_cannot_bypass_project_budget(client, db, world):
+    """失败的运行同样消耗"操作"额度：反复失败重试无法绕过项目预算。"""
+    headers = _headers(client, world["superuser"])
+    ec.upsert_budget(
+        db,
+        scope_kind=ec.LEVEL_PROJECT,
+        scope_ref=world["project"].id,
+        limits={"max_operations": 2, "max_concurrent_runs": 4},
+        project_id=world["project"].id,
+        actor=world["superuser"],
+    )
+    _set_tool_timeout(db, world["tool"], 20, max_seconds=20)
+    bad_params = {"command": "sleep_probe", "seconds": 100000}  # 超出可信命令允许范围 → 真实执行失败
+
+    for attempt in (1, 2):
+        run = _enqueue(db, world, bad_params)
+        done = tool_run_service.wait_for_run(run.run_ref, timeout=60.0)
+        # 参数越界在适配器里被拦截（不是预算拦截）：真实尝试过、必须照样记 1 次操作额度
+        assert done is not None and done.status in ("FAILED", "BLOCKED"), (
+            attempt, getattr(done, "status", None), getattr(done, "error", None)
+        )
+        assert "预算" not in (done.error or ""), "这次失败不能是预算拒绝（否则测不到重试消耗）"
+        db.rollback()
+        budget = ec.find_budget(db, ec.LEVEL_PROJECT, world["project"].id)
+        usage = ec._usage_row(db, budget)
+        db.refresh(usage)
+        assert int(usage.used_operations or 0) == attempt, (
+            f"第 {attempt} 次失败必须真实消耗 1 次操作额度，实际 {usage.used_operations}"
+        )
+        assert int(usage.active_runs or 0) == 0, "失败结束必须归还并发占用"
+
+    # 第 3 次（"重试"）必须被后端执行入口拒绝，而不是靠前端数字
+    before = db.scalar(
+        select(ToolExecutionRuns).where(ToolExecutionRuns.project_id == world["project"].id).order_by(None)
+    )
+    assert before is not None
+    with pytest.raises(tool_run_service.ToolRunBlocked) as exc:
+        _enqueue(db, world, {"command": "sleep_probe", "seconds": 1})
+    assert "预算" in str(exc.value)
+    db.rollback()
+    rejected = db.scalars(
+        select(ExecutionControlEvents).where(
+            ExecutionControlEvents.event_type == ec.BUDGET_REJECTED,
+            ExecutionControlEvents.project_id == world["project"].id,
+        )
+    ).all()
+    assert rejected, "预算拒绝必须留下 execution.budget.rejected 事件"
+    assert any("operations" in str(item.detail or "") for item in rejected)
+    # 被拒绝的这次不能留下"已启动"的运行
+    db.rollback()
+    running = db.scalars(
+        select(ToolExecutionRuns).where(
+            ToolExecutionRuns.project_id == world["project"].id,
+            ToolExecutionRuns.status.in_(("QUEUED", "RUNNING")),
+        )
+    ).all()
+    assert running == [], f"预算不足不得留下排队/运行中的任务：{running}"
+
+
+# ---------------------------------------------------------------------------
+# 12. 服务异常退出：宿主进程被杀后不留孤儿，重启恢复收口
+# ---------------------------------------------------------------------------
+
+
+def test_crash_kills_orphans_and_recovers(db, world, superuser):
+    """真实狂奔：独立进程执行 → 被强杀 → 后代进程必须一起死 → 恢复收口。"""
+    repo_root = Path(__file__).resolve().parents[2]
+    run = ToolExecutionRuns(
+        run_ref=tool_run_service.new_run_ref(),
+        tool_pk=world["tool"].id,
+        tool_key="proc_probe",
+        status="QUEUED",
+        params={"command": "tree_probe", "seconds": 120, "child_seconds": 120},
+        project_id=world["project"].id,
+        created_at=_now(),
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    ec.ensure_run_budget(db, run_ref=run.run_ref, project_id=world["project"].id, actor=superuser)
+    reservation = ec.reserve_budget(
+        db,
+        run_ref=run.run_ref,
+        project_id=world["project"].id,
+        requested={ec.METRIC_OPERATIONS: 1},
+        runs_delta=1,
+        actor=superuser,
+    )
+    run.budget_reservation = ec.dump_reservation(reservation)
+    db.add(run)
+    db.commit()
+    run_id = run.id
+    run_ref = run.run_ref
+
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(repo_root)
+    env["DATABASE_URL"] = os.environ["DATABASE_URL"]
+    env["EVIDENCE_STORAGE_PATH"] = os.environ["EVIDENCE_STORAGE_PATH"]
+    env["ENVIRONMENT"] = "test"
+    env["SECRET_KEY"] = os.environ["SECRET_KEY"]
+    child = subprocess.Popen(
+        [sys.executable, "-m", "backend.tests.exec_crash_child", run_id],
+        cwd=str(repo_root),
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    try:
+        row = _wait(lambda: _process_row(db, run_ref), timeout=60.0)
+        assert row is not None, "子进程必须真的起了受监督进程"
+        host_pid = row.pid
+        assert pc.pid_alive(host_pid), "受监督进程必须真实存活"
+        assert pc.pid_alive(child.pid)
+
+        # 模拟服务异常退出：直接杀宿主 Python 进程（不经过产品取消链路）
+        child.kill()
+        child.wait(timeout=30)
+        ended = _wait(lambda: not pc.pid_alive(host_pid), timeout=30.0)
+        assert ended, f"Job Object 随宿主进程关闭后必须杀掉后代进程，但 PID {host_pid} 仍存活"
+
+        db.rollback()
+        crashed = db.scalar(select(ToolExecutionRuns).where(ToolExecutionRuns.run_ref == run_ref))
+        assert crashed.status in ("RUNNING", "QUEUED"), "崩溃现场应保持非终态，交给恢复流程收口"
+        stats = ec.recover_interrupted(db)
+        assert stats["tool_runs"] >= 1
+        db.rollback()
+        fresh = db.scalar(select(ToolExecutionRuns).where(ToolExecutionRuns.run_ref == run_ref))
+        assert fresh.status == "FAILED" and "重启" in (fresh.error or "")
+        assert not fresh.budget_reservation
+        events = db.scalars(
+            select(ExecutionControlEvents).where(
+                ExecutionControlEvents.run_ref == run_ref,
+                ExecutionControlEvents.event_type == "execution.recovered",
+            )
+        ).all()
+        assert events
+        budget = ec.find_budget(db, ec.LEVEL_RUN, run_ref)
+        usage = ec._usage_row(db, budget)
+        db.refresh(usage)
+        assert int(usage.reserved_operations or 0) == 0
+    finally:
+        if child.poll() is None:
+            child.kill()
+            child.wait(timeout=30)
+

@@ -25,6 +25,7 @@ import {
   PlayCircleOutlined,
   ReloadOutlined,
   SafetyCertificateOutlined,
+  StopOutlined,
   ThunderboltOutlined,
 } from '@ant-design/icons'
 import PageHeader from '../components/PageHeader'
@@ -38,6 +39,7 @@ import { listEnvironments } from '../services/environments'
 import type { ApiEnvironment, ApiProject } from '../types/api'
 import { formatDateTime } from '../utils/project'
 import {
+  CANCELLABLE_RUN_STATUSES,
   FAILURE_POLICY_META,
   NODE_STATUS_META,
   NODE_TYPE_META,
@@ -59,6 +61,20 @@ import type {
   WorkflowNodeRun,
   WorkflowRun,
 } from '../services/workflowEngine'
+import {
+  BUDGET_LEVEL_META,
+  BUDGET_METRIC_META,
+  budgetPercent,
+  cancelExecution,
+  listBudgets,
+  listExecutionEvents,
+  listExecutionProcesses,
+} from '../services/executionControl'
+import type {
+  BudgetRecord,
+  ExecutionEventRecord,
+  ExecutionProcessRecord,
+} from '../services/executionControl'
 
 const DEFAULT_GRAPH = {
   nodes: [
@@ -133,6 +149,10 @@ export default function RangeWorkflowsPage() {
   const [runDetail, setRunDetail] = useState<WorkflowRun | null>(null)
   const [runLoading, setRunLoading] = useState(false)
   const [runError, setRunError] = useState<string | null>(null)
+  const [runBudgets, setRunBudgets] = useState<BudgetRecord[]>([])
+  const [runProcesses, setRunProcesses] = useState<ExecutionProcessRecord[]>([])
+  const [runControlEvents, setRunControlEvents] = useState<ExecutionEventRecord[]>([])
+  const [cancelling, setCancelling] = useState<string | null>(null)
 
   const [startOpen, setStartOpen] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -198,10 +218,30 @@ export default function RangeWorkflowsPage() {
     setRunLoading(true)
     setRunError(null)
     try {
-      setRunDetail(await getWorkflowRun(runRef))
+      const run = await getWorkflowRun(runRef)
+      setRunDetail(run)
+      // 预算 / 进程 / 执行控制事件都来自后端真实台账；取不到只影响这几块展示，不影响运行详情
+      const [budgets, processes, events] = await Promise.all([
+        listBudgets({ run_ref: runRef }).catch(() => null),
+        listExecutionProcesses({ target_ref: runRef, limit: 50 }).catch(() => null),
+        listExecutionEvents({ run_ref: runRef, limit: 100 }).catch(() => null),
+      ])
+      setRunBudgets(
+        (budgets?.items ?? []).filter(
+          (item) => item.level !== 'node' || item.scope.startsWith(`${runRef}:`),
+        ),
+      )
+      const toolRefs = new Set(
+        (run.nodes ?? []).map((node) => node.tool_run_ref).filter((ref): ref is string => Boolean(ref)),
+      )
+      setRunProcesses((processes?.items ?? []).filter((item) => !toolRefs.size || toolRefs.has(item.target_ref)))
+      setRunControlEvents(events?.items ?? [])
     } catch (err) {
       setRunDetail(null)
       setRunError(errorMessage(err))
+      setRunBudgets([])
+      setRunProcesses([])
+      setRunControlEvents([])
     } finally {
       setRunLoading(false)
     }
@@ -320,6 +360,40 @@ export default function RangeWorkflowsPage() {
     }
   }, [detail, load, message, openRun, startForm])
 
+  const cancelRun = useCallback(
+    (run: WorkflowRun) => {
+      modal.confirm({
+        title: `取消运行 ${run.run_ref}？`,
+        content:
+          '取消请求会先落库，再由 Worker 终止真实执行进程及其子进程并等待退出。终态以接口返回为准，页面不会自己改状态。',
+        okText: '发出取消',
+        okButtonProps: { danger: true },
+        onOk: async () => {
+          setCancelling(run.run_ref)
+          try {
+            const result = await cancelExecution({
+              target_kind: 'workflow_run',
+              target_ref: run.run_ref,
+              reason: '工作流页面手动取消',
+            })
+            if (result.effective) {
+              message.success(`取消已生效，后端状态 ${result.status}${result.replay ? '（重复请求，已回放）' : ''}`)
+            } else {
+              message.warning(`取消请求已记录，但后端状态仍是 ${result.status}：${result.detail}`)
+            }
+            await load()
+            await openRun(run.run_ref)
+          } catch (err) {
+            message.error(errorMessage(err))
+          } finally {
+            setCancelling(null)
+          }
+        },
+      })
+    },
+    [load, message, modal, openRun],
+  )
+
   const decide = useCallback(
     (run: WorkflowRun, approval: WorkflowApproval, decision: 'approve' | 'reject') => {
       modal.confirm({
@@ -372,7 +446,9 @@ export default function RangeWorkflowsPage() {
     const waiting = runs.filter((r) => r.status === 'WAITING_APPROVAL').length
     const failed = runs.filter((r) => r.status === 'FAILED').length
     const succeeded = runs.filter((r) => r.status === 'SUCCEEDED' || r.status === 'PARTIAL').length
-    return { waiting, failed, succeeded }
+    const cancelled = runs.filter((r) => r.status === 'CANCELLED' || r.status === 'CANCELLING').length
+    const timedOut = runs.filter((r) => r.status === 'TIMEOUT').length
+    return { waiting, failed, succeeded, cancelled, timedOut }
   }, [runs])
 
   const columns: TableColumnsType<WorkflowDefinition> = [
@@ -478,6 +554,27 @@ export default function RangeWorkflowsPage() {
       dataIndex: 'created_at',
       width: 170,
       render: (value: string) => formatDateTime(value),
+    },
+    {
+      title: '操作',
+      width: 110,
+      render: (_, row) =>
+        CANCELLABLE_RUN_STATUSES.includes(row.status) ? (
+          <Button
+            size="small"
+            type="link"
+            danger
+            icon={<StopOutlined />}
+            loading={cancelling === row.run_ref}
+            onClick={() => cancelRun(row)}
+          >
+            取消
+          </Button>
+        ) : (
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+            终态
+          </Typography.Text>
+        ),
     },
   ]
 
@@ -613,6 +710,13 @@ export default function RangeWorkflowsPage() {
           color="#dc2626"
           icon={<CloseCircleOutlined />}
           foot="失败原因逐节点可查"
+        />
+        <StatCard
+          title="取消 / 超时"
+          value={`${stats.cancelled} / ${stats.timedOut}`}
+          color="#7c3aed"
+          icon={<StopOutlined />}
+          foot="硬取消与超时分别留痕"
         />
       </div>
 
@@ -893,8 +997,149 @@ export default function RangeWorkflowsPage() {
               )}
             </Descriptions>
 
-            {runDetail.status === 'WAITING_APPROVAL' && (
-              <PanelCard title="待审批" hint="需 task.approve；重复决定会 409">
+            <Space wrap>
+              {CANCELLABLE_RUN_STATUSES.includes(runDetail.status) ? (
+                <Button
+                  danger
+                  icon={<StopOutlined />}
+                  loading={cancelling === runDetail.run_ref}
+                  onClick={() => cancelRun(runDetail)}
+                >
+                  取消运行（终止真实进程）
+                </Button>
+              ) : (
+                <Tag color="default">已是终态，不可取消</Tag>
+              )}
+              <Button icon={<ReloadOutlined />} onClick={() => void openRun(runDetail.run_ref)}>
+                刷新状态
+              </Button>
+              {runDetail.status === 'TIMEOUT' && (
+                <Typography.Text type="secondary">
+                  超时已按节点期限终止进程，下游节点不启动
+                </Typography.Text>
+              )}
+            </Space>
+
+            <PanelCard
+              title="执行预算"
+              hint="三级预算（节点 / 单次运行 / 项目）真实用量，数字由后端台账给出"
+            >
+              {runBudgets.length === 0 ? (
+                <Empty description="没有预算记录（可能是历史运行，迁移前发起）" />
+              ) : (
+                <Space direction="vertical" size="small" style={{ width: '100%' }}>
+                  {runBudgets.map((budget) => (
+                    <div key={budget.budget_ref}>
+                      <Space size={6} wrap>
+                        <Tag color={budget.level === 'project' ? 'purple' : budget.level === 'run' ? 'blue' : 'cyan'}>
+                          {BUDGET_LEVEL_META[budget.level]?.label ?? budget.level}
+                        </Tag>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {budget.scope}
+                        </Typography.Text>
+                        {budget.exhausted_at && <Tag color="red">已耗尽</Tag>}
+                      </Space>
+                      <Space size={16} wrap style={{ marginTop: 4 }}>
+                        {Object.entries(budget.metrics)
+                          .filter(([, metric]) => metric.limit !== null || metric.used > 0)
+                          .map(([key, metric]) => (
+                            <Tooltip
+                              key={key}
+                              title={`上限 ${metric.limit ?? '不限'} · 已用 ${metric.used} · 预留 ${metric.reserved} · 剩余 ${
+                                metric.remaining ?? '不限'
+                              }`}
+                            >
+                              <Typography.Text style={{ fontSize: 12 }}>
+                                {BUDGET_METRIC_META[key]?.label ?? key}：{metric.used}
+                                {metric.limit !== null ? ` / ${metric.limit}` : ''}
+                                {metric.limit !== null ? `（${budgetPercent(metric)}%）` : ''}
+                              </Typography.Text>
+                            </Tooltip>
+                          ))}
+                      </Space>
+                      {budget.exhausted_reason && (
+                        <Typography.Text type="danger" style={{ fontSize: 12, display: 'block' }}>
+                          耗尽原因：{budget.exhausted_reason}
+                        </Typography.Text>
+                      )}
+                    </div>
+                  ))}
+                </Space>
+              )}
+            </PanelCard>
+
+            <PanelCard title="受监督进程" hint="PID / 子进程 / 终止原因由进程控制层写入，取消与超时都会留痕">
+              {runProcesses.length === 0 ? (
+                <Empty description="没有进程记录（本机执行或历史运行）" />
+              ) : (
+                <Table
+                  rowKey="process_ref"
+                  size="small"
+                  pagination={false}
+                  dataSource={runProcesses}
+                  columns={[
+                    { title: '进程', dataIndex: 'process_ref', render: (v: string) => <Typography.Text copyable>{v}</Typography.Text> },
+                    { title: '命令', dataIndex: 'command_key', width: 110 },
+                    { title: 'PID', dataIndex: 'pid', width: 80 },
+                    {
+                      title: '子进程',
+                      dataIndex: 'child_pids',
+                      width: 110,
+                      render: (v: number[]) => (v && v.length ? v.join(', ') : '—'),
+                    },
+                    { title: '状态', dataIndex: 'state', width: 90, render: (v: string) => <Tag>{v}</Tag> },
+                    {
+                      title: '终止原因',
+                      dataIndex: 'kill_reason',
+                      width: 110,
+                      render: (v: string | null) => (v ? <Tag color="volcano">{v}</Tag> : '—'),
+                    },
+                    {
+                      title: '整树终止',
+                      dataIndex: 'tree_killed',
+                      width: 90,
+                      render: (v: boolean) => (v ? <Tag color="red">是</Tag> : '—'),
+                    },
+                    {
+                      title: '退出',
+                      dataIndex: 'exited_at',
+                      width: 160,
+                      render: (v: string | null) => (v ? formatDateTime(v) : '未退出'),
+                    },
+                  ]}
+                />
+              )}
+            </PanelCard>
+
+            <PanelCard title="执行控制事件" hint="取消请求、进程终止、超时、预算消耗/耗尽的后端留痕">
+              {runControlEvents.length === 0 ? (
+                <Empty description="无执行控制事件" />
+              ) : (
+                <Timeline
+                  items={runControlEvents.map((event) => ({
+                    color: event.event_type.includes('failed') || event.event_type.includes('exhausted')
+                      ? 'red'
+                      : event.event_type.includes('cancel')
+                        ? 'orange'
+                        : 'blue',
+                    children: (
+                      <Space direction="vertical" size={0}>
+                        <Typography.Text>
+                          <Tag>{event.event_type}</Tag>
+                          {event.node_ref ? `节点 ${event.node_ref}` : ''} {event.run_ref ?? ''}
+                        </Typography.Text>
+                        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                          {formatDateTime(event.created_at)} · {event.actor_name ?? '系统'} ·{' '}
+                          {jsonText(event.detail).slice(0, 180)}
+                        </Typography.Text>
+                      </Space>
+                    ),
+                  }))}
+                />
+              )}
+            </PanelCard>
+
+            {runDetail.status === 'WAITING_APPROVAL' && (              <PanelCard title="待审批" hint="需 task.approve；重复决定会 409">
                 {(runDetail.approvals ?? [])
                   .filter((a) => a.status === 'PENDING')
                   .map((approval) => (

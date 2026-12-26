@@ -180,7 +180,11 @@ export const STATE_META: Record<string, { label: string; color: string }> = {
 export const RUN_STATUS_META: Record<string, { label: string; color: string }> = {
   QUEUED: { label: '排队中', color: 'default' },
   RUNNING: { label: '执行中', color: 'processing' },
+  CANCELLING: { label: '正在取消', color: 'volcano' },
   SUCCEEDED: { label: '成功', color: 'green' },
   FAILED: { label: '失败', color: 'red' },
   BLOCKED: { label: '已拦截', color: 'orange' },
+  // TASK-EXECUTION-004：硬取消与超时是两种独立终态，不和 FAILED 混用
+  CANCELLED: { label: '已取消', color: 'default' },
+  TIMEOUT: { label: '执行超时', color: 'magenta' },
 }

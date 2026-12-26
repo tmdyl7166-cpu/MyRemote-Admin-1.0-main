@@ -273,7 +273,9 @@ def enqueue_run(
             requested={
                 ec.METRIC_RUNTIME: 0,
                 ec.METRIC_OUTPUT: limits["max_output_bytes"],
-                ec.METRIC_OPERATIONS: limits["max_operations"],
+                # 一次工具运行按 1 个"操作"单位计（与工作流节点一致）；
+                # 若把 max_operations（请求次数上限）全额预留，项目额度会被单次运行吃满。
+                ec.METRIC_OPERATIONS: 1,
             },
             runs_delta=1,
             actor=actor,
@@ -427,7 +429,16 @@ def execute_run(run_id: str) -> Optional[ToolExecutionRuns]:
                 started=started_iso,
                 elapsed_ms=int((time.monotonic() - started) * 1000),
             )
-            _settle_budget(db, run, actual={"runtime_ms": int((time.monotonic() - started) * 1000)})
+            _settle_budget(
+                db,
+                run,
+                actual={
+                    "runtime_ms": int((time.monotonic() - started) * 1000),
+                    # 已经真正进入执行（RUNNING）后异常退出：这次"操作"已经发生，不能退回额度，
+                    # 否则"反复失败重试"就能无限次绕过操作次数预算。
+                    "operations": 1,
+                },
+            )
             return run
 
         finished_iso = utcnow()

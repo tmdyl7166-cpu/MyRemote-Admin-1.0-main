@@ -13,7 +13,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd'
-import { ReloadOutlined, SafetyCertificateOutlined, HeartOutlined, PlayCircleOutlined, SyncOutlined } from '@ant-design/icons'
+import { ReloadOutlined, SafetyCertificateOutlined, HeartOutlined, PlayCircleOutlined, StopOutlined, SyncOutlined } from '@ant-design/icons'
 import PageHeader from '../components/PageHeader'
 import StatCard from '../components/StatCard'
 import PanelCard from '../components/PanelCard'
@@ -43,6 +43,7 @@ import {
   postToolState,
 } from '../services/toolState'
 import type { ToolRun, ToolRunArtifact, ToolRunList, ToolStatePayload } from '../services/toolState'
+import { cancelExecution } from '../services/executionControl'
 import { formatDateTime } from '../utils/project'
 
 /** 六阶段状态 → 中文标签与颜色（与后端 tool_lifecycle.STAGE_LABELS / 状态枚举对齐）。 */
@@ -188,7 +189,7 @@ export default function ToolLifecyclePage() {
         try {
           const detail = await getToolRun(runRef)
           setRunDetail(detail)
-          if (['SUCCEEDED', 'FAILED', 'BLOCKED'].includes(detail.status)) {
+          if (['SUCCEEDED', 'FAILED', 'BLOCKED', 'CANCELLED', 'TIMEOUT'].includes(detail.status)) {
             await loadRuns()
             if (selected) await loadMachine(selected.tool_key)
             return
@@ -202,6 +203,34 @@ export default function ToolLifecyclePage() {
     },
     [loadRuns, loadMachine, selected],
   )
+
+  /**
+   * 取消这次真实执行：走 `/api/v1/executions/cancel`（服务端校验权限与项目归属后
+   * 终止受监督进程及其子进程）。终态一律以后端返回为准，前端不改本地状态。
+   */
+  const cancelRun = async () => {
+    if (!runDetail) return
+    setRunBusy(true)
+    try {
+      const result = await cancelExecution({
+        target_kind: 'tool_run',
+        target_ref: runDetail.run_ref,
+        reason: '工具执行页面手动取消',
+      })
+      if (result.effective) {
+        message.success(`已取消，后端状态 ${result.status}${result.replay ? '（重复请求，已回放）' : ''}`)
+      } else {
+        message.warning(`取消请求已记录，后端状态仍为 ${result.status}：${result.detail}`)
+      }
+      const detail = await getToolRun(runDetail.run_ref)
+      setRunDetail(detail)
+      await loadRuns()
+    } catch (err) {
+      message.error(`取消失败：${errorMessage(err)}`)
+    } finally {
+      setRunBusy(false)
+    }
+  }
 
   const startRun = async () => {
     if (!selected) return
@@ -826,9 +855,24 @@ export default function ToolLifecyclePage() {
               {runDetail && (
                 <div style={{ marginTop: 8 }}>
                   <Alert
-                    type={runDetail.status === 'SUCCEEDED' ? 'success' : runDetail.status === 'BLOCKED' ? 'warning' : runDetail.status === 'FAILED' ? 'error' : 'info'}
+                    type={
+                      runDetail.status === 'SUCCEEDED'
+                        ? 'success'
+                        : runDetail.status === 'BLOCKED' || runDetail.status === 'CANCELLED'
+                          ? 'warning'
+                          : runDetail.status === 'FAILED' || runDetail.status === 'TIMEOUT'
+                            ? 'error'
+                            : 'info'
+                    }
                     showIcon
                     message={`${runDetail.run_ref} · ${RUN_STATUS_META[runDetail.status]?.label ?? runDetail.status}`}
+                    action={
+                      ['QUEUED', 'RUNNING'].includes(runDetail.status) ? (
+                        <Button size="small" danger icon={<StopOutlined />} loading={runBusy} onClick={() => void cancelRun()}>
+                          取消执行
+                        </Button>
+                      ) : undefined
+                    }
                     description={
                       <div style={{ fontSize: 12 }}>
                         <div>耗时 {runDetail.duration_ms ?? '—'} ms · 退出码 {runDetail.exit_code ?? '—'} · 证据 {runDetail.artifacts.length} 份</div>

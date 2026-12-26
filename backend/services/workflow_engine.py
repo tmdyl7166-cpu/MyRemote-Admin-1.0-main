@@ -33,6 +33,7 @@ from backend.db.base import SessionLocal
 from backend.db.models import (
     AttackTools,
     EnvironmentTargets,
+    ExecutionBudgets,
     TestCampaigns,
     TestEnvironments,
     ToolExecutionRuns,
@@ -169,6 +170,21 @@ def canonical_graph(graph: Any) -> Dict[str, Any]:
                 if not isinstance(timeout, int) or timeout <= 0 or timeout > 3600:
                     raise WorkflowValidation(f"工具节点 {key} 的 timeout_seconds 必须是 1..3600 的整数")
                 node["timeout_seconds"] = timeout
+            declared = item.get("budget")
+            if declared is not None:
+                if not isinstance(declared, dict):
+                    raise WorkflowValidation(f"工具节点 {key} 的 budget 必须是对象")
+                node_budget: Dict[str, int] = {}
+                for budget_key in ("max_runtime_ms", "max_output_bytes", "max_operations"):
+                    if declared.get(budget_key) is None:
+                        continue
+                    amount = declared[budget_key]
+                    if not isinstance(amount, int) or amount <= 0:
+                        raise WorkflowValidation(
+                            f"工具节点 {key} 的 budget.{budget_key} 必须是正整数"
+                        )
+                    node_budget[budget_key] = amount
+                node["budget"] = node_budget
         if node_type == "approval":
             instruction = item.get("instruction")
             node["instruction"] = str(instruction).strip() if instruction else None
@@ -618,18 +634,32 @@ def _settle_run_budget(db: Session, run: WorkflowRuns, actual: Dict[str, int]) -
     db.commit()
 
 
-def _ensure_node_budget(db: Session, run: WorkflowRuns, key: str, node: Dict[str, Any]) -> None:
-    """给节点建一条节点级预算（证据 + 独立上限），执行期按该上限算真实期限。"""
+def _ensure_node_budget(db: Session, run: WorkflowRuns, key: str, node: Dict[str, Any]) -> ExecutionBudgets:
+    """给节点建一条节点级预算（证据 + 独立上限），执行期按该上限算真实期限。
+
+    节点可以在图里用 `budget` 收紧自己的额度（只能比节点超时更严，不能放宽）：
+    `{"max_runtime_ms": 800, "max_output_bytes": 65536, "max_operations": 1}`。
+    """
     timeout = int(node.get("timeout_seconds") or 120)
-    ec.upsert_budget(
+    declared = node.get("budget") if isinstance(node.get("budget"), dict) else {}
+    limits: Dict[str, int] = {
+        # 未显式声明节点预算时，按节点期限 + 1s 余量：正常跑满期限应体现为 TIMEOUT，
+        # 而不是"预算耗尽"；只有真的超过声明额度才算预算打穿。
+        "max_runtime_ms": min((timeout + 1) * 1000, ec.HARD_CAPS["max_runtime_ms"]),
+        "max_output_bytes": min(256 * 1024, ec.HARD_CAPS["max_output_bytes"]),
+        "max_operations": 1,
+    }
+    if declared.get("max_runtime_ms"):
+        limits["max_runtime_ms"] = min(int(declared["max_runtime_ms"]), timeout * 1000, ec.HARD_CAPS["max_runtime_ms"])
+    if declared.get("max_output_bytes"):
+        limits["max_output_bytes"] = min(int(declared["max_output_bytes"]), limits["max_output_bytes"])
+    if declared.get("max_operations"):
+        limits["max_operations"] = min(int(declared["max_operations"]), limits["max_operations"])
+    return ec.upsert_budget(
         db,
         scope_kind=ec.LEVEL_NODE,
         scope_ref=f"{run.run_ref}:{key}",
-        limits={
-            "max_runtime_ms": min(timeout * 1000, ec.HARD_CAPS["max_runtime_ms"]),
-            "max_output_bytes": min(256 * 1024, ec.HARD_CAPS["max_output_bytes"]),
-            "max_operations": 1,
-        },
+        limits=limits,
         project_id=run.project_id,
         window_seconds=max(3600, timeout * 10),
         note=f"节点 {key} 的节点级预算（run {run.run_ref}）",
@@ -809,6 +839,34 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
             node_reservation_record = ec.dump_reservation(node_reservation)
 
             _ensure_node_budget(db, run, key, node)
+            # 节点级预算也必须在启动前生效：剩余时间不够 1 秒就不允许启动节点
+            node_budget_ms = ec.remaining_budget(
+                db, run_ref=run.run_ref, project_id=run.project_id, node_ref=key
+            )["metrics"].get(ec.METRIC_RUNTIME)
+            if node_budget_ms is not None and node_budget_ms < 1000:
+                _finish_node(
+                    db, run, row, status=NODE_TIMEOUT,
+                    error=f"节点预算耗尽（剩余 {node_budget_ms} ms），未启动执行",
+                    detail={"node_budget_ms": node_budget_ms, "budget_exhausted": True},
+                )
+                ec.mark_exhausted(
+                    db,
+                    run_ref=run.run_ref,
+                    project_id=run.project_id,
+                    level=ec.LEVEL_NODE,
+                    scope_ref=f"{run.run_ref}:{key}",
+                    reason="节点级时间预算耗尽，节点未启动",
+                    metric=ec.METRIC_RUNTIME,
+                )
+                _close_run(
+                    db, run, status=RUN_TIMEOUT,
+                    error=f"节点 {key} 的节点级预算耗尽，后续节点未启动",
+                    keep_nodes=node_rows, deps=deps, order=order, failed_key=key,
+                    actor=actor, elapsed_ms=int((time.monotonic() - started) * 1000),
+                )
+                _settle_run_budget(db, run, {"runtime_ms": int((time.monotonic() - started) * 1000)})
+                return run
+
             row.status = NODE_RUNNING
             row.attempt = int(row.attempt or 0) + 1
             row.started_at = utcnow()
@@ -821,6 +879,9 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
             node_timeout = float(node.get("timeout_seconds") or 120)
             if run_deadline is not None:
                 node_timeout = max(1.0, min(node_timeout, run_deadline - time.monotonic() + 5.0))
+            if node_budget_ms is not None:
+                # 节点预算（含上级收紧后的真实剩余）直接决定进程看门狗期限
+                node_timeout = max(1.0, min(node_timeout, node_budget_ms / 1000.0))
             ok, result, error, tool_status = _run_tool_node(
                 db, run, row, node, environment=environment, project=project, actor=actor,
                 node_timeout=node_timeout,
@@ -832,13 +893,8 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                 node_status = NODE_CANCELLED
             elif tool_status == tool_run_service.STATUS_TIMEOUT:
                 node_status = NODE_TIMEOUT
-            if node_status == NODE_SUCCEEDED:
-                _finish_node(db, run, row, status=NODE_SUCCEEDED, result=result,
-                             detail={"tool_run_ref": row.tool_run_ref})
-            else:
-                _finish_node(db, run, row, status=node_status, result=result, error=error,
-                             detail={"tool_run_ref": row.tool_run_ref})
-                # 节点预算按实际用量记账（只记节点自己的额度）
+            # 节点级预算按实际用量记账（成功/失败/超时都要记）：打穿就收口
+            try:
                 ec.consume_budget(
                     db,
                     run_ref=run.run_ref,
@@ -846,6 +902,33 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                     actual={"runtime_ms": elapsed_ms, "operations": 1},
                     levels=[(ec.LEVEL_NODE, f"{run.run_ref}:{key}")],
                 )
+            except ec.BudgetRejected as rejected:
+                ec.mark_exhausted(
+                    db,
+                    run_ref=run.run_ref,
+                    project_id=run.project_id,
+                    level=ec.LEVEL_NODE,
+                    scope_ref=f"{run.run_ref}:{key}",
+                    reason=str(rejected),
+                    metric=rejected.metric,
+                )
+                if row.status not in NODE_TERMINAL:
+                    _finish_node(db, run, row, status=NODE_TIMEOUT, error=str(rejected),
+                                 detail={"budget_rejected": rejected.to_dict()})
+                _close_run(
+                    db, run, status=RUN_TIMEOUT,
+                    error=f"节点级预算耗尽：{rejected}",
+                    keep_nodes=node_rows, deps=deps, order=order, failed_key=key,
+                    actor=actor, elapsed_ms=int((time.monotonic() - started) * 1000),
+                )
+                _settle_run_budget(db, run, {"runtime_ms": int((time.monotonic() - started) * 1000)})
+                return run
+            if node_status == NODE_SUCCEEDED:
+                _finish_node(db, run, row, status=NODE_SUCCEEDED, result=result,
+                             detail={"tool_run_ref": row.tool_run_ref})
+            else:
+                _finish_node(db, run, row, status=node_status, result=result, error=error,
+                             detail={"tool_run_ref": row.tool_run_ref})
                 if node_status in (NODE_CANCELLED, NODE_TIMEOUT):
                     detail = finalize_run_cancelled(
                         db, run, reason=f"节点 {key} {node_status}，运行收口", actor=actor,
@@ -867,15 +950,6 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                 # skip_downstream / continue：继续推进，最终按整体结果标 PARTIAL
                 if policy == "skip_downstream":
                     _skip_downstream(db, run, node_rows, deps, key, actor=actor)
-            # 节点自己的额度（节点级预算）按实际用量记账
-            if node_status == NODE_SUCCEEDED:
-                ec.consume_budget(
-                    db,
-                    run_ref=run.run_ref,
-                    project_id=run.project_id,
-                    actual={"runtime_ms": elapsed_ms, "operations": 1},
-                    levels=[(ec.LEVEL_NODE, f"{run.run_ref}:{key}")],
-                )
             # 运行级预留按真实用量结算（不是事后追加扣减，避免重复计一次）
             ec.settle_recorded(
                 db,
@@ -1395,7 +1469,7 @@ NODE_TYPE_GUIDE = [
         "type": "tool",
         "description": "调用已登记工具，走统一执行引擎（真实执行，失败原因原样落库）",
         "required_fields": ["key", "type", "tool_key"],
-        "optional_fields": ["params", "timeout_seconds", "on_failure"],
+        "optional_fields": ["params", "timeout_seconds", "on_failure", "budget"],
     },
     {
         "type": "approval",

@@ -220,7 +220,8 @@ def world(db, superuser):
 
 def test_adapter_registry_has_first_batch_tools():
     # 0027 第一批：nmap / zaproxy / syft / grype；0033 第二批内置：http/dns/tls/host_audit
-    expected = {"nmap", "zaproxy", "syft", "grype", "http_probe", "dns_probe", "tls_probe", "host_audit"}
+    # 0035（EXECUTION-004）新增受控子进程探针适配器 proc_probe（可信命令白名单，不是任意命令执行）
+    expected = {"nmap", "zaproxy", "syft", "grype", "http_probe", "dns_probe", "tls_probe", "host_audit", "proc_probe"}
     assert set(tool_adapters.adapter_keys()) == expected
     for adapter in tool_adapters.list_adapters():
         assert adapter.adapter_version
@@ -255,8 +256,9 @@ def test_migration_0027_roundtrip_on_isolated_database(tmp_path):
 
     con = sqlite3.connect(db_path)
     try:
-        # 0027 补登 syft/grype 后基准 34；0033 再补 4 个内置适配器工具 → 38
-        assert con.execute("SELECT COUNT(*) FROM attack_tools").fetchone()[0] == 38
+        # 0027 补登 syft/grype 后基准 34；0033 再补 4 个内置适配器工具 → 38；
+        # 0035（EXECUTION-004）种下受控子进程探针 proc_probe → 39
+        assert con.execute("SELECT COUNT(*) FROM attack_tools").fetchone()[0] == 39
         assert con.execute("SELECT COUNT(*) FROM attack_tools WHERE tool_key IN ('syft','grype')").fetchone()[0] == 2
     finally:
         con.close()

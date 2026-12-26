@@ -271,6 +271,10 @@ def upsert_budget(
     if not str(scope_ref or "").strip():
         raise ExecutionControlError("预算范围不能为空")
     clamped = _clamp_limits(limits)
+    # 未显式声明的指标按硬顶补齐：额度不设限，但消耗仍然要真实累计
+    # （否则项目层"累计运行时间/总请求数"这类统计会因为没写这一项而永远为 0）。
+    for cap_key, cap_value in HARD_CAPS.items():
+        clamped.setdefault(cap_key, cap_value)
     row = db.scalar(
         select(ExecutionBudgets).where(
             ExecutionBudgets.scope_kind == scope_kind,
@@ -972,6 +976,10 @@ def record_process(db: Session, snapshot: pc.ProcessSnapshot, *, project_id: Opt
             started_at=snapshot.started_at or utcnow(),
         )
         db.add(row)
+    elif row.state == pc.STATE_EXITED and snapshot.state != pc.STATE_EXITED:
+        # 退出后又被一条"运行中"的快照覆盖会丢掉 kill_reason / tree_killed / exited_at，
+        # 让终态看起来像还在跑（或像没被杀过）。后到的旧快照直接忽略。
+        return row
     row.pid = snapshot.pid
     row.job_name = f"exec-{snapshot.process_ref}"
     row.process_group = f"job-{snapshot.process_ref}" if snapshot.tree_killed else row.process_group

@@ -62,7 +62,11 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     # + /workflows/{workflow_ref}/versions/{version_no}(GET)
     # + /workflows/{workflow_ref}/versions/{version_no}/freeze(POST)
     # + /workflows/{workflow_ref}/publish(POST) + /workflows/{workflow_ref}/runs(POST) = 223 + 13 = 236
-    assert total == 236, f"expected 236 method-level endpoints, got {total}"
+    # 0035（TASK-EXECUTION-004）新增 8 条执行控制端点：
+    # /executions/cancel(POST) + /executions/cancel-requests(GET) + /executions/events(GET)
+    # + /executions/processes(GET) + /executions/budgets(GET,PUT)
+    # + /workflows/runs/{run_ref}/cancel(POST) + /workflows/runs/{run_ref}/budget(GET) = 236 + 8 = 244
+    assert total == 244, f"expected 244 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"
