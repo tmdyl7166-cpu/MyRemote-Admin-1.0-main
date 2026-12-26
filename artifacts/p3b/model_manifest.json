@@ -1,0 +1,42 @@
+{
+  "p3b_stage": "P3B-03",
+  "generated_at_utc": "2026-12-26T11:45:00Z",
+  "model_storage_root": "/workspaces/model-storage",
+  "gguf_dir": "/workspaces/model-storage/gguf",
+  "selected_model": {
+    "name": "tinyllama-1.1b-chat-v1.0.Q4_0.gguf",
+    "source": "Hugging Face",
+    "source_repo": "TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF",
+    "download_url": "https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_0.gguf",
+    "quantization": "Q4_0",
+    "parameter_count": "1.1B",
+    "context_length": 2048,
+    "license": "llama-2 community license (permissive)",
+    "format": "GGUF v2",
+    "llama_cpp_compatible": true,
+    "actual_file_size_bytes": 637699456,
+    "actual_file_size_mb": 608,
+    "sha256": "da3087fb14aede55fde6eb81a0e55e886810e43509ec82ecdc7aa5d62a03b556",
+    "sha256_verified": true,
+    "file_exists": true,
+    "persistent": false,
+    "persistence_note": "Codespaces workspace rebuild will lose model file; re-download from download_url using this manifest"
+  },
+  "resource_assessment": {
+    "os": "Ubuntu 20.04.6 LTS",
+    "arch": "x86_64",
+    "cpu": "AMD EPYC 7763 64-Core Processor (4 vCPU)",
+    "memory_total_gb": 15,
+    "memory_available_gb": 10,
+    "swap_gb": 0,
+    "gpu_available": false,
+    "cuda_available": false,
+    "disk_available_gb": 14,
+    "network_reachable": true,
+    "can_compile_llama_cpp": true,
+    "inference_mode": "CPU-only",
+    "peak_memory_estimate_mb": 1200,
+    "blocked": false,
+    "block_reason": null
+  }
+}
