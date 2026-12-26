@@ -58,7 +58,7 @@ class BindingCreate(BaseModel):
 
 
 @router.get("")
-def list_provider_definitions(db: Session = Depends(get_db)):
+def list_provider_definitions(db: Session = Depends(get_db), user: Users = Depends(get_current_user)):
     return [{"provider_key": d.provider_key, "display_name": d.display_name, "kind": d.kind,
              "adapter_key": d.adapter_key, "capabilities": d.capabilities} for d in db.query(ProviderDefinitions).all()]
 
