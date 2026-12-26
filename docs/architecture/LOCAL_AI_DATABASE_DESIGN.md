@@ -392,3 +392,14 @@ $env:DATABASE_URL="sqlite:///var/tmp/<copy>.db"
 | 13 个裸 SQL | 候选归档退役，不执行，待确认 |
 
 > 本文档与 `LOCAL_AI_DOMAIN_MODEL.md` 的实体命名一致；P3–P11 实际建表时若需调整字段，必须先更新本文档并记录决策，再写迁移。
+
+---
+
+## 11. P3-A 实施追加（2026-12-26，`TASK-LOCAL-AI-P3-001`）
+
+- **已落地**：Alembic `0036_local_ai_models`（`down_revision=0035_execution_control`）新建 5 表 `model_artifacts`、`model_versions`、`model_instances`、`model_capabilities`、`model_test_runs`；字段/索引/外键/唯一约束以迁移与 `backend/db/models.py` 为准（实测 ORM 72 表；0036 表列与 ORM 列完全一致）。`model_instances.project_id` 指向 `test_campaigns.id`（`SET NULL`）；`model_artifacts.project_id` 同样用于 GLOBAL/项目私有隔离。
+- **权限种子**：0036 幂等写入 `model.read`、`model.manage`、`model.execute` 并映射角色；当前 head 权限 54 / 角色权限 112。
+- **不变量**：`storage_ref` 仅存相对路径；`process_identity` 不对外；`model_test_runs` 不存 prompt；注销为 `RETIRED`/`deleted_at` 软删除，不删磁盘文件。
+- **主库状态**：`test_database.db` 仍为 `0035_execution_control` / 69 表 / SHA-256 `6f9f1612…e1b3`（**未迁移**）；部署前备份后执行 `python -m backend.db.migrate upgrade`。
+- **验证**：隔离临时库 upgrade→downgrade→upgrade 单测通过（`backend/tests/test_local_ai_p3_migrations.py`）；详见 `docs/status/LOCAL_AI_P3_DATABASE_MIGRATION.md` 与 `docs/status/evidence/local_ai_p3_verification.json`。
+- **未改变**：`network_evidence` 不补 ORM、不删表；不修改既有业务表；P4 Provider 表仍为 PLANNED。

@@ -1611,3 +1611,15 @@ html[data-theme='light'] .p2-list a {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- P3-A 本地模型中心 ---------- */
+.form-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+@media (max-width: 640px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+  }
+}

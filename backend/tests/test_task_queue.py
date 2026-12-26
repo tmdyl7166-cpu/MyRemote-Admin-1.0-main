@@ -133,9 +133,9 @@ def test_migration_0031_roundtrip_on_isolated_database(tmp_path):
             "uq_task_queue_open_task",
         } <= indexes
         codes = {row[0] for row in con.execute("SELECT codename FROM permissions").fetchall()}
-        # 本批不新增权限码：仍 51 条
-        assert len(codes) == 51
-        assert con.execute("SELECT COUNT(*) FROM role_permissions").fetchone()[0] == 105
+        # 本批不新增权限码；head 随 0036 本地模型中心前进到 54 权限码 / 112 角色权限
+        assert len(codes) == 54
+        assert con.execute("SELECT COUNT(*) FROM role_permissions").fetchone()[0] == 112
         # 部分唯一索引真实生效：同一任务不能有两条未结束条目
         con.execute(
             "INSERT INTO test_campaigns (id, campaign_id, name, status, created_at) "

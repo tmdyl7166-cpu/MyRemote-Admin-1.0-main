@@ -106,7 +106,8 @@ def test_migration_0030_roundtrip_on_isolated_database(tmp_path):
             row[0] for row in con.execute("SELECT codename FROM permissions").fetchall()
         }
         assert {"node.read", "node.manage"} <= codes
-        assert len(codes) == 51
+        # head 已随 0036 增加到 54；本迁移仍只新增 node.read/node.manage，下面单独校验授权角色
+        assert len(codes) == 54
         manage_rows = con.execute(
             "SELECT r.code FROM role_permissions rp "
             "JOIN permissions p ON p.id = rp.permission_id "

@@ -55,6 +55,7 @@ from backend.api.v1.developer_center import router as developer_center_router
 from backend.api.v1.platform import router as platform_router
 from backend.api.v1.range import router as range_router
 from backend.api.v1.redteam_info import router as redteam_info_router
+from backend.api.v1.models import router as models_router
 from backend.developer_center.monitoring import call_log
 from backend.developer_center.registry.api_registry import (
     build_request_index,
@@ -117,6 +118,24 @@ async def lifespan(app: FastAPI):
                 )
         except Exception as exc:  # noqa: BLE001 - 收敛失败不阻塞启动
             print(f"[startup] execution recover skipped: {exc.__class__.__name__}: {exc}")
+        # TASK-LOCAL-AI-P3-001：本地模型实例启动恢复。不信任数据库状态，逐条核验 PID+身份+健康；
+        # 身份不匹配不杀进程，失败只记录安全错误码，不阻塞 API 启动。
+        try:
+            from backend.domains.models import service as model_service
+
+            db = SessionLocal()
+            try:
+                model_recovered = model_service.reconcile_instances_on_startup(db)
+            finally:
+                db.close()
+            if model_recovered["checked"]:
+                print(
+                    "[startup] model runtime reconcile: "
+                    f"checked={model_recovered['checked']} changed={model_recovered['changed']} "
+                    f"errors={len(model_recovered['errors'])}"
+                )
+        except Exception as exc:  # noqa: BLE001 - 模型恢复失败不阻塞主启动
+            print(f"[startup] model runtime reconcile skipped: {exc.__class__.__name__}: {exc}")
     # 本地 Worker：test 环境不自动起（避免测试进程内后台线程干扰），可用 LOCAL_WORKER_ENABLED 显式开关
     if settings.LOCAL_WORKER_ENABLED and settings.ENVIRONMENT.lower() not in ("test",):
         runtime = worker_runtime.start_local_worker(concurrency=settings.LOCAL_WORKER_CONCURRENCY)
@@ -247,6 +266,8 @@ RBAC_WRITE_PREFIXES = (
     "/api/v1/workers",
     # TASK-EXECUTION-004：执行控制（取消走 task.update 项目作用域，预算配置走 tool.manage）
     "/api/v1/executions",
+    # TASK-LOCAL-AI-P3-001：本地模型中心（model.read / model.manage / model.execute）
+    "/api/v1/models",
 )
 
 
@@ -337,7 +358,7 @@ app.add_middleware(
     allow_origins=settings.cors_origins_list,
     allow_origin_regex=settings.cors_origin_regex,
     allow_credentials=True,
-    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID"],
 )
 
@@ -477,6 +498,7 @@ app.include_router(developer_center_router, prefix="/api/v1/developer-center", t
 app.include_router(platform_router, prefix="/api/v1/platform", tags=["platform"])
 app.include_router(range_router, prefix="/api/v1/range", tags=["range"])
 app.include_router(redteam_info_router, prefix="/api/v1/redteam/info", tags=["redteam-info"])
+app.include_router(models_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":

@@ -237,3 +237,24 @@
 **P2 统计**：20 项全部追加 P2 状态；P2 范围内闭合 `CLOSED_IN_P2`：G-02、G-19；P2 部分完成 `PARTIAL_P2`：G-01（前端入口完成，后端标题未授权）、G-09（导航归位完成，整理 P9）；`PENDING_ADMIN`：G-14、G-15、G-16、G-17、G-18；继续归属后续阶段：G-03、G-04、G-05、G-06、G-07、G-08、G-10、G-11、G-12、G-13、G-20。P0 原始 20 项与严重度统计不变。
 
 （P2 状态表结束）
+
+---
+
+## 7. P3-A 处理状态（2026-12-26，`TASK-LOCAL-AI-P3-001` 追加；P0 正文/证据与 P1/P2 状态表保持原样不改）
+
+> 口径：`PARTIAL_P3A` = P3-A 完成模型中心逻辑实现并通过逻辑/安全/回归测试，但真实 llama.cpp/GGUF 运行未验证（`RUNTIME_NOT_TESTED`）；`CLOSED_IN_P3A` = 在本阶段范围内闭合；`DEFERRED_TO_P3_LATER` = 留待真实运行环境执行；`PENDING_ADMIN` = 需管理员确认，P3-A 未执行。
+
+| 缺口 | P0 严重度 | P0 目标阶段 | P3-A 处理结果 | P3-A 状态 | 证据 |
+|---|---|---|---|---|---|
+| G-03 本地模型中心/Provider 缺失 | P0 | P3/P4 | 模型部分：完成 5 表 ORM/0036 迁移（主库未迁移）、受控存储、正式 `LlamaCppRuntimeAdapter`、生命周期服务、23 个 `/api/v1/models*` 端点、`/models` 9 页真实 API 接入（`PARTIAL`）；真实 GGUF 加载/推理 POC `NOT_RUN`（Windows 无 llama.cpp/GGUF/GPU + 边界禁止真实推理），`RUNTIME_NOT_TESTED`。Provider 部分未实现，保持 P4 | `PARTIAL_P3A`（模型逻辑实现；真实运行未验证；Provider deferred P4） | `LOCAL_AI_P3_ACCEPTANCE.md`、`LOCAL_AI_P3_RUNTIME_POC.md`、`local_ai_p3_verification.json`、`local_ai_p3_runtime_poc.json` |
+| G-02 状态文档与代码/DB 漂移 | P1 | P1 | 更新 `CURRENT_PROJECT_STATE.md`、执行台账、路线/总计划、docs/README、P3 8 份文档 + 模型架构文档 + 3 份 P3 证据 JSON；主库未迁移 0036 事实在文档/证据中明示；P3 数字以 `local_ai_p3_verification.json` 实测为准 | `CLOSED_IN_P3A`（状态同步；旧 `docs/api/` 快照未重生成） | `LOCAL_AI_P3_ACCEPTANCE.md`、`local_ai_p3_verification.json` |
+| G-14 Git 跟踪 node_modules/构建产物 | P0 | P1（卫生） | 仅在 `.gitignore` 追加 `*.gguf`/`*.gguf.*`/`*.ggml`/`*.bin.gguf`（模型权重防误入）；未执行 `git rm --cached`/历史清理/旧 index 清理；提交前核查不含 node_modules/dist/db/log/venv | `PARTIAL_P3A`（仅模型权重忽略规则；历史卫生仍 `PENDING_ADMIN`） | `.gitignore`、`LOCAL_AI_P3_ACCEPTANCE.md` §Git 提交检查 |
+| G-15 Git 跟踪疑似凭据/弱密钥/历史 | P0 | P1（安全） | P3-A 未轮换 `SECRET_KEY`/账号令牌、未清 Git 历史、未改 `smoke_live_api.py`、未删除 token/session 文件；模型凭证未新增任何 Secret 存储（P3 无 Provider Secret） | `PENDING_ADMIN` | `LOCAL_AI_P3_ACCEPTANCE.md` |
+| G-16 `network_evidence` 无 ORM | P2 | P1 | 未补 ORM、未删表、未改表；0036 迁移测试断言 `network_evidence` 保持存在且 0 行 | `PENDING_ADMIN`（未改） | `test_local_ai_p3_migrations.py` |
+| G-17 13 个裸 SQL 未纳管 | P2 | P1/P12 | 原位保留，未执行/移动/删除 | `PENDING_ADMIN`（未改） | 不变 |
+| G-18 根目录遗留文件/运行产物 | P2 | P1 卫生清理 | 未清理旧日志/DB 备份/依赖/遗留文件；P3 仅新增明确文件；`*.db`/`*.log` 等忽略不提交 | `PENDING_ADMIN`（未改） | `LOCAL_AI_P3_ACCEPTANCE.md` |
+| G-20 已实现子系统业务表主库空行 | P2 | P6/P7/P10 等 | 主库未迁移/未写入模型表；P3 测试全部使用临时库/临时存储目录与合成数据，不造真实模型/测试记录 | `DEFERRED_TO_PHASES`（无假数据继续执行） | `local_ai_p3_verification.json`（主库 SHA 不变） |
+
+**P3-A 统计**：仅更新与本阶段直接相关的缺口状态：G-03 `PARTIAL_P3A`（模型部分逻辑完成、真实运行未验证、Provider P4）、G-02 `CLOSED_IN_P3A`、G-14 `PARTIAL_P3A`（仅 `*.gguf` 忽略）；G-15/G-16/G-17/G-18 保持 `PENDING_ADMIN`；G-20 保持 `DEFERRED_TO_PHASES`；其余缺口状态不变。P0 原始 20 项与严重度统计、P1/P2 状态表不变。
+
+（P3-A 状态表结束）

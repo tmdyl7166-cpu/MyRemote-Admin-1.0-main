@@ -1,0 +1,211 @@
+{
+  "database": {
+    "alembic_version": [
+      "0035_execution_control"
+    ],
+    "exists": true,
+    "orm_import_error": null,
+    "orm_table_count": 67,
+    "path": "test_database.db",
+    "row_counts": {
+      "network_evidence": 0,
+      "permissions": 51,
+      "role_permissions": 105,
+      "test_campaigns": 9,
+      "test_tasks": 3,
+      "users": 5
+    },
+    "sha256": "6f9f161239ac061695f09f985d36514f876b26588465cd6eece6a341df10e1b3",
+    "table_count": 69
+  },
+  "disks": {
+    "C:/": {
+      "free_gb": 25.56,
+      "total_gb": 84.71,
+      "used_gb": 59.15
+    },
+    "D:/": {
+      "free_gb": 4.42,
+      "total_gb": 9.76,
+      "used_gb": 5.34
+    },
+    "E:/": {
+      "free_gb": 0.0,
+      "total_gb": 0.05,
+      "used_gb": 0.05
+    }
+  },
+  "generated_at": "2026-12-26T09:33:45.903675+00:00",
+  "git": {
+    "branch": "main",
+    "head": "432bd179ff489809ab0284ea505d2a44d9840665",
+    "parent": "1f9e575f9fc5af31df18b476c6d9d5e59959d857",
+    "recent_commits": [
+      "432bd179 P2更新",
+      "1f9e575f P1更新",
+      "8831e4e7 P0交付"
+    ],
+    "status_porcelain": [
+      "?? scripts/audit/local_ai_p3_environment_probe.py"
+    ]
+  },
+  "host": {
+    "cpu_count": 6,
+    "hostname_present": true,
+    "machine": "AMD64",
+    "memory": {
+      "available_gb": 1.92,
+      "memory_load_percent": 80,
+      "total_gb": 9.78
+    },
+    "platform": "Windows-10-10.0.19045-SP0",
+    "python": {
+      "executable_name": "python.exe",
+      "implementation": "CPython",
+      "version": "3.12.10"
+    },
+    "release": "10",
+    "system": "Windows",
+    "version": "10.0.19045",
+    "windows": {
+      "cpu": {
+        "Manufacturer": "AuthenticAMD",
+        "MaxClockSpeed": 3194,
+        "Name": "AMD Ryzen 7 5800H with Radeon Graphics         ",
+        "NumberOfCores": 6,
+        "NumberOfLogicalProcessors": 6
+      },
+      "gpu": {
+        "AdapterRAM": 0,
+        "DriverVersion": "7.2.22.25245",
+        "Name": "VirtualBox Graphics Adapter (WDDM)"
+      },
+      "os": {
+        "BuildNumber": "19045",
+        "Caption": "Microsoft Windows 10 专业版",
+        "OSArchitecture": "64 位",
+        "Version": "10.0.19045"
+      }
+    }
+  },
+  "model_files": {
+    "gguf_count": 0,
+    "gguf_in_repo": [],
+    "repo_scanned_files": 1572
+  },
+  "model_runtime": {
+    "commands": {
+      "cmake": null,
+      "llama-cli": null,
+      "llama-cli.exe": null,
+      "llama-server": null,
+      "llama-server.exe": null,
+      "nvcc": null,
+      "nvidia-smi": null
+    },
+    "common_paths": {
+      "C:\\llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      },
+      "C:\\models": {
+        "exists": false,
+        "is_dir": false
+      },
+      "C:\\tools\\llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      },
+      "D:\\llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      },
+      "D:\\models": {
+        "exists": false,
+        "is_dir": false
+      },
+      "D:\\tools\\llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      },
+      "~/.cache/llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      },
+      "~/llama.cpp": {
+        "exists": false,
+        "is_dir": false
+      }
+    },
+    "cuda_or_nvidia_smi": false,
+    "environment_variable_keys_present": [],
+    "llama_cpp_available": false,
+    "model_env_configured": false
+  },
+  "node": {
+    "node": "v22.23.2",
+    "npm": null
+  },
+  "p3a_decision": {
+    "environment_status": "DEGRADED",
+    "not_executed": [
+      "真实 GGUF 模型加载与推理",
+      "真实 llama-server 健康检查与停止",
+      "GPU/CUDA 加速验证",
+      "真实前端浏览器登录验收（P2 遗留前置项未获授权启动真实后端）"
+    ],
+    "reason": "当前主机为 Windows 10 虚拟机（6 核、9.78GB 内存、VirtualBox 虚拟显卡、无 NVIDIA/CUDA），未安装 llama-server/llama.cpp，未发现 .gguf 模型文件，且 P3-A 任务边界明确禁止在 Windows 阶段执行真实模型推理、禁止自动下载模型。P3-A 按任务书实现正式 llama.cpp 适配器与 Fake/Mock 逻辑验证，真实模型加载/推理标记 RUNTIME_NOT_TESTED。",
+    "runtime_poc_status": "NOT_RUN"
+  },
+  "python_packages": {
+    "alembic": {
+      "installed": true,
+      "version": "1.20.1"
+    },
+    "fastapi": {
+      "installed": true,
+      "version": "0.168.4"
+    },
+    "httpx": {
+      "installed": true,
+      "version": "0.29.0"
+    },
+    "llama_cpp": {
+      "installed": false,
+      "version": null
+    },
+    "numpy": {
+      "installed": false,
+      "version": null
+    },
+    "onnxruntime": {
+      "installed": false,
+      "version": null
+    },
+    "psutil": {
+      "installed": false,
+      "version": null
+    },
+    "pydantic": {
+      "installed": true,
+      "version": "2.14.4"
+    },
+    "pydantic-settings": {
+      "installed": false,
+      "version": "2.16.4"
+    },
+    "requests": {
+      "installed": false,
+      "version": null
+    },
+    "sqlalchemy": {
+      "installed": true,
+      "version": "2.1.10"
+    },
+    "torch": {
+      "installed": false,
+      "version": null
+    }
+  },
+  "timezone": "UTC+8"
+}

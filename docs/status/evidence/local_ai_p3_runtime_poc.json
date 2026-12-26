@@ -1,0 +1,37 @@
+{
+  "schema": "local_ai_p3_runtime_poc/v1",
+  "task_id": "TASK-LOCAL-AI-P3-001",
+  "phase": "P3-A",
+  "generated_at": "2026-12-26T19:04:05+08:00",
+  "status": "NOT_RUN",
+  "runtime_verification": "RUNTIME_NOT_TESTED",
+  "environment_status": "DEGRADED",
+  "real_runtime": {
+    "llama_server_configured": false,
+    "llama_server_found": false,
+    "gguf_models_found": 0,
+    "real_model_downloaded": false,
+    "real_inference_executed": false,
+    "gpu_cuda_available": false
+  },
+  "reason": "P3-A 环境审计（docs/status/LOCAL_AI_P3_ENVIRONMENT_AUDIT.md）实测：Windows 10 虚拟机无 llama-server/llama.cpp，无 .gguf 模型文件，无 NVIDIA/CUDA；任务边界明确禁止自动下载模型/llama.cpp，且禁止在 Windows 阶段执行真实模型推理。",
+  "logic_substitute": {
+    "formal_adapter": "backend/domains/model_runtimes/adapters/llama_cpp_adapter.py（正式实现，未配置/缺失依赖时如实返回 NOT_CONFIGURED / UNAVAILABLE，不伪造 READY）",
+    "mock_adapter": "backend/domains/model_runtimes/adapters/mock_adapter.py（仅测试注入，生产 registry 默认返回正式适配器）",
+    "focused_tests": "backend/tests/test_local_ai_p3_runtime.py: 17 passed, 1 skipped（Windows 符号链接权限）",
+    "api_lifecycle_tests": "backend/tests/test_local_ai_p3_models_api.py: 11 passed",
+    "stub_process_note": "测试使用真实 Python 子进程/桩 HTTP 服务验证正式适配器版本探测、健康检查与推理契约；不代表真实 llama-server 已验证。"
+  },
+  "next_real_poc_requirements": [
+    "在具备 llama.cpp 的主机（建议 Linux + NVIDIA GPU 或管理员授权安装 llama-server）配置 MODEL_RUNTIME_EXECUTABLE 指向真实 llama-server",
+    "准备合法来源的真实 GGUF 文件，放入受控存储目录（默认 ~/.local-ai/models，仓库外）并登记校验",
+    "在测试数据库副本迁移 0036 后启动后端，通过 /api/v1/models 流程执行扫描→登记→创建实例→加载→健康检查→chat_completion 测试→停止",
+    "记录真实版本探测输出、加载耗时、健康状态、推理延迟/token 统计与停止结果，成功后才可把 runtime_poc_status 更新为 PASS/RUNTIME_VERIFIED"
+  ],
+  "boundaries": {
+    "no_auto_download": true,
+    "no_windows_real_inference": true,
+    "no_fake_ready": true,
+    "main_db_unchanged": true
+  }
+}

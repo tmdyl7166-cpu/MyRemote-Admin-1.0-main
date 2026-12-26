@@ -117,6 +117,10 @@ PERMISSIONS: Dict[str, Tuple[str, str]] = {
         "执行节点管理",
         "注册/停用执行节点、轮换节点令牌、查看节点注册与状态变更历史（平台级基础设施，仅全局管理员）",
     ),
+    # 本地模型中心（TASK-LOCAL-AI-P3-001 / 0036）
+    "model.read": ("模型读取", "查看自己有权访问的模型制品、版本、实例、能力与测试记录"),
+    "model.manage": ("模型管理", "扫描模型存储目录、登记/更新/注销模型与文件校验（平台级管理操作）"),
+    "model.execute": ("模型执行", "在已授权项目内创建模型实例、加载/停止实例与发起真实推理测试"),
     # 平台与审计
     "platform.read": ("平台结构读取", "查看平台结构目录与接口矩阵"),
     # 开发与运维控制中心（TASK-AUTH-002 / 0025）
@@ -171,6 +175,9 @@ _REDTEAM_PERMISSIONS = (
     "node.read",
     "platform.read",
     "developer.center.project.read",
+    # 本地模型中心：红方在所属项目内可读取并执行模型实例（全局模型管理仍仅全局管理员）
+    "model.read",
+    "model.execute",
 )
 
 _BLUETEAM_PERMISSIONS = (
@@ -193,6 +200,8 @@ _BLUETEAM_PERMISSIONS = (
     "node.read",
     "platform.read",
     "developer.center.project.read",
+    # 本地模型中心：蓝方只读
+    "model.read",
 )
 
 _OBSERVER_PERMISSIONS = (
@@ -214,6 +223,8 @@ _OBSERVER_PERMISSIONS = (
     "node.read",
     "platform.read",
     "developer.center.project.read",
+    # 本地模型中心：观察方只读
+    "model.read",
 )
 
 # 角色 -> 权限码
@@ -267,5 +278,7 @@ WRITE_PERMISSION_CODES: Tuple[str, ...] = tuple(
         "role.manage",
         "role.assign",
         "permission.manage",
+        "model.manage",
+        "model.execute",
     }
 )

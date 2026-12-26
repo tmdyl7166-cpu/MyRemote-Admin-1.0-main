@@ -3,7 +3,7 @@
 > **产品**：**Local AI Development & Research Platform**（本地 AI 开发与专业研究平台，控制台 `LOCAL AI CONTROL CENTER`）
 > **本文件是项目“当前状态”的唯一事实来源。** 快照日期：**2026-12-26**（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
 > 本文件只记录有证据、可复核的事实；每个关键数字给出日期、证据文件与验证方法。历史阶段报告、旧版本文件快照与 `docs/reports/phases/` 中的数字不再作为当前事实（原文保留在 Git 历史），若与本文件冲突以本文件及对应 P0/P1 证据 JSON 为准。
-> 文档索引：`docs/README.md`；路线/计划：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`、`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`；执行台账：`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`；P1 决策：`docs/status/LOCAL_AI_P1_DECISION_LOG.md`；P1 验收：`docs/status/LOCAL_AI_P1_ACCEPTANCE.md`；**P2 验收：`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`**。
+> 文档索引：`docs/README.md`；路线/计划：`docs/planning/NEXT_DEVELOPMENT_ROADMAP.md`、`docs/planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`；执行台账：`docs/status/LOCAL_AI_EXECUTION_TRACKER.md`；P1 决策：`docs/status/LOCAL_AI_P1_DECISION_LOG.md`；P1 验收：`docs/status/LOCAL_AI_P1_ACCEPTANCE.md`；**P2 验收：`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md`**；**P3-A 验收：`docs/status/LOCAL_AI_P3_ACCEPTANCE.md`**。
 
 ---
 
@@ -14,7 +14,7 @@
 | P0 全仓只读审计与基线（`TASK-LOCAL-AI-P0-001`） | `VERIFIED` | 2026-12-26 | 8/8 验收通过；5 份 P0 文档 + 10 个证据 JSON + 3 个审计脚本；交付提交 `8831e4e`；见 `LOCAL_AI_P0_ACCEPTANCE.md` |
 | P1 产品定位与整体架构重构（`TASK-LOCAL-AI-P1-001`） | `VERIFIED` | 2026-12-26 | A–H 验收通过；基线/7 份架构合同/决策/总计划/路线/状态/安全手册/P1 检查脚本与 JSON/验收报告已落盘；P1 自动化架构检查 **24/24 PASS**（连续两次运行结构一致）；后端全量 pytest **556 passed**；前端 `npx tsc --noEmit` + `npm run build` 通过；主库 SHA-256 `6F9F1612…E1B3`、69 表、`0035_execution_control` 不变；业务代码 diff 为空；未删除文件/未新增迁移/未做不可逆清理；见 `LOCAL_AI_P1_ACCEPTANCE.md` |
 | P2 产品入口与前端 IA 重构（`TASK-LOCAL-AI-P2-001`） | `VERIFIED` | 2026-12-26 | 12 一级导航 / 121 二级导航 / 170 页面能力（REAL 51 / PARTIAL 37 / INTERFACE_ONLY 25 / PLANNED 57）/ 64 旧路由重定向 + 1 原位保留（覆盖 P0 65 旧受保护路由）/ 9 专业研究分类 / 74 页面文件；审计 18/18 PASS；`tsc --noEmit` 与 `npm run build` 通过；前端全量测试通过（结果见 `LOCAL_AI_P2_TEST_REPORT.md`）；主库 SHA-256 与后端 diff 不变；P2 文档/JSON 证据已落盘；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md` |
-| P3 本地模型中心与模型运行时 | `NOT_STARTED` | — | 等待 P2 完成后用户明确授权，P2 不自动进入 |
+| P3 本地模型中心与模型运行时（`TASK-LOCAL-AI-P3-001`，**P3-A 阶段**） | `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（**非 `VERIFIED`**） | 2026-12-26 | P3A-01～P3A-11 完成：5 张模型表 ORM + 0036 迁移（隔离临时库往返回归通过，**主库仍 0035 未迁移**）、受控存储、正式 `LlamaCppRuntimeAdapter`（非占位）、生命周期服务、`/api/v1/models*` 23 端点、`/models` 9 页真实 API 接入、专项+全量回归测试；真实 GGUF/llama-server 运行 POC **`NOT_RUN`**（Windows 无 llama.cpp/GGUF/GPU 且边界禁止 Windows 真实推理），真实推理 `RUNTIME_NOT_TESTED`；见 `LOCAL_AI_P3_ACCEPTANCE.md`、`LOCAL_AI_P3_TEST_REPORT.md`、`LOCAL_AI_P3_RUNTIME_POC.md`、`local_ai_p3_verification.json` |
 | P4 统一模型 Provider 与模型路由 | `NOT_STARTED` | — | — |
 | P5 Agent 引擎与 Orchestrator | `NOT_STARTED` | — | — |
 | P6 DAG 工作流中心升级 | `NOT_STARTED` | — | — |
@@ -49,7 +49,7 @@
 
 | 项目 | 当前真实值 | 证据文件 | 验证方法 |
 |---|---:|---|---|
-| 后端 API 操作 / 唯一路径 / 路由文件 | **244 / 206 / 30** | `docs/status/evidence/local_ai_p0_backend_inventory.json`；P0 报告 §2 | 导入 `backend.main:app` 读取 `app.openapi()` 统计 operation 数、path 数、路由文件数（P0 `local_ai_p0_audit.py`）；P1 不修改后端（`backend/` diff 为空） |
+| 后端 API 操作 / 唯一路径 / 路由文件 | P0 基线 **244 / 206 / 30**；**P3-A 当前 267 / 224 / 31** | `local_ai_p3_verification.json`（P3-A 脚本实测 `app.openapi()`）；P0 历史 `local_ai_p0_backend_inventory.json` | P3-A 新增 `backend/api/v1/models.py`（23 个 `/api/v1/models*` 端点）；OpenAPI 224 paths / 267 operations |
 | 数据库实际表数 / ORM 模型数 | **69 / 67** | `docs/status/evidence/local_ai_p0_database_inventory.json` | 只读 `sqlite3 test_database.db` 查 `sqlite_master` 过滤表 + 导入 `backend.db.models.Base.metadata.tables` 计数；差额来源：`network_evidence`（17 列 0 行无 ORM，ADR-013）与另一差额表（P2 复核，见数据库设计 §1） |
 | Alembic head | `0035_execution_control` | `local_ai_p0_database_inventory.json`；`backend/alembic/versions/0035_execution_control.py` | 只读查 `alembic_version` 表 / `alembic heads`；`migrate verify` 校验 |
 | 迁移链 | 0001 → 0035（35 个 revision；`0035_execution_control` 最新） | `backend/alembic/versions/` | 列目录 + 读取 `down_revision` 链（P0 证据） |
@@ -70,7 +70,7 @@
 
 | 表/指标 | 行数/值 | 说明 |
 |---|---|---|
-| `users` / `roles` / `permissions` / `role_permissions` / `user_roles` | 5 / 4 / 51 / 105 / 2 | 现有身份/权限数据真实存在；主库不展示密码 |
+| `users` / `roles` / `permissions` / `role_permissions` / `user_roles` | 主库 5 / 4 / 51 / 105 / 2；**代码 head（0036）54 / 112** | 现有身份/权限数据真实存在；**主库未迁移 0036 仍 51/105**；`rbac_catalog.py` 与 0036 种子新增 `model.read/manage/execute`（+7 角色权限）→ 54/112；主库不展示密码 |
 | `project_memberships` | 0 | 项目成员关系当前无人被显式授权；项目隔离测试仍有效（P0/P1 回归），非项目成员不可见属预期；P2 起通过管理界面真实配置 |
 | `test_campaigns` / `test_tasks` | 9 / 3 | 旧业务项目/测试任务数据，AI 数据不得写入这两表（ADR-003） |
 | `attack_tools` | 39（REGISTERED 34 / INSTALLED 4 / READY 1） | 既有工具台账；P7 在其上扩展通用工具类型（ADR-004） |
@@ -80,7 +80,7 @@
 | `task_queue` / `workers` / `execution_nodes` / `worker_events` / `execution_node_events` | 0 / 0 / 0 / 0 / 0 | 队列/Worker/节点接口与表存在，尚无真实任务数据（G-20，不预置假数据） |
 | `execution_budgets` / `execution_processes` / `execution_cancel_requests` / `execution_control_events` | 以 P0 证据为准（`execution_control_events` 64 行） | 0035 执行控制已真实落表 |
 | `evidence_records` / `findings` / `finding_events` / `credentials` | 4 / 0 / 0 / 0 | 证据/发现项/凭据表存在；凭据表当前 0 行（Provider Secret 仅引用） |
-| `api_calls` / `audit_log` / `api_endpoints` | 2765 / 13 / 185（旧启动快照） | 观测与审计真实存在；`api_endpoints` 185 低于当前 244 操作，下次真实启动重扫后核对（G-02 建议） |
+| `api_calls` / `audit_log` / `api_endpoints` | 2765 / 13 / 185（旧启动快照） | 观测与审计真实存在；**P3-A 未启动真实后端/未改主库，`api_endpoints` 仍为旧快照 185**（当前代码 OpenAPI 267 操作）；下次真实启动重扫后核对（G-02 建议） |
 | `project_profiles` / `project_source_scans` | 0 / 0 | 项目画像/静态扫描表存在，无真实扫描数据 |
 | `network_evidence` | 0 行，17 列，无 ORM | ADR-013 方案 A 原计划 P2 补 `NetworkEvidence` ORM 映射（无新迁移）；**P2 按任务书零后端修改约束未实施**，主库/后端未变，保持待管理员确认（G-16） |
 | 蓝方业务表 / 测试载体后端表 | 0 / 0 | 蓝方 8 区域当前 `PREVIEW`（窗口层）；测试载体中心 4 页 `PREVIEW`（不生成文件/链接） |
@@ -102,7 +102,7 @@
 | 项目画像静态扫描 | `REAL_IMPLEMENTED`（代码/API 真实） | `project_profile/scanner.py`、`/projects/{id}/profile`、`/source-scans`；主库表 0 行 | 既有 / P7/P8 复用 |
 | 证据/报告/发现项 | `REAL_IMPLEMENTED` | `evidence_records` 4 行；报告模板/下载；`findings`/`finding_events` 表存在（0 行） | 既有 |
 | 凭据管理 | `REAL_IMPLEMENTED`（表空） | `credentials` 0 行、`/api/v1/credentials*` 存在；Provider Secret 将走 `credential_ref` | 既有 / P4 |
-| **本地模型中心（D02）** | `PLANNED` / `NOT_EXIST` | 无 GGUF/llama.cpp 加载/模型表/API/页面；`SettingsPage` 本地模型占位 disabled；`ai_inference` 为 `NOT_IMPLEMENTED` | P3 |
+| **本地模型中心（D02）** | **P3-A `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（非 `VERIFIED`）** | 真实落地：5 表 ORM/0036（主库未迁移）、受控存储（默认 `~/.local-ai/models`，拒绝仓库内/穿越/符号链接逃逸）、正式 llama.cpp 适配器（未配置/缺失依赖如实 `NOT_CONFIGURED`/`UNAVAILABLE`）、23 个 `/api/v1/models*` 端点、`/models` 9 页 `PARTIAL` 真实 API 页面；真实 GGUF 加载/推理 `RUNTIME_NOT_TESTED`/POC `NOT_RUN`（无 llama-server/GGUF/GPU + Windows 阶段禁止真实推理）；见 `LOCAL_AI_P3_ACCEPTANCE.md` | P3（后续在具备 llama.cpp 的环境执行真实 POC 后再评估 `VERIFIED`） |
 | **Provider 与模型路由（D03）** | `PLANNED` / `NOT_EXIST` | 无 `/api/v1/providers`、无 provider 表/服务；统一模型调用层未实现 | P4 |
 | **Agent 引擎/Orchestrator（D04）** | `PLANNED` / `NOT_EXIST` | 无 Agent 表/服务/API/页面/规划代码 | P5 |
 | **DAG 扩展（D08 新能力）** | `PLANNED` | 条件/并行/循环/子工作流/Agent/模型节点、可视化编辑、局部重跑/对比未实现 | P6 |
@@ -113,7 +113,7 @@
 | **隔离执行/浏览器自动化（D09 目标）** | `UNAVAILABLE`（未验证） | `ENABLE_ISOLATED_EXECUTION=false`；无 Docker/VM 隔离实测；无浏览器自动化环境 | P10 |
 | **能力评估中心（D11）** | `PLANNED` / `NOT_EXIST` | 无评估套件/用例/运行/结果/退化分析/API/页面 | P10/P11 |
 | **专业研究能力（旧业务）** | 混合：见下 | 红方多项 `REAL_IMPLEMENTED`/`PARTIAL`；远程靶场 `PARTIAL`；蓝方 8 区域 `PREVIEW`；测试载体 4 页 `PREVIEW`；漏洞/逆向/钱包 `INTERFACE_ONLY`/`UNAVAILABLE`；观察方只读 `REAL_IMPLEMENTED`；不删除 | P2 归位 / P9 整理 |
-| **前端新 IA（P2：12 一级导航）** | **已实施（`VERIFIED`）** | P2 已落地 12 个一级导航 / 121 个二级导航 / 170 页面能力 / 74 页面文件；旧 65 受保护路由 64 重定向 + 1 原位保留；旧 61 页面文件全部保留；模型/Provider/Agent/知识库/评估仅 `INTERFACE_ONLY`/`PLANNED` 入口（P3+ 后端未实现）；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md` | P2 完成；后续功能由 P3–P10 按页面能力接入 |
+| **前端新 IA（P2：12 一级导航）** | **已实施（`VERIFIED`）；P3-A 更新 `/models` 9 页** | P2 已落地 12 个一级导航 / 121 个二级导航 / 170 页面能力 / 74 页面文件；旧 65 受保护路由 64 重定向 + 1 原位保留；旧 61 页面文件全部保留。**P3-A（2026-12-26）**：`/models` 9 页由原 `INTERFACE_ONLY/PLANNED` 改为真实组件 `PARTIAL` 并接入 `/api/v1/models*`（`ModelsOverview/Library/Files/Versions/Instances/Runtime/Capabilities/TestRuns/Resources`，`backendApis` 全部 `/api/v1/models*`、`plannedApis=[]`）；providers/agents/knowledge/evaluations 仍 `PLANNED/INTERFACE_ONLY`；页面能力总数仍 170（`/models` 9 页状态由原 `INTERFACE_ONLY/PLANNED` 变更为 `PARTIAL`；未重跑 P2 审计脚本，P2 审计 JSON 保留 P2 时点快照不手改） | P2 完成；P3-A 本地模型中心完成（非 VERIFIED），P4+ 后续功能按阶段授权 |
 | **Windows 部署/升级/恢复** | `PLANNED` / `NOT_EXIST` | `scripts/` 只有 `start_cloud.sh` 与审计/探针/测试辅助脚本；`migrate.py` 有自动备份/verify；无一键安装/诊断/升级/恢复脚本 | P12 |
 
 **旧专业能力逐项现状（P0 模块盘点摘要，不包装为 READY）**：
@@ -145,7 +145,7 @@
 2. `network_evidence`（G-16）：P1 采用方案 A（P2 补 ORM 映射，无新迁移）；如用户要求删除表，需另立迁移/备份/回滚确认 — ADR-013。
 3. 13 个钱包裸 SQL（G-17）：原位保留、不执行；候选归档到 `docs/_archive/legacy-wallet-sql/` 需用户确认 — ADR-014。
 4. 根目录遗留文件/运行产物（G-18）：有价值历史文档候选归档到 `docs/_archive/`；不擅自删除/移动；运行产物清理需用户确认 — runbook。
-5. P1 H-01～H-07（凭据轮换、Git 索引/历史清理、`smoke_live_api.py` 凭据改写、`network_evidence` 方案 A、13 个裸 SQL 归档、根目录遗留清理）仍待管理员确认；P2 未执行其中任何一项。P2 未获授权启动真实后端 + 临时数据库副本做浏览器登录实测；是否授权该临时环境验收另行确认。P2 已完成，P3 进入需用户明确授权；P3–P12 保持 `NOT_STARTED`。
+5. P1 H-01～H-07（凭据轮换、Git 索引/历史清理、`smoke_live_api.py` 凭据改写、`network_evidence` 方案 A、13 个裸 SQL 归档、根目录遗留清理）仍待管理员确认；P2 与 P3-A 均未执行其中任何一项。P2 与 P3-A 未获授权启动真实后端 + 临时数据库副本做浏览器登录实测；P3-A 未执行真实 GGUF/llama-server 推理（`NOT_RUN`）。**P3-A 已完成（`IMPLEMENTED`+`LOGIC_VERIFIED`+`RUNTIME_NOT_TESTED`，非 `VERIFIED`）；P3-A 完成后停止，P4 进入需管理员在真实环境完成 POC 并明确授权；P4–P12 保持 `NOT_STARTED`。**
 
 ---
 
@@ -178,7 +178,7 @@ Get-FileHash -Algorithm SHA256 test_database.db
 Set-Location frontend; npx tsc --noEmit; npm run build; npm run test:ci
 ```
 
-> 说明：P1 的 `local_ai_p1_architecture_check.py` 对应 P1 阶段门禁（要求 P2–P12 为 `NOT_STARTED`），P2 完成后该历史检查不再重跑覆盖 P1 JSON 证据；P1 证据文件只读保留。P2 当前门禁以 `local_ai_p2_frontend_audit.py`（18/18 PASS）与 `local_ai_p2_verification.json` 为准。P3–P12 仍全部 `NOT_STARTED`，P2 完成后停止，等待用户明确授权下一阶段。
+> 说明：P1 的 `local_ai_p1_architecture_check.py` 对应 P1 阶段门禁（要求 P2–P12 为 `NOT_STARTED`），P2 完成后该历史检查不再重跑覆盖 P1 JSON 证据；P1 证据文件只读保留。P2 当前门禁以 `local_ai_p2_frontend_audit.py`（18/18 PASS）与 `local_ai_p2_verification.json` 为准（P2 证据 JSON 保留 P2 时点快照）。**P3-A 门禁以 `scripts/audit/local_ai_p3_verification.py` 生成的 `local_ai_p3_verification.json`、`local_ai_p3_runtime_poc.json` 与 `LOCAL_AI_P3_TEST_REPORT.md` 为准：P3-A 状态 `IMPLEMENTED`+`LOGIC_VERIFIED`+`RUNTIME_NOT_TESTED`（非 `VERIFIED`），真实 POC `NOT_RUN`；P4–P12 全部 `NOT_STARTED`；P3-A 完成后停止，不进入 P4。**
 
 > 历史说明：旧版本文件（2026-12-25～12-26 早间快照）的旧数字与旧快照段落已由本文件替代；旧内容仍可在 Git 历史查看。`FEATURE_ACCEPTANCE_MATRIX.md`、`DEVELOPMENT_GAP_ANALYSIS.md`、`FINAL_DECLARATION_COMPLIANCE.md`、`FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` 等为旧路线阶段文档，其数字不覆盖本文件，保留为历史/专项记录。
 

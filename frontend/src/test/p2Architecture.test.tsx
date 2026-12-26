@@ -176,13 +176,19 @@ describe('P2 页面能力注册表', () => {
     }
   })
 
-  it('模型 / Provider / Agent / 知识库 / 评估等未来模块以规划入口登记，不伪装为已实现', () => {
-    for (const moduleId of ['models', 'providers', 'agents', 'knowledge', 'evaluations']) {
+  it('模型中心已接入 P3-A 真实 API；Provider / Agent / 知识库 / 评估仍以规划入口登记，不伪装为已实现', () => {
+    for (const moduleId of ['providers', 'agents', 'knowledge', 'evaluations']) {
       const pages = PAGE_CAPABILITIES.filter((page) => page.moduleId === moduleId)
       expect(pages.length, `${moduleId} 缺少能力登记`).toBeGreaterThan(0)
       expect(pages.every((page) => ['PLANNED', 'INTERFACE_ONLY'].includes(page.featureStatus))).toBe(true)
       expect(pages.some((page) => page.plannedApis.length > 0)).toBe(true)
     }
+    const models = PAGE_CAPABILITIES.filter((page) => page.moduleId === 'models')
+    expect(models).toHaveLength(9)
+    expect(models.every((page) => ['PARTIAL', 'REAL_IMPLEMENTED'].includes(page.featureStatus))).toBe(true)
+    expect(models.every((page) => page.component !== 'PlannedModulePage')).toBe(true)
+    expect(models.every((page) => page.backendApis.length > 0)).toBe(true)
+    expect(models.every((page) => page.plannedApis.length === 0)).toBe(true)
     const execution = PAGE_CAPABILITIES.filter((page) => page.moduleId === 'execution')
     expect(execution.some((page) => page.featureStatus === 'REAL_IMPLEMENTED' || page.featureStatus === 'PARTIAL')).toBe(true)
     const research = PAGE_CAPABILITIES.filter((page) => page.moduleId === 'research')

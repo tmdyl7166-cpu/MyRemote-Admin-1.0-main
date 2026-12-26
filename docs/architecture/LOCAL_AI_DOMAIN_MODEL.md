@@ -372,4 +372,11 @@ erDiagram
 4. **唯一身份与项目**：不得新建 AI 专用用户系统/RBAC；`project_ref` 统一走 `AuthzContext`。
 5. **不污染旧领域**：`test_campaigns`/`test_tasks` 不被 AI 数据占用；新领域表不删除旧字段、不修改旧表业务语义。
 
-（完）
+---
+
+## 11. P3-A 实施追加（2026-12-26，`TASK-LOCAL-AI-P3-001`）
+
+- **D02 模型领域落地**：`ModelArtifact`（模型制品，GLOBAL/项目私有、软删除注销）、`ModelVersion`（版本/相对 `storage_ref`/SHA-256/GGUF/`file_status`）、`ModelInstance`（`STOPPED/LOADING/READY/UNHEALTHY/FAILED/STOPPING`、`runtime_config` 白名单、`process_identity` 内部）、`ModelCapability`（仅声明/已核验）、`ModelTestRun`（`chat_completion` 测试、不存 prompt、非流式 `first_token_latency_ms=None`）。
+- **统一状态**：统一模型态 `DISCOVERED/REGISTERED/VALIDATING/AVAILABLE/LOADING/LOADED/RUNNING/STOPPING/STOPPED/ERROR/UNAVAILABLE` 与实例状态通过 `derive_unified_state` 派生；`GET /instances/{ref}/status` 只读不高写库，POST health-check 才持久化；启动恢复 best-effort reconcile 活跃实例。
+- **执行通道边界**：模型实例是本机受控 `llama-server` 子进程，生命周期/身份/健康/推理由模型领域服务管理并用 `model.execute`、审计、项目隔离约束；不复用/不新建第二套任务队列或 Worker；P4 Provider/Model Router、P5 Agent、P6 新 DAG 节点、P8 RAG 未实现。
+- **架构文档**：`docs/architecture/LOCAL_AI_MODEL_ARCHITECTURE.md`；状态/验证见 `LOCAL_AI_P3_ACCEPTANCE.md`、`local_ai_p3_verification.json`（`IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`）。

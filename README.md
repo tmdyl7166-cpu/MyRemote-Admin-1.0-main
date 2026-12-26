@@ -18,7 +18,7 @@
 
 ## 2. 当前真实状态（2026-12-26，唯一可信基线）
 
-> 唯一当前状态事实来源：[`docs/status/CURRENT_PROJECT_STATE.md`](docs/status/CURRENT_PROJECT_STATE.md)。以下数字来自 P0 只读实测与 P1 基线核对（证据：[`docs/status/evidence/local_ai_p0_summary.json`](docs/status/evidence/local_ai_p0_summary.json)、[`docs/status/LOCAL_AI_P1_BASELINE.md`](docs/status/LOCAL_AI_P1_BASELINE.md)），不是旧历史快照。
+> 唯一当前状态事实来源：[`docs/status/CURRENT_PROJECT_STATE.md`](docs/status/CURRENT_PROJECT_STATE.md)。下方表格是 P0/P1 基线快照；**P3-A（本地模型中心，2026-12-26）最新同步**：阶段状态 `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（非 `VERIFIED`，真实 GGUF/llama.cpp POC `NOT_RUN`）；代码 Alembic head `0036_local_ai_models`、ORM 72 表、权限 54 / 角色权限 112、OpenAPI 224 paths / 267 operations；**主库 `test_database.db` 仍为 `0035_execution_control` / 69 表 / SHA-256 `6f9f1612…e1b3` 未迁移**（部署前备份后迁移）；`/models` 9 页真实 API 接入（`PARTIAL`）；详见 [`docs/status/LOCAL_AI_P3_ACCEPTANCE.md`](docs/status/LOCAL_AI_P3_ACCEPTANCE.md)、[`docs/status/LOCAL_AI_P3_TEST_REPORT.md`](docs/status/LOCAL_AI_P3_TEST_REPORT.md)、[`docs/status/evidence/local_ai_p3_verification.json`](docs/status/evidence/local_ai_p3_verification.json)。P3-A 完成后停止，P4–P12 保持 `NOT_STARTED`。
 
 | 项目 | 当前真实值 |
 |---|---|
@@ -49,7 +49,7 @@
 
 ### 尚未真实实现（`NOT_EXIST` / `PLANNED`）
 
-- **本地 GGUF 模型加载与 llama.cpp 服务**（P3）。
+- **本地 GGUF 模型加载与 llama.cpp 服务**：**P3-A 已实现模型中心逻辑**（5 表/0036 迁移、受控存储、正式 `LlamaCppRuntimeAdapter`、23 个 `/api/v1/models*` 端点、`/models` 9 页真实 API）；真实 GGUF 加载/llama-server 推理 **`RUNTIME_NOT_TESTED` / POC `NOT_RUN`**（无 llama.cpp/GGUF/GPU，Windows 阶段未执行真实推理）。
 - **统一模型 Provider 与模型路由**（P4）。
 - **Agent 引擎、Orchestrator、规划/记忆/工具选择/多 Agent 协作**（P5）。
 - **DAG 条件/并行/循环/子工作流/Agent 节点**（P6，现有仅 4 类基础节点）。

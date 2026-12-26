@@ -278,6 +278,72 @@ const PAGE_DETAILS: Record<string, DetailSpec> = {
     projectScoped: true,
   }),
 
+  // 02 本地模型中心（P3-A 真实 API 接入；Windows 阶段未执行真实推理，统一标记 PARTIAL / RUNTIME_NOT_TESTED）
+  'models-overview': real('ModelsOverviewPage', ['GET /api/v1/models/overview'], {
+    allowOperations: false,
+    dependencies: ['P3'],
+    notes: '聚合真实模型统计、运行时检测、存储状态与最近测试记录；Windows 阶段真实推理验证状态保持 RUNTIME_NOT_TESTED，不伪造运行中模型或资源数字。',
+  }),
+  'models-library': real(
+    'ModelsLibraryPage',
+    ['GET /api/v1/models', 'POST /api/v1/models', 'GET /api/v1/models/{}', 'PATCH /api/v1/models/{}', 'DELETE /api/v1/models/{}'],
+    {
+      projectScoped: true,
+      notes: '真实 GGUF 模型登记/列表/详情/注销；只登记受控存储目录中已有文件，不自动下载权重，注销不删除磁盘文件。管理操作受 model.manage 权限强制校验。',
+    },
+  ),
+  'models-files': real('ModelsFilesPage', ['POST /api/v1/models/scan', 'POST /api/v1/models'], {
+    projectScoped: true,
+    notes: '扫描受控存储目录并登记 GGUF 文件；不接收客户端路径、不返回服务器绝对路径，不提供大文件上传；首次扫描可能在仓库外创建空存储目录。',
+  }),
+  'models-versions': real('ModelsVersionsPage', ['GET /api/v1/models/versions'], {
+    allowOperations: false,
+    projectScoped: true,
+    notes: '展示已登记模型版本、文件校验与能力声明/核验状态；声明能力不自动等于已核验。',
+  }),
+  'models-instances': real(
+    'ModelsInstancesPage',
+    [
+      'GET /api/v1/models',
+      'GET /api/v1/models/instances',
+      'POST /api/v1/models/{}/instances',
+      'GET /api/v1/models/instances/{}/status',
+      'POST /api/v1/models/instances/{}/health-check',
+      'POST /api/v1/models/instances/{}/load',
+      'POST /api/v1/models/instances/{}/stop',
+    ],
+    {
+      projectScoped: true,
+      notes: '真实模型实例创建/加载/健康核实/实时状态/停止；加载调用正式 llama.cpp 适配器，缺失可执行文件时如实失败（503/409），不伪造 READY。',
+    },
+  ),
+  'models-runtime': real('ModelsRuntimePage', ['GET /api/v1/models/runtime/status', 'GET /api/v1/models/runtime/capabilities'], {
+    allowOperations: false,
+    notes: '只读展示 llama.cpp 运行时检测结果、运行参数白名单与存储状态；未配置/不可用时如实显示 NOT_CONFIGURED / UNAVAILABLE，不显示绝对路径。',
+  }),
+  'models-capabilities': real('ModelsCapabilitiesPage', ['GET /api/v1/models/capabilities'], {
+    allowOperations: false,
+    projectScoped: true,
+    notes: '声明能力（verified=false）与真实测试核验能力（verified=true + verification_ref）分开呈现，不根据文件名推断能力。',
+  }),
+  'models-test-runs': real(
+    'ModelsTestRunsPage',
+    ['GET /api/v1/models/test-runs', 'GET /api/v1/models/instances', 'POST /api/v1/models/{}/test-runs'],
+    {
+      projectScoped: true,
+      notes: '仅在 READY 实例上发起真实 chat_completion 测试；记录延迟、token 统计、错误与回复预览，不持久化 prompt；无可用运行时/实例时如实失败或提示。',
+    },
+  ),
+  'models-resources': real(
+    'ModelsResourcesPage',
+    ['GET /api/v1/models/instances', 'GET /api/v1/models/runtime/status', 'GET /api/v1/models/instances/{}/status'],
+    {
+      allowOperations: false,
+      projectScoped: true,
+      notes: '聚合真实进程资源指标（内存 RSS、CPU 时间）；GPU 不可用/未采集时如实显示，不使用虚构 CPU/内存/显存数字。',
+    },
+  ),
+
   // 05 DAG 工作流中心（复用既有 RangeWorkflowsPage 真实能力）
   'workflows-overview': real(
     'RangeWorkflowsPage',

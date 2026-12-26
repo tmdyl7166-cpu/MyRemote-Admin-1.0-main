@@ -1,13 +1,16 @@
 """AI Red Team - 配置管理 (pydantic-settings v2)"""
 
+import ipaddress
 import os
 import re
 from pathlib import Path
 from typing import Iterable, List, Optional
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
+_REPO_ROOT = _BACKEND_DIR.parent
 
 # 开发阶段使用的占位密钥，禁止用于任何公开/生产部署
 WEAK_SECRET_KEYS = {
@@ -73,6 +76,7 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
         case_sensitive=False,
+        protected_namespaces=(),
     )
 
     # Environment - development default, production should override via .env
@@ -151,6 +155,99 @@ class Settings(BaseSettings):
     ZAP_API_BASE_URL: str = ""
     ZAP_API_KEY: str = ""
     ZAP_API_TIMEOUT_SECONDS: int = 10
+
+    # 本地模型中心（TASK-LOCAL-AI-P3-001）：
+    # 模型文件不得进入 Git 或数据库，只保存在配置根目录下并由数据库保存相对 storage_ref。
+    # 相对目录/路径统一相对仓库根解析，避免依赖启动时 CWD。
+    MODEL_STORAGE_ROOT: str = str(Path.home() / ".local-ai" / "models")
+    MODEL_RUNTIME_EXECUTABLE: str = ""  # 空 = 未配置；必须配置绝对可执行文件路径（不使用 PATH 搜索）
+    MODEL_RUNTIME_HOST: str = "127.0.0.1"  # 仅允许回环地址
+    MODEL_RUNTIME_PORT_RANGE: str = "18080-18099"
+    MODEL_RUNTIME_START_TIMEOUT: int = 60
+    MODEL_RUNTIME_HEALTH_INTERVAL: int = 5
+    MODEL_RUNTIME_HEALTH_TIMEOUT: int = 3
+    MODEL_RUNTIME_INFERENCE_TIMEOUT: int = 120
+    MODEL_RUNTIME_STOP_TIMEOUT: int = 10
+    MODEL_RUNTIME_POLL_INTERVAL: float = 0.5
+    MODEL_MAX_FILE_BYTES: int = 200 * 1024 * 1024 * 1024
+    MODEL_SCAN_MAX_FILES: int = 500
+
+    @field_validator("MODEL_STORAGE_ROOT")
+    @classmethod
+    def _validate_model_storage_root(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        if not cleaned or "\x00" in cleaned:
+            raise ValueError("MODEL_STORAGE_ROOT 不能为空")
+        return cleaned
+
+    @field_validator("MODEL_RUNTIME_HOST")
+    @classmethod
+    def _validate_model_runtime_host(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        try:
+            address = ipaddress.ip_address(cleaned)
+        except ValueError as exc:
+            raise ValueError("MODEL_RUNTIME_HOST 必须是回环 IP（如 127.0.0.1 或 ::1）") from exc
+        if not address.is_loopback:
+            raise ValueError("MODEL_RUNTIME_HOST 仅允许回环地址，禁止暴露模型服务到非授权网络")
+        return cleaned
+
+    @field_validator("MODEL_RUNTIME_PORT_RANGE")
+    @classmethod
+    def _validate_model_runtime_port_range(cls, value: str) -> str:
+        cleaned = (value or "").strip()
+        match = re.fullmatch(r"(\d{2,5})\s*-\s*(\d{2,5})", cleaned)
+        if not match:
+            raise ValueError("MODEL_RUNTIME_PORT_RANGE 必须形如 18080-18099")
+        start, end = int(match.group(1)), int(match.group(2))
+        if start < 1024 or end > 65535 or start > end:
+            raise ValueError("MODEL_RUNTIME_PORT_RANGE 必须位于 1024-65535 且起始端口不大于结束端口")
+        if end - start > 200:
+            raise ValueError("MODEL_RUNTIME_PORT_RANGE 范围不得超过 200 个端口")
+        return f"{start}-{end}"
+
+    @field_validator(
+        "MODEL_RUNTIME_START_TIMEOUT",
+        "MODEL_RUNTIME_HEALTH_INTERVAL",
+        "MODEL_RUNTIME_HEALTH_TIMEOUT",
+        "MODEL_RUNTIME_INFERENCE_TIMEOUT",
+        "MODEL_RUNTIME_STOP_TIMEOUT",
+        "MODEL_MAX_FILE_BYTES",
+        "MODEL_SCAN_MAX_FILES",
+    )
+    @classmethod
+    def _validate_positive_model_int(cls, value: int) -> int:
+        if int(value) <= 0:
+            raise ValueError("模型运行时超时/大小/扫描数量配置必须为正整数")
+        return int(value)
+
+    @field_validator("MODEL_RUNTIME_POLL_INTERVAL")
+    @classmethod
+    def _validate_model_poll_interval(cls, value: float) -> float:
+        if float(value) <= 0 or float(value) > 30:
+            raise ValueError("MODEL_RUNTIME_POLL_INTERVAL 必须在 (0, 30] 秒内")
+        return float(value)
+
+    @property
+    def model_storage_path(self) -> Path:
+        """模型存储根目录绝对路径（相对路径相对仓库根解析）。"""
+        raw = Path(self.MODEL_STORAGE_ROOT).expanduser()
+        if not raw.is_absolute():
+            raw = _REPO_ROOT / raw
+        return raw.resolve()
+
+    @property
+    def model_runtime_port_bounds(self) -> tuple[int, int]:
+        start_text, end_text = self.MODEL_RUNTIME_PORT_RANGE.split("-")
+        return int(start_text.strip()), int(end_text.strip())
+
+    @property
+    def model_runtime_executable_path(self) -> Optional[Path]:
+        raw = (self.MODEL_RUNTIME_EXECUTABLE or "").strip()
+        if not raw:
+            return None
+        path = Path(raw).expanduser()
+        return path if path.is_absolute() else (_REPO_ROOT / path)
 
     @property
     def cors_origins_list(self) -> List[str]:

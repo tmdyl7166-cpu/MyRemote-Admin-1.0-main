@@ -141,7 +141,7 @@ describe('P2 未来功能入口：状态真实、不伪造操作', () => {
     loginAs(P2_ADMIN)
   })
 
-  it.each(['/models', '/providers/configuration', '/agents/create', '/knowledge/documents', '/evaluations/benchmarks'])(
+  it.each(['/providers/configuration', '/agents/create', '/knowledge/documents', '/evaluations/benchmarks'])(
     '规划页面 %s 显示能力注册信息与禁用按钮，不触发真实操作或写请求',
     async (route) => {
       const capability = findPageCapability(route)

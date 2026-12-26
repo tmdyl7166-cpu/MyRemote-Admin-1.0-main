@@ -57,7 +57,8 @@
 - **前置依赖**：P2；真实环境核实（llama.cpp/GGUF/硬件/存储目录）；权限码评审（复用现有或新增按 ADR-002 流程）。
 - **交付物**：模型领域表迁移（仅按需、单 revision、副本往返验证）、模型服务/API/页面、真实模型加载与推理测试记录/证据、权限/项目隔离/脱敏测试、模型存储路径规范（不入 Git）、`LOCAL_AI_P3_ACCEPTANCE.md`。
 - **验收条件**：真机加载真实 GGUF 文件→实例健康→推理测试→卸载；缺失文件/加载失败/不可用如实错误码；模型文件不入 Git；无假模型/假状态；权限/项目隔离测试；旧测试不回归；迁移有备份/回滚/副本 upgrade/downgrade/upgrade 证据。
-- **当前状态**：`NOT_STARTED`。
+- **P3-A 实际交付（2026-12-26，`TASK-LOCAL-AI-P3-001`）**：`backend/db/models.py` 5 个模型 ORM（ORM 72 表）+ `0036_local_ai_models` 迁移（5 表 + `model.read/manage/execute` 种子；隔离临时库 upgrade→downgrade→upgrade 通过；主库保持 0035/69 表未迁移）；`backend/domains/models/{constants,storage,service}.py` 受控存储（默认 `~/.local-ai/models`，拒绝仓库内/穿越/符号链接逃逸/GGUF/SHA-256）与生命周期服务；`backend/domains/model_runtimes/` 正式 `LlamaCppRuntimeAdapter`（真实实现，未配置/缺失依赖如实报 `NOT_CONFIGURED`/`UNAVAILABLE`；Mock 仅测试注入）；`backend/api/v1/models.py` 23 个 `/api/v1/models*` 端点（OpenAPI 224 paths / 267 operations）；`frontend/src/services/models.ts` + `ModelsShared.tsx` + 9 个 `Models*.tsx` 页面全部真实 API 接入（9 页 `PARTIAL`）；专项+全量回归测试与 P3 文档/证据。
+- **当前状态**：**`IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（P3-A 完成；整 P3 不是 `VERIFIED`）**。未执行/未验证：真实 GGUF 模型加载与真实 llama-server 推理（`runtime_poc_status=NOT_RUN`，当前 Windows 10 虚拟机无 llama.cpp/GGUF/GPU 且任务边界禁止 Windows 阶段真实推理）、真实浏览器连真实后端登录验收；真实 POC 步骤/完成标准见 `docs/status/LOCAL_AI_P3_RUNTIME_POC.md`；P3-A 完成后停止，不进入 P4。
 
 ### P4 — 统一模型 Provider 与模型路由
 
@@ -176,5 +177,6 @@
 1. 当前阶段 `LOCAL_AI_P{n}_ACCEPTANCE.md` 状态为 `VERIFIED`，验收项有可复跑命令/证据，未通过项有明确 BLOCKED 说明与用户确认。
 2. 该阶段产生的迁移/文档/证据已落盘，状态文档、台账、缺口清单、`docs/README.md` 已同步。
 3. 用户明确回复批准进入下一阶段（P1 结束后必须停止，**不得自动进入 P2**）。
+4. **P3-A 补充门禁（2026-12-26）**：P3-A 当前仅为 `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（真实 GGUF/llama-server POC `NOT_RUN`），**不是 `VERIFIED`**；即使 P3-A 代码/文档/回归完成，也**不得自动进入 P4**；需管理员在具备真实 llama.cpp 环境按 `LOCAL_AI_P3_RUNTIME_POC.md` 完成真实运行 POC 并明确授权后再决定下一步。
 
 （完）

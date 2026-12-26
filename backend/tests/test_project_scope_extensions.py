@@ -996,8 +996,8 @@ def test_migration_0025_upgrade_downgrade_replay(tmp_path, world, db):
     with engine.connect() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(analysis_runs)"))}
         assert "project_id" in cols
-        assert conn.execute(text("SELECT count(*) FROM permissions")).scalar() == 51
-        assert conn.execute(text("SELECT count(*) FROM role_permissions")).scalar() == 105
+        assert conn.execute(text("SELECT count(*) FROM permissions")).scalar() == 54
+        assert conn.execute(text("SELECT count(*) FROM role_permissions")).scalar() == 112
         # 回滚到 0024 再升到 head：head 已随批次前进（当前 0030 执行节点注册与心跳），编号随迁移前进
         assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == head_revision()
         rows_after_up = {

@@ -1,0 +1,363 @@
+{
+  "schema": "local_ai_p3_verification/v1",
+  "task_id": "TASK-LOCAL-AI-P3-001",
+  "phase": "P3-A",
+  "product": "Local AI Development & Research Platform",
+  "generated_at": "2026-12-26T19:04:05+08:00",
+  "stage_status": {
+    "P3-A": "IMPLEMENTED",
+    "logic_verification": "LOGIC_VERIFIED",
+    "runtime_verification": "RUNTIME_NOT_TESTED",
+    "full_P3_verified": false,
+    "P4_to_P12": "NOT_STARTED"
+  },
+  "baseline": {
+    "git_head_before_p3a": "432bd179ff489809ab0284ea505d2a44d9840665",
+    "main_db_sha256": "6f9f161239ac061695f09f985d36514f876b26588465cd6eece6a341df10e1b3",
+    "main_db_alembic": "0035_execution_control",
+    "main_db_tables": 69,
+    "orm_tables": 67
+  },
+  "repository": {
+    "branch": "main",
+    "head": "432bd179ff489809ab0284ea505d2a44d9840665",
+    "head_subject": "P2更新",
+    "working_tree": {
+      "total": 62,
+      "modified": 27,
+      "deleted": 0,
+      "untracked": 35,
+      "staged": 0
+    },
+    "delivery_commit": null,
+    "delivery_commit_subject": null,
+    "note": "交付提交哈希在最终提交后由本脚本再次运行写入；提交前状态为 P3-A 文件已提交到 main 并推送 origin/main。"
+  },
+  "database": {
+    "exists": true,
+    "path": "test_database.db",
+    "sha256": "6f9f161239ac061695f09f985d36514f876b26588465cd6eece6a341df10e1b3",
+    "table_count": 69,
+    "alembic_version": [
+      "0035_execution_control"
+    ],
+    "model_tables_present": [],
+    "row_counts": {
+      "permissions": 51,
+      "role_permissions": 105,
+      "users": 5,
+      "test_campaigns": 9,
+      "test_tasks": 3,
+      "network_evidence": 0
+    },
+    "baseline_sha256": "6f9f161239ac061695f09f985d36514f876b26588465cd6eece6a341df10e1b3",
+    "unchanged_vs_baseline": true
+  },
+  "code": {
+    "orm_table_count": 72,
+    "model_orm_tables": [
+      "model_artifacts",
+      "model_versions",
+      "model_instances",
+      "model_capabilities",
+      "model_test_runs"
+    ],
+    "missing_model_orm_tables": [],
+    "model_domain_tables": [
+      "model_artifacts",
+      "model_capabilities",
+      "model_instances",
+      "model_test_runs",
+      "model_versions"
+    ],
+    "alembic_code_head": "0036_local_ai_models",
+    "rbac": {
+      "permission_count": 54,
+      "role_permissions_count": 112,
+      "model_permission_codes": [
+        "model.execute",
+        "model.manage",
+        "model.read"
+      ]
+    },
+    "openapi": {
+      "paths_total": 224,
+      "operations_total": 267,
+      "models_endpoint_count": 23,
+      "models_endpoints": [
+        {
+          "method": "GET",
+          "path": "/api/v1/models",
+          "operation_id": "list_models_api_v1_models_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models",
+          "operation_id": "register_model_api_v1_models_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/capabilities",
+          "operation_id": "list_capabilities_api_v1_models_capabilities_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/instances",
+          "operation_id": "list_instances_api_v1_models_instances_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/instances/{instance_ref}",
+          "operation_id": "get_instance_api_v1_models_instances__instance_ref__get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/instances/{instance_ref}/health-check",
+          "operation_id": "instance_health_check_api_v1_models_instances__instance_ref__health_check_post"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/instances/{instance_ref}/load",
+          "operation_id": "instance_load_api_v1_models_instances__instance_ref__load_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/instances/{instance_ref}/status",
+          "operation_id": "instance_status_api_v1_models_instances__instance_ref__status_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/instances/{instance_ref}/stop",
+          "operation_id": "instance_stop_api_v1_models_instances__instance_ref__stop_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/overview",
+          "operation_id": "models_overview_api_v1_models_overview_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/runtime/capabilities",
+          "operation_id": "runtime_capabilities_api_v1_models_runtime_capabilities_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/runtime/status",
+          "operation_id": "runtime_status_api_v1_models_runtime_status_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/scan",
+          "operation_id": "models_scan_api_v1_models_scan_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/test-runs",
+          "operation_id": "list_all_test_runs_api_v1_models_test_runs_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/versions",
+          "operation_id": "list_all_versions_api_v1_models_versions_get"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/{model_ref}",
+          "operation_id": "get_model_api_v1_models__model_ref__get"
+        },
+        {
+          "method": "PATCH",
+          "path": "/api/v1/models/{model_ref}",
+          "operation_id": "update_model_api_v1_models__model_ref__patch"
+        },
+        {
+          "method": "DELETE",
+          "path": "/api/v1/models/{model_ref}",
+          "operation_id": "delete_model_api_v1_models__model_ref__delete"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/{model_ref}/instances",
+          "operation_id": "list_model_instances_api_v1_models__model_ref__instances_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/{model_ref}/instances",
+          "operation_id": "create_model_instance_api_v1_models__model_ref__instances_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/{model_ref}/test-runs",
+          "operation_id": "list_model_test_runs_api_v1_models__model_ref__test_runs_get"
+        },
+        {
+          "method": "POST",
+          "path": "/api/v1/models/{model_ref}/test-runs",
+          "operation_id": "create_model_test_run_api_v1_models__model_ref__test_runs_post"
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/models/{model_ref}/versions",
+          "operation_id": "list_model_versions_api_v1_models__model_ref__versions_get"
+        }
+      ]
+    },
+    "settings": {
+      "model_storage_root": "~/.local-ai/models",
+      "model_storage_root_is_default_outside_repo": true,
+      "model_runtime_executable_configured": false
+    }
+  },
+  "frontend": {
+    "service": "frontend/src/services/models.ts",
+    "shared": "frontend/src/components/models/ModelsShared.tsx",
+    "pages": {
+      "frontend/src/pages/ModelsOverviewPage.tsx": true,
+      "frontend/src/pages/ModelsLibraryPage.tsx": true,
+      "frontend/src/pages/ModelsFilesPage.tsx": true,
+      "frontend/src/pages/ModelsVersionsPage.tsx": true,
+      "frontend/src/pages/ModelsInstancesPage.tsx": true,
+      "frontend/src/pages/ModelsRuntimePage.tsx": true,
+      "frontend/src/pages/ModelsCapabilitiesPage.tsx": true,
+      "frontend/src/pages/ModelsTestRunsPage.tsx": true,
+      "frontend/src/pages/ModelsResourcesPage.tsx": true
+    },
+    "p3_test": "frontend/src/test/p3Models.test.tsx",
+    "p3_test_cases_static": 14
+  },
+  "tests": {
+    "backend_p3_static": {
+      "runtime": {
+        "file": "backend/tests/test_local_ai_p3_runtime.py",
+        "test_functions": 18
+      },
+      "models_api": {
+        "file": "backend/tests/test_local_ai_p3_models_api.py",
+        "test_functions": 11
+      },
+      "migrations": {
+        "file": "backend/tests/test_local_ai_p3_migrations.py",
+        "test_functions": 1
+      },
+      "total_test_functions": 30
+    },
+    "focused": {
+      "backend_runtime": "17 passed, 1 skipped（Windows 符号链接权限用例跳过）",
+      "backend_models_api": "11 passed",
+      "backend_migrations": "1 passed",
+      "frontend_p3_models": "14 passed",
+      "frontend_p2_regression": "55 passed (p2Architecture 15 + p2Pages + frontendIa; 专项运行)"
+    },
+    "full_backend": {
+      "command": ".\\backend\\venv\\Scripts\\python.exe -m pytest backend/tests -q",
+      "exit_code": 0,
+      "summary": "585 passed, 1 skipped, 30 warnings in 890.42s (0:14:50)",
+      "duration": "890.42s"
+    },
+    "full_frontend": {
+      "command": "npm run test:ci (vitest run --maxWorkers=2)",
+      "exit_code": 0,
+      "test_files": "25 passed (25)",
+      "summary": "25 test files passed, 222 tests passed",
+      "duration": "995.88s"
+    },
+    "typescript": {
+      "command": "npx tsc --noEmit",
+      "exit_code": 0
+    },
+    "production_build": {
+      "command": "npm run build (tsc --noEmit && vite build)",
+      "exit_code": 0,
+      "duration": "64.63s (vite 34.20s)"
+    }
+  },
+  "runtime_poc": {
+    "environment_status": "DEGRADED",
+    "status": "NOT_RUN",
+    "runtime_verification": "RUNTIME_NOT_TESTED",
+    "reason": "本机 Windows 10 虚拟机无 llama-server/GGUF/GPU；P3-A 边界禁止在 Windows 阶段执行真实模型推理。",
+    "evidence": "docs/status/evidence/local_ai_p3_runtime_poc.json"
+  },
+  "checks": [
+    {
+      "name": "main_db_sha_unchanged",
+      "status": "PASS",
+      "detail": "sha=6f9f161239ac061695f09f985d36514f876b26588465cd6eece6a341df10e1b3"
+    },
+    {
+      "name": "main_db_not_migrated",
+      "status": "PASS",
+      "detail": "alembic=['0035_execution_control'] tables=69 model_tables=[]"
+    },
+    {
+      "name": "code_alembic_head_0036",
+      "status": "PASS",
+      "detail": "0036_local_ai_models"
+    },
+    {
+      "name": "orm_has_5_model_tables",
+      "status": "PASS",
+      "detail": "orm_tables=72"
+    },
+    {
+      "name": "rbac_54_112_and_model_permissions",
+      "status": "PASS",
+      "detail": "{\"permission_count\": 54, \"role_permissions_count\": 112, \"model_permission_codes\": [\"model.execute\", \"model.manage\", \"model.read\"]}"
+    },
+    {
+      "name": "models_endpoints_registered",
+      "status": "PASS",
+      "detail": "count=23"
+    },
+    {
+      "name": "gitignore_has_gguf",
+      "status": "PASS",
+      "detail": "*.gguf present"
+    },
+    {
+      "name": "repo_has_no_gguf",
+      "status": "PASS",
+      "detail": "count=0"
+    },
+    {
+      "name": "frontend_model_pages_present",
+      "status": "PASS",
+      "detail": "pages=9/9"
+    },
+    {
+      "name": "p3_docs_present",
+      "status": "PASS",
+      "detail": "9/9"
+    },
+    {
+      "name": "backend_full_tests",
+      "status": "PASS",
+      "detail": "585 passed, 1 skipped, 30 warnings in 890.42s (0:14:50)"
+    },
+    {
+      "name": "frontend_full_tests",
+      "status": "PASS",
+      "detail": "25 test files passed, 222 tests passed"
+    },
+    {
+      "name": "frontend_tsc",
+      "status": "PASS",
+      "detail": "exit_code=0"
+    },
+    {
+      "name": "frontend_build",
+      "status": "PASS",
+      "detail": "exit_code=0 duration=64.63s (vite 34.20s)"
+    }
+  ],
+  "checks_passed": 14,
+  "checks_total": 14,
+  "not_verified": [
+    "真实 GGUF 模型加载与推理（无真实权重文件，P3-A 禁止 Windows 阶段真实推理）",
+    "真实 llama-server 进程生命周期、健康检查、推理延迟（无 llama.cpp 可执行文件）",
+    "GPU/CUDA 加速与显存采集（VirtualBox 虚拟显卡）",
+    "Windows 阶段真实浏览器连接真实后端的登录/菜单验收（P3 前端验证为 tsc/build/Vitest mock API 组件测试）",
+    "主库未迁移 0036：部署前需备份并按运行手册迁移（本阶段按边界不迁移主库）"
+  ],
+  "unverified_frontend_browser": "NOT_RUN"
+}

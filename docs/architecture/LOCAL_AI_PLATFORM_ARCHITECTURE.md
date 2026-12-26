@@ -350,3 +350,12 @@ P0 的 36 项映射是唯一迁移矩阵：`docs/status/LOCAL_AI_P0_MIGRATION_MA
 | `docs/status/LOCAL_AI_P1_BASELINE.md` | P1 执行前基线 |
 
 > 本文档是 LOCAL AI 平台架构的唯一正式说明；旧 `PROJECT_ARCHITECTURE.md` / `PROJECT_DESCRIPTION.md` 已同步重写为新定位，历史阶段定义保留在 git 历史与 `docs/reports/phases/`。
+
+---
+
+## P3-A 实施追加（2026-12-26，`TASK-LOCAL-AI-P3-001`）
+
+- **本地模型中心（P3-A）**：新增 `backend/domains/models/`（存储/生命周期服务）、`backend/domains/model_runtimes/`（正式 `LlamaCppRuntimeAdapter` + 受控进程管理；Mock 仅测试注入）、`backend/api/v1/models.py`（23 端点）、5 张模型表/`0036_local_ai_models`（主库未迁移）、`frontend` `/models` 9 页真实 API 接入；架构详述见 `docs/architecture/LOCAL_AI_MODEL_ARCHITECTURE.md`。
+- **依赖与硬件边界**：当前 Windows 10 主机无 llama-server/GGUF/GPU；P3-A 禁止自动下载与 Windows 阶段真实推理；真实运行时 POC `NOT_RUN`，运行验证 `RUNTIME_NOT_TESTED`，阶段状态 `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（非 `VERIFIED`）。
+- **复用既有平台能力**：JWT/AuthzContext/RBAC（54 权限/112 角色权限）、审计、项目成员关系、统一 `apiRequest`、P2 导航/页面能力注册表；不建第二套 RBAC/任务队列/审计/执行控制。
+- **未进入**：P4 Provider/Model Router、P5 Agent、P6 新 DAG 节点、P8 RAG/向量库等保持 `NOT_STARTED`；P3-A 完成后停止。证据：`docs/status/evidence/local_ai_p3_verification.json`、`local_ai_p3_runtime_poc.json`、`local_ai_p3_environment.json`。

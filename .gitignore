@@ -67,6 +67,12 @@ backend/evidence/
 # 可选的本地 AI 运行时 (llama.cpp 源码/构建保持在 repo 外部)
 llama.cpp/
 
+# 本地模型权重与量化文件 (GGUF 一律不入库；实际存放于仓库外默认 ~/.local-ai/models 或部署配置目录)
+*.gguf
+*.gguf.*
+*.ggml
+*.bin.gguf
+
 # 工具导入落盘目录 (只存待审脚本，不入库)
 var/
 

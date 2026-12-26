@@ -252,4 +252,12 @@
 - 检查现有后端代码相对 `8831e4e` 未改动（`backend/` diff 空）、`docs/api/` 未声称新接口已实现；P1 自动化检查输出 PASS/FAIL 与证据。
 - 当前 OpenAPI 仍为 244 操作 / 206 路径（业务代码未变；若 P1 期间环境变化则记录）；无新增路由。
 
-（完）
+---
+
+## 11. P3-A 实施追加（2026-12-26，`TASK-LOCAL-AI-P3-001`）
+
+- **已实现 `/api/v1/models*` 共 23 个端点**（OpenAPI 实测 **224 paths / 267 operations**；P0 基线 206/244）：overview、scan、runtime status/capabilities、instances 列表/详情/status/health-check/load/stop、versions、capabilities、test-runs 全局列表、models 列表/创建/详情/PATCH/DELETE、模型下 versions/instances/test-runs 列表与创建/发起测试；逐项权限/审计/失败码见 `docs/status/LOCAL_AI_P3_API_MAPPING.md`。
+- **错误合同**：`HTTPException(detail={"code": "<DOMAIN_CODE>", "message": "<中文说明>"})`；Pydantic 请求体 `extra="forbid"`；全部端点 JWT + `AuthzContext`；写方法经 `RBAC_WRITE_PREFIXES` 对 observer 拒绝 403；审计 `model.scan/register/update/delete/instance.create/instance.load/instance.stop/instance.health_check/test_run.create`（test_run 不记 prompt）。
+- **脱敏**：响应/审计不含绝对路径、`process_identity`、可执行路径、环境变量值、prompt 原文；`GET /instances/{ref}/status` 只读不改库。
+- **状态字段**：`runtime_poc_status` 固定 `RUNTIME_NOT_TESTED`；真实运行 POC `NOT_RUN`。
+- **未实现（仍 PLANNED，P4+）**：`/api/v1/providers*`、Agent/知识库/评估/新 DAG 节点等；P3-A 不注册 Provider 路由，不进入 P4。详见 `LOCAL_AI_P3_API_MAPPING.md`、`LOCAL_AI_P3_ACCEPTANCE.md`。

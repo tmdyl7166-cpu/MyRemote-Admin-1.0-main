@@ -1962,3 +1962,157 @@ class ExecutionControlEvents(Base):
     actor_name = Column(String(120), nullable=True)
     detail = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# ---------------------------------------------------------------------------
+# TASK-LOCAL-AI-P3-001 / 0036：本地模型中心（D02 Model）
+# 文件本体不入库、不入 Git；数据库只保存元数据与受控存储相对引用。
+# ---------------------------------------------------------------------------
+
+
+class ModelArtifacts(Base):
+    """模型制品（逻辑模型条目，可全局或归属项目）。"""
+
+    __tablename__ = "model_artifacts"
+    __table_args__ = (
+        UniqueConstraint("artifact_ref", name="uq_model_artifact_ref"),
+        Index("ix_model_artifacts_project_status", "project_id", "status"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    artifact_ref = Column(String(48), unique=True, nullable=False, index=True)
+    name = Column(String(200), nullable=False)
+    description = Column(Text, nullable=True)
+    family = Column(String(64), nullable=True)
+    source = Column(String(255), nullable=True)
+    format = Column(String(16), nullable=False, default="GGUF")
+    # 可空 = GLOBAL 元数据；非空 -> test_campaigns.id（项目私有）
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status = Column(String(24), nullable=False, default="REGISTERED", index=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=True)
+
+
+class ModelVersions(Base):
+    """模型版本 + 受控文件引用/大小/哈希/格式头校验结果。"""
+
+    __tablename__ = "model_versions"
+    __table_args__ = (
+        UniqueConstraint("version_ref", name="uq_model_version_ref"),
+        UniqueConstraint("artifact_id", "version", name="uq_model_version_artifact_version"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    version_ref = Column(String(48), unique=True, nullable=False, index=True)
+    artifact_id = Column(
+        String, ForeignKey("model_artifacts.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version = Column(String(64), nullable=False)
+    format = Column(String(16), nullable=False, default="GGUF")
+    storage_ref = Column(String(512), nullable=False)
+    file_size = Column(BigInteger, nullable=False)
+    sha256 = Column(String(64), nullable=False, index=True)
+    architecture = Column(String(64), nullable=True)
+    quantization = Column(String(64), nullable=True)
+    context_length = Column(Integer, nullable=True)
+    source = Column(String(255), nullable=True)
+    model_metadata = Column(JSON, nullable=True)
+    status = Column(String(24), nullable=False, default="REGISTERED", index=True)
+    file_status = Column(String(24), nullable=False, default="VALID")
+    validated_at = Column(DateTime, nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=True)
+
+
+class ModelInstances(Base):
+    """模型运行实例（运行态元数据；不得只凭数据库字段判断进程存活）。"""
+
+    __tablename__ = "model_instances"
+    __table_args__ = (UniqueConstraint("instance_ref", name="uq_model_instance_ref"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    instance_ref = Column(String(48), unique=True, nullable=False, index=True)
+    version_id = Column(
+        String, ForeignKey("model_versions.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    # 执行上下文项目：全局模型被某项目成员使用时，实例归属该成员所在项目（隔离边界）
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    runtime = Column(String(32), nullable=False, default="llama.cpp")
+    host = Column(String(64), nullable=True)
+    port = Column(Integer, nullable=True)
+    process_id = Column(Integer, nullable=True)
+    # PID + 进程创建时间/身份令牌，防止 PID 复用后误杀其他进程
+    process_identity = Column(String(128), nullable=True)
+    status = Column(String(16), nullable=False, default="STOPPED", index=True)
+    runtime_config = Column(JSON, nullable=True)
+    resource_summary = Column(JSON, nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_message = Column(String(500), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    stopped_at = Column(DateTime, nullable=True)
+    last_health_check = Column(DateTime, nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=True)
+
+
+class ModelCapabilities(Base):
+    """模型能力登记；`verified=True` 必须由真实测试记录支撑，不允许凭文件名推断。"""
+
+    __tablename__ = "model_capabilities"
+    __table_args__ = (
+        UniqueConstraint("version_id", "capability_key", name="uq_model_capability_version_key"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    version_id = Column(
+        String, ForeignKey("model_versions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    capability_key = Column(String(64), nullable=False)
+    capability_value = Column(JSON, nullable=True)
+    verified = Column(Boolean, nullable=False, default=False)
+    verification_ref = Column(String(64), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=True)
+
+
+class ModelTestRuns(Base):
+    """模型测试/推理记录；只保存摘要、时延与资源摘要，不保存完整 prompt 与认证信息。"""
+
+    __tablename__ = "model_test_runs"
+    __table_args__ = (UniqueConstraint("test_run_ref", name="uq_model_test_run_ref"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    test_run_ref = Column(String(48), unique=True, nullable=False, index=True)
+    version_id = Column(
+        String, ForeignKey("model_versions.id", ondelete="RESTRICT"), nullable=False, index=True
+    )
+    instance_id = Column(
+        String, ForeignKey("model_instances.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    trace_id = Column(String(64), nullable=True, index=True)
+    test_type = Column(String(32), nullable=False, default="chat_completion")
+    status = Column(String(16), nullable=False, index=True)
+    latency_ms = Column(Integer, nullable=True)
+    first_token_latency_ms = Column(Integer, nullable=True)
+    tokens_per_second = Column(Float, nullable=True)
+    prompt_tokens = Column(Integer, nullable=True)
+    completion_tokens = Column(Integer, nullable=True)
+    memory_usage = Column(JSON, nullable=True)
+    result_summary = Column(JSON, nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_message = Column(String(500), nullable=True)
+    evidence_ref = Column(String(64), nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)

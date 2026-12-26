@@ -66,7 +66,15 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     # /executions/cancel(POST) + /executions/cancel-requests(GET) + /executions/events(GET)
     # + /executions/processes(GET) + /executions/budgets(GET,PUT)
     # + /workflows/runs/{run_ref}/cancel(POST) + /workflows/runs/{run_ref}/budget(GET) = 236 + 8 = 244
-    assert total == 244, f"expected 244 method-level endpoints, got {total}"
+    # 0036（TASK-LOCAL-AI-P3-001）新增 23 条本地模型中心端点：
+    # /models(GET,POST) + /models/overview(GET) + /models/scan(POST)
+    # + /models/runtime/{status,capabilities}(GET) + /models/versions(GET)
+    # + /models/capabilities(GET) + /models/test-runs(GET)
+    # + /models/instances(GET) + /models/instances/{ref}(GET) + /models/instances/{ref}/status(GET)
+    # + /models/instances/{ref}/{health-check,load,stop}(POST)
+    # + /models/{model_ref}(GET,PATCH,DELETE) + /models/{model_ref}/versions(GET)
+    # + /models/{model_ref}/instances(GET,POST) + /models/{model_ref}/test-runs(GET,POST) = 244 + 23 = 267
+    assert total == 267, f"expected 267 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"

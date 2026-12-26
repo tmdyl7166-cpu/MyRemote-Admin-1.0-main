@@ -260,3 +260,12 @@ request -> get_authz (AuthzContext)                         # 现有依赖，唯
 - 包含现有 RBAC 角色（superadmin、redteam、blueteam、observer）、Agent 公式、Secret 规则、删除依赖规则、审批职责分离规则、现有测试保护声明。
 - 明确“P1 不新增权限码/不改 authz.py”；检查 `backend/core/authz.py`、`rbac_catalog.py`、`permissions` 种子迁移自 P0 基线未变（相对 `8831e4e` 无改动）。
 - P1 完成后复跑 `test_authz_rbac_isolation.py`、`test_project_authorization.py`、`test_project_scope_extensions.py`、`test_credentials.py` 等，确认未破坏既有权限行为（P1 自身不改权限代码，应为通过；若环境导致失败如实记录）。
+
+---
+
+## 7. P3-A 实施追加（2026-12-26，`TASK-LOCAL-AI-P3-001`）
+
+- **权限码新增**：`model.read`、`model.manage`、`model.execute`（复用既有 `permissions`/`role_permissions` 表与 `AuthzContext`，不建第二套 RBAC）；0036 幂等种子；当前 head **54 权限 / 112 角色权限**；`WRITE_PERMISSION_CODES` 含 `model.manage`、`model.execute`。
+- **角色映射**：`superadmin` → read/manage/execute；`redteam` → read/execute；`blueteam`/`observer` → read。
+- **作用域/项目隔离**：模型 GLOBAL（`project_id=NULL`，仅全局管理员可管理/登记）或项目私有（仅项目成员可见/执行）；执行 GLOBAL 模型非管理员必须在 `project_ref` 上下文并具 `model.execute`；项目私有模型实例固定归属模型项目；跨项目访问实测 404，无权限 403，observer 写操作 403/中间件；`model.manage` 管理项目模型统一项目上下文。
+- **实测**：`backend/tests/test_local_ai_p3_models_api.py`（11 passed，含认证 401、observer 只读、redteam 无 manage、blueteam 无 execute、跨项目隔离、响应无 `process_identity`/绝对路径）；旧 RBAC 测试仅同步 head 计数（54/112，observer 17 权限），完整回归见 `LOCAL_AI_P3_TEST_REPORT.md`。详见 `docs/status/LOCAL_AI_P3_PERMISSION_VALIDATION.md`。

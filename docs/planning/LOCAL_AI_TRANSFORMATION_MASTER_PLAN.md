@@ -28,7 +28,7 @@
 | P0 | 全仓只读审计与基线 | — | `VERIFIED`（8/8，2026-12-26） | 5 份审计文档 + 10 个证据 JSON + 3 个只读脚本 | 已通过（`LOCAL_AI_P0_ACCEPTANCE.md`） |
 | P1 | 产品定位与整体架构重构 | P0 | `VERIFIED`（2026-12-26；架构检查 24/24 PASS、后端 pytest 556 passed、前端 tsc/build 通过、主库哈希/表数/迁移 head 不变；见 `LOCAL_AI_P1_ACCEPTANCE.md`） | 7 份架构合同 + 基线/决策/总计划/跟踪/安全手册 + 文档入口重写 + P1 自动检查 | 用户 P1 验收标准 A–H（见 §4.2）；已通过，停止等待用户确认进入 P2 |
 | P2 | 产品入口统一与前端 IA 重构 | P1 | `VERIFIED`（2026-12-26；审计 18/18 PASS、tsc/build 通过、前端全量测试通过；见 `LOCAL_AI_P2_ACCEPTANCE_REPORT.md`） | 12 一级/121 二级导航；170 页面能力（REAL 51/PARTIAL 37/INTERFACE_ONLY 25/PLANNED 57）；64 旧重定向 + 1 原位保留（覆盖 65 旧受保护路由）；统一布局/状态/API 映射；P2 文档与 JSON 证据 | 前端 tsc/build/测试通过；旧功能不删/旧路由兼容；未实现如实标注；无假数据；DB/后端不变；P3–P12 保持 `NOT_STARTED` |
-| P3 | 本地模型中心与模型运行时 | P2 | `NOT_STARTED` | `model_artifacts`/`model_versions`/`model_instances`/`model_capabilities`/`model_test_runs`；GGUF 存储管理；llama.cpp 服务加载/卸载/健康/测试；模型中心 API+UI | 真机加载真实 GGUF 模型；推理测试；文件不入 Git；迁移副本 upgrade/downgrade 往返；无假状态 |
+| P3 | 本地模型中心与模型运行时 | P2 | `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（P3-A 完成；2026-12-26；**非 `VERIFIED`**） | `model_artifacts`/`model_versions`/`model_instances`/`model_capabilities`/`model_test_runs`（0036，主库未迁移）；受控 GGUF 存储；正式 `LlamaCppRuntimeAdapter`；23 个 `/api/v1/models*` 端点；`/models` 9 页真实 API（`PARTIAL`）；专项+全量测试与 P3 文档/证据 | 真机加载真实 GGUF 模型/推理 **`NOT_RUN`/`RUNTIME_NOT_TESTED`**（Windows 无 llama.cpp/GGUF/GPU + 边界禁止真实推理）；迁移副本往返 PASS；逻辑/权限/隔离测试 PASS；文件不入 Git；无假状态 |
 | P4 | 统一模型 Provider 与模型路由 | P3 | `NOT_STARTED` | `provider_definitions`/`provider_configurations`（只存 `credential_ref`）/`provider_model_bindings`/`provider_health_checks`/`provider_requests`；统一调用层与路由；Secret 零明文 | 健康检查/真实调用/请求日志；Secret 不出现在响应/日志/审计；权限与项目隔离测试 |
 | P5 | Agent 引擎与 Orchestrator | P3, P4, P2（Agent 中心 UI 阶段） | `NOT_STARTED` | Agent 定义/版本/模型/工具/知识库/能力绑定/执行/记忆；任务规划、工具选择、执行预算；Agent API+UI | 真实自然语言任务→规划→绑定工具调用；Agent 权限公式强制；越权/跨项目拒绝；审批/预算可追溯 |
 | P6 | DAG 工作流中心升级 | P5, P4, P2 | `NOT_STARTED` | 扩展既有 `workflow_*` 与 `workflow_engine.py`：条件/并行/循环/子工作流/Agent/模型节点/节点重试/局部重跑/结果对比；可视化 DAG 编辑器与运行监控 | 原 `start/tool/approval/end` 行为与旧测试不回归；新节点真实执行+取消/超时/预算/幂等/审批回归；无重写第二引擎 |
@@ -66,6 +66,11 @@
 - **前置核实**：llama.cpp/GGUF 真实存在与可用性（不得虚构路径/命令）；本机硬件/CPU/GPU 约束；模型文件存放目录（不入 Git）；权限码评审（复用或新增需评审）。
 - **迁移**：仅在功能开发需要时新增 Alembic revision（只增不破，副本 upgrade/downgrade/upgrade 往返、备份回滚、ORM 同步）；不得预置假模型记录。
 - **验收**：真实模型文件登记/哈希校验；真实服务启动→健康→推理测试→卸载；缺失文件/不可用后端明确错误码；权限/项目隔离；模型文件不进 Git；旧测试不回归。
+- **P3-A 实际完成（2026-12-26，`TASK-LOCAL-AI-P3-001`）**：
+  - 数据/迁移：5 表 ORM（ORM 72 表）+ `0036_local_ai_models`（3 权限码 seed；权限 54 / 角色权限 112）；隔离临时库 `upgrade→downgrade→upgrade` 通过；**主库 `test_database.db` 保持 0035/69 表/SHA-256 不变**（部署前备份迁移）。
+  - 存储/Runtime：`ModelStorageService`（默认 `~/.local-ai/models`；拒绝仓库内根/穿越/符号链接逃逸；GGUF/SHA-256/大小上限/扫描）；正式 `LlamaCppRuntimeAdapter`（`detect_runtime`/`validate_model`/argv 白名单/启动/健康/推理/停止/进程身份；未配置/缺失依赖如实 `NOT_CONFIGURED`/`UNAVAILABLE`）；Mock 仅测试注入。
+  - 服务/API/前端：生命周期服务；`/api/v1/models*` 23 端点（OpenAPI 224 paths / 267 operations）；`/models` 9 页 `PARTIAL` 真实 API 接入、`backendApis` 全部 `/api/v1/models*`、`plannedApis=[]`。
+  - 验证边界：自动化逻辑/安全/权限/回归测试通过（见 `LOCAL_AI_P3_TEST_REPORT.md` 与 `local_ai_p3_verification.json`）；真实 GGUF/llama-server POC **`NOT_RUN`**、真实运行 **`RUNTIME_NOT_TESTED`**；不把 P3 标为 `VERIFIED`；P3-A 完成后停止，不进入 P4（详见 `docs/status/LOCAL_AI_P3_ACCEPTANCE.md`）。
 
 ### P4 — 统一模型 Provider 与模型路由
 

@@ -499,7 +499,8 @@ def test_roles_matrix_endpoint_matches_seed(client, world):
     # 0025（TASK-AUTH-002）给三个项目角色各加 1 个只读码 developer.center.project.read；
     # 0028（TASK-FIND-001）给观察方加 finding.read（14 → 15）
     # 0030（TASK-NODE-001）给观察方加 node.read（15 → 16）
-    assert data["observer"]["permission_count"] == 16
+    # 0036（TASK-LOCAL-AI-P3-001）给所有角色加 model.read（16 → 17）
+    assert data["observer"]["permission_count"] == 17
     assert not [p for p in data["observer"]["permissions"] if p.endswith(".write") or
                 p in ("task.create", "task.update", "task.approve", "execution.run")]
 
@@ -635,8 +636,9 @@ def test_migration_downgrade_and_replay(tmp_path, world, db):
             for name in ("roles", "permissions", "role_permissions", "project_memberships")
         }
         assert counts["roles"] == 4, counts
-        assert counts["permissions"] == 51, counts  # 0028 发现项 2 码 + 0030 执行节点 2 码（TASK-NODE-001）
-        assert counts["role_permissions"] == 105, counts  # 51 全量(superadmin) + red/blue/observer 各 +node.read
+        # P3A-02/03 0036 本地模型中心新增 model.read / model.manage / model.execute 三码
+        assert counts["permissions"] == 54, counts
+        assert counts["role_permissions"] == 112, counts  # 54(superadmin) + redteam 24 + blueteam 17 + observer 17
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
         assert revision == head_revision()
         # 旧用户数据与项目成员关系在回滚→重放后仍然只有一份

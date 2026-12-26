@@ -12,7 +12,7 @@
 | P0 | `TASK-LOCAL-AI-P0-001` 全仓只读审计与基线 | `VERIFIED` | 2026-12-26 | 5 份 P0 文档、10 个 `local_ai_p0_*.json`、3 个审计脚本；8/8 验收（`LOCAL_AI_P0_ACCEPTANCE.md`）；交付提交 `8831e4e` |
 | P1 | `TASK-LOCAL-AI-P1-001` 产品定位与整体架构重构 | `VERIFIED`（2026-12-26，A–H 验收通过） | 2026-12-26 | 基线、7 份架构合同、决策日志、总计划、路线、状态、前端 IA、安全手册、P1 检查脚本与 24/24 PASS 证据、验收报告；后端 pytest 556 passed、前端 tsc/build 通过、主库 SHA-256/69 表/`0035_execution_control` 不变（见 §2 与 `LOCAL_AI_P1_ACCEPTANCE.md`） |
 | P2 | `TASK-LOCAL-AI-P2-001` 产品入口与前端信息架构重构 | `VERIFIED`（2026-12-26，P2-01～P2-10 验收通过） | 2026-12-26 | 12 一级/121 二级导航；170 页面能力（REAL 51/PARTIAL 37/INTERFACE_ONLY 25/PLANNED 57）；64 旧路由重定向 + 1 原位保留（覆盖 65 旧受保护路由）；9 研究分类/74 页面文件；审计 18/18 PASS；tsc/build/前端全量测试通过；8 份 P2 文档 + 2 份 JSON 证据（`LOCAL_AI_P2_ACCEPTANCE_REPORT.md`） |
-| P3 | 本地模型中心与模型运行时 | `NOT_STARTED` | — | 尚未开始；等待用户明确授权，P2 完成后停止 |
+| P3 | 本地模型中心与模型运行时（`TASK-LOCAL-AI-P3-001`，**P3-A 阶段**） | `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（2026-12-26，**非 `VERIFIED`**） | 2026-12-26 | P3A-01～P3A-11 完成：基线与环境审计（`DEGRADED`）、5 表 ORM/0036 迁移（副本往返回归通过；主库未迁移）、受控存储、正式 `LlamaCppRuntimeAdapter`、生命周期服务、`/api/v1/models*` 23 端点、`/models` 9 页真实 API 接入、专项+全量回归测试、8 份 P3-A 文档 + `LOCAL_AI_MODEL_ARCHITECTURE.md` + 3 份 P3 证据 JSON；真实 GGUF/llama-server POC `NOT_RUN` / `RUNTIME_NOT_TESTED`；P3-A 完成后停止，不进入 P4 |
 | P4 | 统一模型 Provider 与模型路由 | `NOT_STARTED` | — | 尚未开始 |
 | P5 | Agent 引擎与 Orchestrator | `NOT_STARTED` | — | 尚未开始 |
 | P6 | DAG 工作流中心升级 | `NOT_STARTED` | — | 尚未开始 |
@@ -23,7 +23,7 @@
 | P11 | 全平台集成验收 | `NOT_STARTED` | — | 尚未开始 |
 | P12 | Windows 本地部署、升级与恢复 | `NOT_STARTED` | — | 尚未开始 |
 
-> 阶段状态不得越级：P0/P1/P2 已 `VERIFIED`；P3–P12 均为 `NOT_STARTED`；本地模型加载/Provider/Agent/DAG 新节点/知识库/评估/隔离环境/Windows 安装均未实现，也未被标记为已实现。P2 完成后停止，不自动进入 P3。
+> 阶段状态不得越级：P0/P1/P2 已 `VERIFIED`；P3-A 为 `IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`（**整 P3 不是 `VERIFIED`**，真实运行时 POC `NOT_RUN`）；P4–P12 均为 `NOT_STARTED`；本地模型真实 GGUF 加载/推理、Provider/Agent/DAG 新节点/知识库/评估/隔离环境/Windows 安装均未验证，也未被标记为已实现/已验证。P3-A 完成后停止，不自动进入 P4。
 
 ## 2. P1 执行步骤台账（P1-01 → P1-18 + 验收）
 
@@ -63,6 +63,24 @@
 | P2-08 | 统一交互和视觉 | 已完成 | `index.css`、`PageStates.tsx`、`UnifiedStatusTag.tsx`、`PlannedModulePage.tsx`、`AdminLayout.tsx`、`CredentialsPage.tsx` | 统一卡片/表格/表单/弹窗/空/加载/错误/状态标签/搜索/分页/响应式；凭据只读脱敏；`docs/status/LOCAL_AI_P2_PERMISSION_VALIDATION.md`、`LOCAL_AI_P2_API_MAPPING.md` |
 | P2-09 | 全局回归测试 | 已完成 | `frontend/src/test/p2TestUtils.tsx`、`p2Architecture.test.tsx`、`p2Routing.test.tsx`、`p2Pages.test.tsx`、`services/http.test.ts`、`range.test.tsx`、`frontend/package.json`（test:ci `--maxWorkers=2`） | 12 导航/路由加载/二级有效/能力登记/旧路由兼容/未登录拦截/非管理员拒绝/项目作用域/401-403-404-500/无假数据/PLANNED 无操作/旧功能可用；TS/Build/全量测试结果见 `LOCAL_AI_P2_TEST_REPORT.md` 与 `local_ai_p2_verification.json` |
 | P2-10 | P2 最终验收 | 已完成（`VERIFIED`） | `scripts/audit/local_ai_p2_frontend_audit.py`、`docs/status/evidence/local_ai_p2_frontend_audit.json`（18/18 PASS）、`local_ai_p2_verification.json`、`docs/status/LOCAL_AI_P2_ACCEPTANCE_REPORT.md` | 逐条验收证据、剩余问题与管理员决策事项；P3–P12 保持 `NOT_STARTED`；DB/后端无变化 |
+
+## 4A. P3-A 执行步骤台账（P3A-01 → P3A-11，2026-12-26）
+
+| 步骤 | 内容 | 状态 | 交付物（实际落盘） | 备注 |
+|---|---|---|---|---|
+| P3A-01 | P3 基线核对与只读审计 | 已完成 | `docs/status/LOCAL_AI_P3_BASELINE.md`、`LOCAL_AI_P3A_BASELINE_REPORT.md`、`LOCAL_AI_P3_ENVIRONMENT_AUDIT.md`、`scripts/audit/local_ai_p3_environment_probe.py`、`docs/status/evidence/local_ai_p3_environment.json` | 基线 HEAD `432bd179`；主库 SHA `6f9f1612…e1b3`、0035/69 表/67 ORM；无 llama-server/GGUF/GPU；`DEGRADED`/`NOT_RUN` |
+| P3A-02 | 环境审计与真实运行可行性判定 | 已完成 | `LOCAL_AI_P3_ENVIRONMENT_AUDIT.md`、`local_ai_p3_environment.json`（`p3a_decision`） | 不自动下载模型/llama.cpp；不在 Windows 阶段执行真实推理；真实运行时由 Fake/Mock + 正式适配器契约验证，标记 `RUNTIME_NOT_TESTED` |
+| P3A-03 | 模型领域 ORM 与 0036 迁移 | 已完成 | `backend/db/models.py`（5 个模型 ORM，ORM 72 表）、`backend/alembic/versions/0036_local_ai_models.py`、`backend/tests/test_local_ai_p3_migrations.py`、`LOCAL_AI_P3_DATABASE_MIGRATION.md` | 隔离临时库 `upgrade→downgrade→upgrade` 通过（1 passed）；54/112 权限；**主库未迁移** |
+| P3A-04 | 模型受控存储服务 | 已完成 | `backend/domains/models/constants.py`、`storage.py`、`backend/core/config.py`（`MODEL_STORAGE_ROOT=~/.local-ai/models` 等）、`.gitignore`（`*.gguf` 等）、`LOCAL_AI_P3_MODEL_STORAGE.md` | 路径穿越/盘符/符号链接/仓库内根拒绝；GGUF 魔数/版本/SHA-256/大小上限/扫描；不返回绝对路径 |
+| P3A-05 | 正式 llama.cpp 运行时适配器与进程管理 | 已完成 | `backend/domains/model_runtimes/`（`registry.py`、`adapters/llama_cpp_adapter.py`、`adapters/mock_adapter.py`、`interfaces/`、`process/`、`schemas/`）、`backend/tests/test_local_ai_p3_runtime.py`、`LOCAL_AI_P3_RUNTIME_IMPLEMENTATION.md`、`LOCAL_AI_P3_RUNTIME_POC.md` | 正式适配器非占位；缺依赖报 `NOT_CONFIGURED`/`UNAVAILABLE`；Mock 仅测试注入；真实 POC `NOT_RUN` |
+| P3A-06 | 模型生命周期服务与后端 API | 已完成 | `backend/domains/models/service.py`、`backend/api/v1/models.py`（23 端点）、`backend/main.py`、`backend/core/rbac_catalog.py`、`backend/tests/test_local_ai_p3_models_api.py`、`LOCAL_AI_P3_API_MAPPING.md` | 扫描/登记/详情/PATCH/注销、实例创建/加载/健康/停止、测试记录/能力核验、总览/运行时状态、启动恢复；审计+脱敏；OpenAPI 224 paths / 267 operations |
+| P3A-07 | 权限与项目隔离验证 | 已完成 | `backend/core/rbac_catalog.py`、`backend/tests/test_local_ai_p3_models_api.py`、4 个旧测试当前 head 计数断言更新、`LOCAL_AI_P3_PERMISSION_VALIDATION.md` | 54 权限 / 112 角色权限；`model.read/manage/execute`；observer 只读；GLOBAL/项目私有隔离；API pytest 11 passed |
+| P3A-08 | 前端 `/models` 9 页真实 API 接入 | 已完成 | `frontend/src/services/models.ts`、`components/models/ModelsShared.tsx`、9 个 `pages/Models*.tsx`、`config/navigationData.ts`、`config/pageCapabilities.ts`、`index.css`、`test/p3Models.test.tsx`、P2 测试适配、`LOCAL_AI_P3_API_MAPPING.md` | 9 页 `PARTIAL` 真实组件、`backendApis` 全部 `/api/v1/models*`、`plannedApis=[]`；p3Models 14 passed；`tsc`/`build` 通过 |
+| P3A-09 | 自动化测试（P3 专项 + 回归） | 已完成（见测试报告） | `test_local_ai_p3_runtime.py`（17 passed,1 skipped）、`test_local_ai_p3_models_api.py`（11 passed）、`test_local_ai_p3_migrations.py`（1 passed）、`p3Models.test.tsx`（14 passed）、`LOCAL_AI_P3_TEST_REPORT.md` | 真实运行/真实浏览器未执行；结果以 `local_ai_p3_verification.json` 与测试报告实测为准 |
+| P3A-10 | 全项目回归测试 | 已完成（见测试报告） | 后端全量 pytest、前端 `npm run test:ci`、`tsc`、`build` 结果记录于 `LOCAL_AI_P3_TEST_REPORT.md` 与 `local_ai_p3_verification.json` | 不掩盖失败；真实失败按根因修复/记录；旧功能不回退 |
+| P3A-11 | 文档同步、验证证据与 Git 提交推送 | 已完成 | P3 8 份文档 + `LOCAL_AI_MODEL_ARCHITECTURE.md` + 2 份 P3 证据 JSON + `scripts/audit/local_ai_p3_verification.py` + 文档索引/状态/计划/合同/缺口更新 + `.gitignore`；提交并推送 GitHub `main` | 只 `git add` 明确 P3 文件；不含权重/DB/日志/密钥/venv/dist；不修改 P0/P1/P2 历史证据/报告；提交 hash 与推送结果见 `LOCAL_AI_P3_ACCEPTANCE.md` |
+
+> P3-A 状态口径：`IMPLEMENTED` + `LOGIC_VERIFIED` + `RUNTIME_NOT_TESTED`；**不写 `VERIFIED`**；P4–P12 保持 `NOT_STARTED`。主库保持 `0035_execution_control`/69 表/SHA-256 不变（部署前备份迁移 0036）。
 
 ## 5. P1 待用户确认事项（§待确认，不阻塞 P1 验收）
 
