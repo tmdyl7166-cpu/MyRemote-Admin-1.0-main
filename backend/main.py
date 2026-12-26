@@ -56,6 +56,8 @@ from backend.api.v1.platform import router as platform_router
 from backend.api.v1.range import router as range_router
 from backend.api.v1.redteam_info import router as redteam_info_router
 from backend.api.v1.models import router as models_router
+from backend.api.v1.providers import router as providers_router
+from backend.api.v1.model_router import router as model_router_router
 from backend.developer_center.monitoring import call_log
 from backend.developer_center.registry.api_registry import (
     build_request_index,
@@ -268,6 +270,9 @@ RBAC_WRITE_PREFIXES = (
     "/api/v1/executions",
     # TASK-LOCAL-AI-P3-001：本地模型中心（model.read / model.manage / model.execute）
     "/api/v1/models",
+    # TASK-LOCAL-AI-P4-001：Provider 与 Model Router
+    "/api/v1/providers",
+    "/api/v1/model-router",
 )
 
 
@@ -499,6 +504,8 @@ app.include_router(platform_router, prefix="/api/v1/platform", tags=["platform"]
 app.include_router(range_router, prefix="/api/v1/range", tags=["range"])
 app.include_router(redteam_info_router, prefix="/api/v1/redteam/info", tags=["redteam-info"])
 app.include_router(models_router, prefix="/api/v1")
+app.include_router(providers_router, prefix="/api/v1")
+app.include_router(model_router_router, prefix="/api/v1")
 
 
 if __name__ == "__main__":

@@ -100,6 +100,7 @@ export const PRIMARY_NAV_DATA: NavItemData[] = [
       child('models', 'models-capabilities', '模型能力信息', 'Model Capabilities', '/models/capabilities', 7, 'PARTIAL', '模型版本声明的能力与真实推理核验结果分离展示（verified=false 仅代表声明）。'),
       child('models', 'models-test-runs', '模型测试记录', 'Model Test Runs', '/models/test-runs', 8, 'PARTIAL', '在 READY 实例上发起真实 chat_completion 测试并查看延迟、token 统计、错误与测试记录。'),
       child('models', 'models-resources', '模型资源占用', 'Model Resources', '/models/resources', 9, 'PARTIAL', '模型实例真实进程的内存 RSS、CPU 时间、GPU 采集状态与错误说明；不显示虚构资源数字。'),
+      child('models', 'provider-center', 'Provider 中心', 'Provider Center', '/models/provider-center', 10, 'PARTIAL', 'P4 Provider 配置、健康检查与模型路由（真实 /api/v1/providers 与 /api/v1/model-router）。'),
     ],
   },
   {

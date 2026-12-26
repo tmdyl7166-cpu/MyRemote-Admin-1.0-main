@@ -2116,3 +2116,99 @@ class ModelTestRuns(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
+
+
+# --- P4 Provider Domain ---
+
+
+class ProviderDefinitions(Base):
+    __tablename__ = "provider_definitions"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    provider_key = Column(String(64), unique=True, nullable=False, index=True)
+    kind = Column(String(32), nullable=False)
+    display_name = Column(String(128), nullable=False)
+    description = Column(Text, nullable=True)
+    adapter_key = Column(String(64), nullable=False)
+    version = Column(String(32), nullable=False, default="1.0")
+    capabilities = Column(JSON, nullable=True)
+    builtin = Column(Boolean, default=True, nullable=False)
+    enabled = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class ProviderConfigurations(Base):
+    __tablename__ = "provider_configurations"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    config_ref = Column(String(48), unique=True, nullable=False, index=True)
+    provider_key = Column(String(64), nullable=False, index=True)
+    name = Column(String(128), nullable=False)
+    project_id = Column(String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
+    base_url = Column(String(512), nullable=False)
+    credential_ref = Column(String(128), nullable=True)
+    timeout_ms = Column(Integer, nullable=False, default=30000)
+    connect_timeout_ms = Column(Integer, nullable=False, default=5000)
+    max_retries = Column(Integer, nullable=False, default=1)
+    enabled = Column(Boolean, default=True, nullable=False)
+    status = Column(String(16), nullable=False, default="DRAFT")
+    extra_config = Column(JSON, nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class ProviderModelBindings(Base):
+    __tablename__ = "provider_model_bindings"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    binding_ref = Column(String(48), unique=True, nullable=False, index=True)
+    config_ref = Column(String(48), nullable=False, index=True)
+    provider_model_name = Column(String(256), nullable=False)
+    model_alias = Column(String(128), nullable=False, index=True)
+    model_version_ref = Column(String(48), nullable=True)
+    purpose = Column(String(32), nullable=False, default="chat")
+    capabilities = Column(JSON, nullable=True)
+    priority = Column(Integer, nullable=False, default=100)
+    enabled = Column(Boolean, default=True, nullable=False)
+    context_length = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False)
+    updated_at = Column(DateTime, default=_utcnow, nullable=False)
+
+
+class ProviderHealthChecks(Base):
+    __tablename__ = "provider_health_checks"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    check_ref = Column(String(48), unique=True, nullable=False, index=True)
+    config_ref = Column(String(48), nullable=False, index=True)
+    status = Column(String(16), nullable=False)
+    latency_ms = Column(Integer, nullable=True)
+    error_code = Column(String(64), nullable=True)
+    error_summary = Column(String(500), nullable=True)
+    checked_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class ProviderRequests(Base):
+    __tablename__ = "provider_requests"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    request_ref = Column(String(48), unique=True, nullable=False, index=True)
+    trace_id = Column(String(64), nullable=True, index=True)
+    span_id = Column(String(64), nullable=True)
+    project_id = Column(String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True)
+    config_ref = Column(String(48), nullable=True, index=True)
+    binding_ref = Column(String(48), nullable=True, index=True)
+    model_version_ref = Column(String(48), nullable=True)
+    request_kind = Column(String(32), nullable=False, default="chat")
+    status = Column(String(16), nullable=False, default="PENDING")
+    latency_ms = Column(Integer, nullable=True)
+    prompt_tokens = Column(Integer, nullable=True)
+    completion_tokens = Column(Integer, nullable=True)
+    total_tokens = Column(Integer, nullable=True)
+    retry_count = Column(Integer, nullable=False, default=0)
+    error_code = Column(String(64), nullable=True)
+    payload_summary = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True)

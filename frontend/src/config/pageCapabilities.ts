@@ -279,6 +279,11 @@ const PAGE_DETAILS: Record<string, DetailSpec> = {
   }),
 
   // 02 本地模型中心（P3-A 真实 API 接入；Windows 阶段未执行真实推理，统一标记 PARTIAL / RUNTIME_NOT_TESTED）
+  'provider-center': real('ProviderCenterPage', ['GET /api/v1/providers', 'POST /api/v1/providers/configurations', 'POST /api/v1/model-router/chat/completions'], {
+    allowOperations: true,
+    dependencies: ['P4'],
+    notes: 'P4 Provider center and model router (real backend).',
+  }),
   'models-overview': real('ModelsOverviewPage', ['GET /api/v1/models/overview'], {
     allowOperations: false,
     dependencies: ['P3'],
