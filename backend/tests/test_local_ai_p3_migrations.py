@@ -1,4 +1,4 @@
-"""TASK-LOCAL-AI-P3-001 (P3A-03/09): 0036_local_ai_models 隔离数据库迁移往返测试。
+"""TASK-LOCAL-AI-P3-001 (P3A-03/09): 0037_provider_domain 隔离数据库迁移往返测试。
 
 只操作 tmp_path 下的临时 SQLite 文件，不触碰仓库主库 test_database.db。
 """
@@ -26,17 +26,17 @@ def _connect(path):
 
 
 def test_migration_0036_isolated_upgrade_downgrade_upgrade(tmp_path, migration_revision):
-    assert migration_revision == "0036_local_ai_models"
+    assert migration_revision == "0037_provider_domain"
     db_path = tmp_path / "p3_migration_0036.db"
     url = f"sqlite:///{db_path}"
     cfg = build_alembic_config(url)
 
-    assert run_migrations(url, backup=False) == "0036_local_ai_models"
+    assert run_migrations(url, backup=False) == "0037_provider_domain"
     con = _connect(db_path)
     try:
         tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert set(NEW_TABLES) <= tables
-        assert 72 == len(Base.metadata.tables), f"ORM 表数量预期 72，实际 {len(Base.metadata.tables)}"
+        assert 77 == len(Base.metadata.tables), f"ORM 表数量预期 72，实际 {len(Base.metadata.tables)}"
         for table_name in NEW_TABLES:
             orm_cols = set(Base.metadata.tables[table_name].columns.keys())
             db_cols = {row[1] for row in con.execute(f"PRAGMA table_info({table_name})")}
@@ -82,8 +82,8 @@ def test_migration_0036_isolated_upgrade_downgrade_upgrade(tmp_path, migration_r
         # 删除临时测试行，避免干扰后续降级/数据保留断言
         con.execute("DELETE FROM model_artifacts WHERE id='dup-1'")
         con.commit()
-        assert con.execute("SELECT count(*) FROM permissions").fetchone()[0] == 54
-        assert con.execute("SELECT count(*) FROM role_permissions").fetchone()[0] == 112
+        assert con.execute("SELECT count(*) FROM permissions").fetchone()[0] == 56
+        assert con.execute("SELECT count(*) FROM role_permissions").fetchone()[0] == 117
         def _role_codes(codename):
             return {
                 row[0]
@@ -97,7 +97,7 @@ def test_migration_0036_isolated_upgrade_downgrade_upgrade(tmp_path, migration_r
         assert _role_codes("model.manage") == {"superadmin"}
         assert _role_codes("model.read") == {"superadmin", "redteam", "blueteam", "observer"}
         assert _role_codes("model.execute") == {"superadmin", "redteam"}
-        assert con.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0036_local_ai_models"
+        assert con.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0037_provider_domain"
         assert con.execute("SELECT count(*) FROM network_evidence").fetchone()[0] == 0
 
         # 写入跨版本必须保留的既有业务数据（项目/任务），不写入任何模型业务数据
@@ -132,19 +132,19 @@ def test_migration_0036_isolated_upgrade_downgrade_upgrade(tmp_path, migration_r
         con.close()
 
     # 再次升级到 head（幂等重放）并复核数据/权限/结构
-    assert run_migrations(url, backup=False) == "0036_local_ai_models"
-    assert run_migrations(url, backup=False) == "0036_local_ai_models"
+    assert run_migrations(url, backup=False) == "0037_provider_domain"
+    assert run_migrations(url, backup=False) == "0037_provider_domain"
     con = _connect(db_path)
     try:
         tables = {row[0] for row in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         assert set(NEW_TABLES) <= tables
-        assert con.execute("SELECT count(*) FROM permissions").fetchone()[0] == 54
+        assert con.execute("SELECT count(*) FROM permissions").fetchone()[0] == 56
         assert con.execute("SELECT count(*) FROM role_permissions").fetchone()[0] == 112
         assert con.execute("SELECT count(*) FROM test_campaigns WHERE id='p3-c1'").fetchone()[0] == 1
         assert con.execute("SELECT count(*) FROM test_tasks WHERE id='p3-t1'").fetchone()[0] == 1
         assert con.execute("SELECT count(*) FROM model_artifacts").fetchone()[0] == 0
         assert con.execute("SELECT count(*) FROM network_evidence").fetchone()[0] == 0
         # 0036 之后仍处于 head
-        assert con.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0036_local_ai_models"
+        assert con.execute("SELECT version_num FROM alembic_version").fetchone()[0] == "0037_provider_domain"
     finally:
         con.close()
