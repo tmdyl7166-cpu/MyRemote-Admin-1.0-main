@@ -25,12 +25,12 @@ from alembic import command
 from sqlalchemy import select, text
 
 from backend.core.security import hash_password
-from backend.db.migrate import build_alembic_config, run_migrations
+from backend.db.migrate import build_alembic_config, head_revision, run_migrations
 from backend.db.models import AuditLog, ProjectMemberships, Roles, ToolHealthChecks, Users
 from backend.services import tool_health, tool_lifecycle
 from backend.tests import factories
 
-HEAD = "0031_task_queue_workers"
+HEAD = head_revision()
 PREVIOUS = "0028_findings_and_events"
 
 

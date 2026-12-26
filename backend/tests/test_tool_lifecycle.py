@@ -33,7 +33,7 @@ from sqlalchemy import select
 
 from backend.core.config import settings
 from backend.core.security import hash_password
-from backend.db.migrate import build_alembic_config, current_revision, run_migrations
+from backend.db.migrate import build_alembic_config, current_revision, run_migrations, head_revision
 from backend.db.models import AttackTools, ProjectMemberships, Roles, TestTools as BuiltinToolRow, Users
 from backend.services import tool_adapters, tool_lifecycle, tool_result
 from backend.services.tool_adapters import AdapterContext
@@ -219,7 +219,9 @@ def world(db, superuser):
 
 
 def test_adapter_registry_has_first_batch_tools():
-    assert set(tool_adapters.adapter_keys()) == {"nmap", "zaproxy", "syft", "grype"}
+    # 0027 第一批：nmap / zaproxy / syft / grype；0033 第二批内置：http/dns/tls/host_audit
+    expected = {"nmap", "zaproxy", "syft", "grype", "http_probe", "dns_probe", "tls_probe", "host_audit"}
+    assert set(tool_adapters.adapter_keys()) == expected
     for adapter in tool_adapters.list_adapters():
         assert adapter.adapter_version
         assert adapter.limitations, f"{adapter.tool_key} 必须声明能力边界"
@@ -247,13 +249,14 @@ def test_migration_0027_seeded_syft_and_grype_in_ledger(db):
 def test_migration_0027_roundtrip_on_isolated_database(tmp_path):
     db_path = tmp_path / "tool0027.db"
     url = f"sqlite:///{db_path}"
-    assert run_migrations(url, backup=False) == "0031_task_queue_workers"
+    assert run_migrations(url, backup=False) == head_revision()
 
     import sqlite3
 
     con = sqlite3.connect(db_path)
     try:
-        assert con.execute("SELECT COUNT(*) FROM attack_tools").fetchone()[0] == 34
+        # 0027 补登 syft/grype 后基准 34；0033 再补 4 个内置适配器工具 → 38
+        assert con.execute("SELECT COUNT(*) FROM attack_tools").fetchone()[0] == 38
         assert con.execute("SELECT COUNT(*) FROM attack_tools WHERE tool_key IN ('syft','grype')").fetchone()[0] == 2
     finally:
         con.close()
@@ -268,8 +271,8 @@ def test_migration_0027_roundtrip_on_isolated_database(tmp_path):
     finally:
         con.close()
 
-    assert run_migrations(url, backup=False) == "0031_task_queue_workers"
-    assert run_migrations(url, backup=False) == "0031_task_queue_workers"  # 幂等重放
+    assert run_migrations(url, backup=False) == head_revision()
+    assert run_migrations(url, backup=False) == head_revision()  # 幂等重放
 
 
 # ---------------------------------------------------------------------------

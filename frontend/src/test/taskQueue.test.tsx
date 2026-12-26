@@ -54,6 +54,8 @@ const QUEUED_JOB = {
   finished_at: null,
   created_at: now,
   updated_at: now,
+  generation: 3,
+  requirements: { os: 'windows', tools: ['curl', 'nslookup'], min_memory_mb: 2048 },
 }
 
 const FAILED_JOB = {
@@ -71,6 +73,9 @@ const FAILED_JOB = {
   lease_expired: true,
   last_error: '策略拒绝：execution_isolation: 环境尚未通过隔离验证',
   finished_at: now,
+  // 失败条目没有任何派发要求 → 页面必须显示"不限制"，不能留空当成未知
+  generation: 1,
+  requirements: null,
 }
 
 const SUMMARY = {
@@ -116,6 +121,16 @@ const WORKER = {
   created_by: 'u1',
   created_at: now,
   updated_at: now,
+  // 0032：本机自检上报的能力（真实字段，来源是 Worker detect_local_capabilities）
+  os_name: 'windows',
+  arch: 'x86_64',
+  cpu_cores: 6,
+  memory_mb: 10017,
+  declared_tools: ['curl', 'nslookup'],
+  runtime_versions: { python: '3.12.10' },
+  network_caps: ['ipv4'],
+  environments: ['windows', 'network'],
+  capabilities_reported: true,
 }
 
 const WORKER_DETAIL = {
@@ -135,7 +150,21 @@ const WORKER_DETAIL = {
 
 const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status })
 
-function mockApi(options: { empty?: boolean } = {}) {
+function mockApi(options: { empty?: boolean; unreportedWorker?: boolean } = {}) {
+  const worker = options.unreportedWorker
+    ? {
+        ...WORKER,
+        os_name: null,
+        arch: null,
+        cpu_cores: null,
+        memory_mb: null,
+        declared_tools: [],
+        runtime_versions: {},
+        network_caps: [],
+        environments: [],
+        capabilities_reported: false,
+      }
+    : WORKER
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = (init?.method ?? 'GET').toUpperCase()
@@ -146,7 +175,7 @@ function mockApi(options: { empty?: boolean } = {}) {
       return json({
         total: 1,
         summary: SUMMARY.workers,
-        items: [WORKER],
+        items: [worker],
         heartbeat_timeout_seconds: 90,
       })
     }
@@ -224,6 +253,45 @@ describe('任务队列与 Worker 页', () => {
     expect(screen.getByText('1/2（余 1）')).toBeTruthy()
     expect(screen.getByText('7s 前心跳')).toBeTruthy()
     expect(screen.getByText('…abcdef')).toBeTruthy()
+  })
+
+  it('队列条目显示后端返回的执行代次与派发要求（不补默认值）', async () => {
+    mockApi()
+    renderPage()
+
+    await waitFor(() => expect(screen.getByText('JOB-AAAA1111')).toBeTruthy())
+
+    // 代次是 generation 原文，前缀 G；没有 requirements 的条目显示"不限制"
+    expect(screen.getByText('G3')).toBeTruthy()
+    expect(screen.getByText('G1')).toBeTruthy()
+    expect(screen.getByText('不限制')).toBeTruthy()
+    // 派发要求按 key=value 展示，数组用 / 连接（与后端 normalize_requirements 后的形状一致）
+    expect(screen.getByText('os=windows')).toBeTruthy()
+    expect(screen.getByText('tools=curl/nslookup')).toBeTruthy()
+    expect(screen.getByText('min_memory_mb=2048')).toBeTruthy()
+  })
+
+  it('Worker 节点能力列展示自检上报值；未上报时明确写"未上报"', async () => {
+    mockApi()
+    renderPage()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Worker/ }))
+    await waitFor(() => expect(screen.getAllByText('WRK-AAAA1111').length).toBeGreaterThanOrEqual(2))
+    // windows · x86_64 · 6 核 · 10GB（memory_mb/1024 取整）
+    expect(screen.getByText('windows · x86_64 · 6 核 · 10GB')).toBeTruthy()
+    expect(screen.getByText('curl')).toBeTruthy()
+    expect(screen.getByText('nslookup')).toBeTruthy()
+    expect(screen.queryByText('未上报')).toBeNull()
+  })
+
+  it('能力未上报的 Worker 显示"未上报"，不伪装成已具备能力', async () => {
+    mockApi({ unreportedWorker: true })
+    renderPage()
+
+    fireEvent.click(screen.getByRole('tab', { name: /Worker/ }))
+    await waitFor(() => expect(screen.getAllByText('WRK-AAAA1111').length).toBeGreaterThanOrEqual(2))
+    expect(screen.getByText('未上报')).toBeTruthy()
+    expect(screen.queryByText(/· 6 核/)).toBeNull()
   })
 
   it('空队列显示明确空态，不把无数据当成执行成功', async () => {

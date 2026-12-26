@@ -2,12 +2,12 @@
 
 > 数据来源：`frontend/src/pages/*.tsx` 的 `import { … } from '../services/…'` 与 `frontend/src/services/*.ts` 里的请求路径。
 > 只记录**真实被前端调用的接口**；页面里写死 URL 的情况不会出现在表中，如有请在 Review 时指出。
-> 页面（有服务调用）49 个；被前端引用的接口 155 个；后端注册 213 个操作（归一化后 212 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
+> 页面（有服务调用）50 个；被前端引用的接口 170 个；后端注册 236 个操作（归一化后 235 个键，`/health` 与 `/api/v1/health` 归一为同一键）。
 
 ## 一致性核对
 
 - 前端调用了但后端没有注册：**0 个**
-- 后端注册但前端服务层没有引用：**37 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
+- 后端注册但前端服务层没有引用：**42 个**（多是管理/观测类接口，或仅 CLI/测试使用；不代表缺陷）
 
 ## 页面映射
 
@@ -359,6 +359,23 @@
 | `attackTools.listAttackTools` | GET | `/attack-tools${suffix}` | **否** |
 | `capabilities.listCapabilities` | GET | `/capabilities` | 是 |
 
+### RangeWorkflowsPage
+
+| 服务函数 | 方法 | 路径 | 后端是否注册 |
+| --- | --- | --- | --- |
+| `projects.listProjects` | GET | `/projects${query}` | **否** |
+| `environments.listEnvironments` | GET | `/environments${buildQuery({` | **否** |
+| `workflowEngine.createWorkflow` | POST | `/workflows` | 是 |
+| `workflowEngine.decideWorkflowApproval` | POST | `/workflows/runs/${encodeURIComponent(runRef)}/approvals/${encodeURIComponent(approvalRef)}` | **否** |
+| `workflowEngine.freezeVersion` | POST | `/workflows/${encodeURIComponent(workflowRef)}/versions/${versionNo}/freeze` | **否** |
+| `workflowEngine.getNodeTypes` | GET | `/workflows/node-types` | 是 |
+| `workflowEngine.getWorkflow` | GET | `/workflows/${encodeURIComponent(workflowRef)}` | **否** |
+| `workflowEngine.getWorkflowRun` | GET | `/workflows/runs/${encodeURIComponent(runRef)}` | **否** |
+| `workflowEngine.listWorkflowRuns` | GET | `/workflows/runs${text` | **否** |
+| `workflowEngine.listWorkflows` | GET | `/workflows${text` | **否** |
+| `workflowEngine.publishWorkflow` | POST | `/workflows/${encodeURIComponent(workflowRef)}/publish${text` | **否** |
+| `workflowEngine.startWorkflowRun` | POST | `/workflows/${encodeURIComponent(workflowRef)}/runs` | **否** |
+
 ### RedteamActivityLedgerPage
 
 | 服务函数 | 方法 | 路径 | 后端是否注册 |
@@ -482,6 +499,11 @@
 | `toolLifecycle.listToolHealthChecks` | GET | `/tools/health-checks${text` | **否** |
 | `toolLifecycle.listToolLifecycle` | GET | `/tools/lifecycle` | 是 |
 | `toolLifecycle.runToolHealthCheck` | POST | `/tools/health-checks` | 是 |
+| `toolState.createToolRun` | POST | `/tools/${encodeURIComponent(toolKey)}/runs` | **否** |
+| `toolState.getToolRun` | GET | `/tools/runs/${encodeURIComponent(runRef)}` | **否** |
+| `toolState.getToolState` | GET | `/tools/${encodeURIComponent(toolKey)}/state` | **否** |
+| `toolState.listToolRuns` | GET | `/tools/runs${text` | **否** |
+| `toolState.postToolState` | POST | `/tools/${encodeURIComponent(toolKey)}/state` | **否** |
 
 ### ToolRegistryPage
 

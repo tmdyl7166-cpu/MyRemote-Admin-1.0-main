@@ -18,6 +18,14 @@ export type QueueStatus =
 
 export type WorkerStatus = 'online' | 'offline' | 'heartbeat_timeout' | 'draining' | 'disabled'
 
+export interface QueueRequirements {
+  os?: string
+  arch?: string
+  tools?: string[]
+  env_types?: string[]
+  min_memory_mb?: number
+}
+
 export interface QueueJob {
   job_ref: string
   task_id: string | null
@@ -36,6 +44,10 @@ export interface QueueJob {
   worker_ref: string | null
   execution_id: string | null
   cancel_requested: boolean
+  /** 0032：执行代次（fencing token），每次领取 +1；回写必须带匹配代次 */
+  generation: number
+  /** 0032：派发要求（空对象 = 不限制） */
+  requirements: QueueRequirements
   timeout_seconds: number
   last_error: string | null
   started_at: string | null
@@ -86,6 +98,16 @@ export interface Worker {
   stale: boolean
   last_heartbeat_at: string | null
   capability_tags: string[]
+  /** 0032：Worker 本机自检后上报的能力；未上报为 null / 空数组，前端不补默认值 */
+  os_name: string | null
+  arch: string | null
+  cpu_cores: number | null
+  memory_mb: number | null
+  declared_tools: string[]
+  runtime_versions: Record<string, string>
+  network_caps: string[]
+  environments: string[]
+  capabilities_reported: boolean
   max_concurrency: number
   running_tasks: number
   available_slots: number
@@ -101,6 +123,20 @@ export interface Worker {
   token_notice?: string
   events?: WorkerEvent[]
   open_jobs?: QueueJob[]
+}
+
+export interface WorkerCapabilities {
+  os_name?: string
+  arch?: string
+  cpu_cores?: number
+  memory_mb?: number
+  declared_tools?: string[]
+  runtime_versions?: Record<string, string>
+  network_caps?: string[]
+  environments?: string[]
+  capability_tags?: string[]
+  version?: string
+  host?: string
 }
 
 export interface WorkerEvent {
@@ -189,6 +225,8 @@ export function registerWorker(payload: {
   node_ref?: string
   max_concurrency?: number
   capability_tags?: string[]
+  /** 0032：注册时一并上报的能力（真实值必须来自 Worker 本机自检） */
+  capabilities?: WorkerCapabilities
   notes?: string
 }): Promise<Worker> {
   return apiRequest<Worker>('/workers', { method: 'POST', body: payload })

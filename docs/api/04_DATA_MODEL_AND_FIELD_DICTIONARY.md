@@ -235,7 +235,7 @@ false_positive → open
 
 > 权限码：`node.read`（红/蓝/观察/超管）、`node.manage`（仅 `superadmin`）。
 
-## 4.4 任务队列与 Worker 字段（`task_queue` / `workers` / `worker_events`，0031）
+## 4.4 任务队列与 Worker 字段（`task_queue` / `workers` / `worker_events`，0031 + 0032）
 
 ### 4.4.1 `task_queue`（一行 = 一次执行请求）
 
@@ -249,8 +249,10 @@ false_positive → open
 | `priority` | 数值，越大越先（默认 5） |
 | `attempt` / `max_attempts` | 尝试次数 / 上限；重试保留 `attempt`，超限进 `DEAD_LETTER` |
 | `available_at` | 最早可领取时间（重试退避 30 秒） |
-| `lease_token` / `lease_expires_at` / `worker_pk` | 租约令牌、到期时间、持有 Worker（FK `workers.id` SET NULL） |
-| `cancel_requested` | 取消请求登记；`RUNNING` 时只登记，不打断进程内调用 |
+| `lease_token` / `lease_expires_at` / `worker_pk` | 租约令牌、到期时间、持有 Worker（FK `workers.id` SET NULL）；**重排时 `worker_pk` 与 `started_at` 一并清空** |
+| `generation`（0032） | 执行代次：每次成功领取 `+1`；`start`/`finish` 必须带同代次，旧代次回写 409。只保证写入互斥，不终止旧进程 |
+| `requirements`（0032） | 派发要求 JSON：`os` / `arch` / `tools[]` / `env_types[]` / `min_memory_mb`；`NULL`=不限制；写入前由 `normalize_requirements` 白名单清洗（`os/arch` 归一、`tools/env_types` 小写排序去重、非法内存丢弃） |
+| `cancel_requested` | 取消请求登记；`RUNNING` 时只登记，不打断进程内调用；`QUEUED` 取消会把任务状态一并收敛为 `CANCELLED` |
 | `timeout_seconds` / `lease_seconds` | 超时（事后判定）/ 租约时长 |
 | `execution_id` | 真实执行记录 `EXE-*`（来自 `task_executions`），未执行为空 |
 | `last_error` | 最后一次失败原因原文（策略拒绝/执行失败），不美化 |
@@ -265,18 +267,61 @@ false_positive → open
 | 字段 | 语义与约束 |
 | --- | --- |
 | `worker_ref` | `WRK-XXXXXXXX`，UNIQUE |
-| `node_pk` | FK `execution_nodes.id` SET NULL；可选绑定执行节点 |
+| `node_pk` | FK `execution_nodes.id` SET NULL；可选绑定执行节点（节点 `disabled/draining` 时其 Worker 不领新任务） |
 | `configured_status` | 人工态：`online` / `offline` / `draining` / `disabled`（注册默认 offline） |
 | `status` | 自报/计算态（只在心跳时更新）；**`online` 只能由心跳产生** |
 | `token_hash` / `token_hint` | `sha256(明文)` + `…` 末 6 位；明文只在注册/轮换响应出现一次 |
-| `capability_tags` / `max_concurrency` / `running_tasks` | 能力标签、并发上限、当前占用（领取/结束维护） |
+| `capability_tags` / `max_concurrency` / `running_tasks` | 自由文本能力标签、并发上限、当前占用（领取/结束维护） |
+| `os_name` / `arch`（0032） | 归一后的操作系统与架构（`windows`/`linux`/`macos`；`x86_64`/`arm64`/`x86`） |
+| `cpu_cores` / `memory_mb`（0032） | 本机自检核数与内存（内存不足时任务按 `min_memory_mb` 不派） |
+| `declared_tools`（0032） | JSON 数组：本机 `shutil.which` **真实命中**的工具名（取不到就不报） |
+| `runtime_versions`（0032） | JSON：运行时版本（如 `{"python": "3.12.10"}`） |
+| `network_caps` / `environments`（0032） | JSON 数组：`ipv4`/`ipv6`；可用于执行的环境类型（`windows`/`linux`/`network`…） |
 | `last_heartbeat_at` | 最后心跳；读取时按 90 秒阈值算 `heartbeat_timeout`，**不写库** |
+
+`capabilities_reported` 是序列化字段（不是列）：任一能力列有值即为 `true`；页面据此显示能力清单或「未上报」。
 
 ### 4.4.3 `worker_events`
 
-`worker_pk`（FK CASCADE）、`event_id`（`WEV-*` UNIQUE）、`event_type`（`registered` / `heartbeat` / `status_changed` / `token_rotated`）、`actor_id`/`actor_name`（人工记用户，心跳记 `worker:<ref>`）、`detail`（JSON，**不含令牌明文**）。
+`worker_pk`（FK CASCADE）、`event_id`（`WEV-*` UNIQUE）、`event_type`（`registered` / `heartbeat` / `status_changed` / `token_rotated` / `capabilities_updated`）、`actor_id`/`actor_name`（人工记用户，心跳记 `worker:<ref>`）、`detail`（JSON，**不含令牌明文**）。
 
 > 权限码：不新增。队列读 `task.read`、取消/重试 `task.update`、Worker 台账 `node.read`/`node.manage`。
+
+### 4.5 工具状态机与执行记录（迁移 0033 / TASK-TOOL-001 第二批）
+
+#### 4.5.1 `attack_tools` 新增 16 列
+
+| 字段 | 含义 |
+| --- | --- |
+| `lifecycle_state` | 15 态之一；**只有 `READY` 可执行**（`EXECUTABLE_STATES`），`enabled=false` 一律不可执行 |
+| `state_changed_at` / `state_changed_by` | 最近一次迁移时间与触发者（`system` 或用户名） |
+| `enabled` | 人工启用开关；`disable` 置 false，`enable` 只回到 `REGISTERED`（需再经健康检查回 READY） |
+| `installed_version` / `install_method` | 真实探测到的版本与安装方式（`builtin` / `external` / `package`…） |
+| `platforms` / `dependencies` / `required_capabilities` | JSON 数组：可运行平台、依赖、执行节点需具备的能力 |
+| `input_schema` / `output_schema` | JSON：入参/出参契约（当前内置适配器只做字段白名单，schema 供前端提示） |
+| `timeout_seconds` | 记录的执行预算（内置工具默认 120；**执行侧尚未强制中断**，归 EXECUTION-004） |
+| `resource_budget` | JSON：资源预算描述（尚未驱动调度） |
+| `health_check_method` | 健康检查方式（`adapter_probe` / `subprocess_version`…） |
+| `artifact_hash` | 产物/清单哈希（可空） |
+| `last_error` | 最近一次失败原文（降级原因也写这里） |
+
+#### 4.5.2 `tool_state_events`（append-only 迁移账本）
+
+`tool_pk`（FK `attack_tools` CASCADE）、`event_ref`（`TEV-*` UNIQUE）、`from_state`（可空）、`to_state`（非空）、
+`action`（迁移动作名）、`result`（`ok` / `rejected` / `failed`）、`actor_id`/`actor_name`、`reason`、`error`、`detail`（JSON）、`created_at`。
+
+**被拒也记账**：非法迁移先写 `rejected` 行（带原因），再向调用方抛 409，事后可完整回溯"谁在什么状态下试了什么"。
+
+#### 4.5.3 `tool_execution_runs`（一次真实执行一行）
+
+`run_ref`（`TRUN-*` UNIQUE）、`tool_key`/`tool_version`、`status`（`QUEUED` / `RUNNING` / `SUCCEEDED` / `FAILED` / `BLOCKED`）、
+`state_at_start`、`project_id`/`environment_id`/`target_id`、`params`（JSON）、`command`（JSON 数组，CLI 型工具的真实命令行）、
+`exit_code`、`duration_ms`、`error`、`artifacts`（JSON 数组：`file` / `path` / `bytes` / `sha256` / `sha256_on_disk` / `integrity` / `data_type` / `source`）、
+`result`（JSON：`summary` / `metrics` / `findings` / `evidence` / `limitations`）、`requested_by`、`started_at` / `finished_at` / `created_at`。
+
+`GET /tools/runs/{run_ref}` 返回时附 `integrity{total,verified,failed,items}` —— 由 `verify_artifacts()` **从磁盘重新读文件复算**得出，不是存下来的结论。
+
+> 权限码：不新增。状态与执行记录读 `tool.read`、状态动作与发起执行 `tool.manage`（发起执行另需该环境的写权限）。
 
 ## 5. 前端 ↔ 后端字段对照（容易踩坑的几处）
 

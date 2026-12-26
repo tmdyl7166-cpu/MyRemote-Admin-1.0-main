@@ -1,7 +1,7 @@
 # 02 · API 接口完整目录（由代码生成）
 
 > 生成脚本：`scripts/audit/gen_api_inventory.py` → `scripts/audit/gen_api_docs.py`（读取 `app.openapi()` 与 SQLite 只读连接）。
-> 生成时点：2026-12-25 23:57；OpenAPI 路径 179 条、操作 213 条；数据库 56 张表。
+> 生成时点：2026-12-26 12:25；OpenAPI 路径 199 条、操作 236 条；数据库 64 张表。
 
 ## 使用说明
 
@@ -16,14 +16,15 @@
 | --- | --- | --- |
 | `tasks` | 任务与审批 | 21 |
 | `redteam` | 红方（活动台账 / 信息获取 / 设备） | 19 |
+| `tools` | 工具接入中心 | 19 |
 | `admin` | 管理中心聚合 | 17 |
 | `environments` | 环境与连接 | 14 |
 | `projects` | 项目 | 13 |
-| `tools` | 工具接入中心 | 13 |
+| `workflows` | （未登记中文名） | 13 |
+| `workers` | （未登记中文名） | 12 |
 | `developer-center` | 开发管理中心 | 11 |
 | `range` | 远程靶场 | 10 |
 | `egress` | 出口网络 | 8 |
-| `workers` | （未登记中文名） | 8 |
 | `credentials` | 凭据引用 | 7 |
 | `execution-nodes` | （未登记中文名） | 7 |
 | `analysis` | 目标分析 | 6 |
@@ -44,7 +45,7 @@
 | `health` | 健康检查 | 1 |
 | `root` | 根路径 | 1 |
 | `status` | 系统状态 | 1 |
-| — | **合计** | **213** |
+| — | **合计** | **236** |
 
 ## 任务与审批（`tasks`）· 21 条
 
@@ -95,6 +96,30 @@
 | API-154 | GET | `/api/v1/redteam/portal/catalog` | Portal Catalog | redteam | 无 |
 | API-155 | GET | `/api/v1/redteam/portal/detect` | Portal Detect | redteam | 无 |
 | API-156 | GET | `/api/v1/redteam/portal/download/{os_family}` | Portal Download | redteam | 无 |
+
+## 工具接入中心（`tools`）· 19 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-192 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
+| API-193 | GET | `/api/v1/tools/health-checks` | List Tool Health Checks | tools | 需要 |
+| API-194 | POST | `/api/v1/tools/health-checks` | Run Tool Health Check | tools | 需要 |
+| API-195 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
+| API-196 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
+| API-197 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
+| API-198 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
+| API-199 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
+| API-200 | GET | `/api/v1/tools/lifecycle` | Tool Lifecycle List | tools | 需要 |
+| API-201 | GET | `/api/v1/tools/lifecycle/{tool_key}` | Tool Lifecycle Detail | tools | 需要 |
+| API-202 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
+| API-203 | GET | `/api/v1/tools/runs` | List Tool Runs | tools | 需要 |
+| API-204 | GET | `/api/v1/tools/runs/{run_ref}` | Get Tool Run | tools | 需要 |
+| API-205 | GET | `/api/v1/tools/state-machine` | Tool State Machine | tools | 需要 |
+| API-206 | POST | `/api/v1/tools/{tool_key}/runs` | Create Tool Run | tools | 需要 |
+| API-207 | GET | `/api/v1/tools/{tool_key}/state` | Get Tool State | tools | 需要 |
+| API-208 | POST | `/api/v1/tools/{tool_key}/state` | Post Tool State | tools | 需要 |
+| API-209 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
+| API-210 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
 
 ## 管理中心聚合（`admin`）· 17 条
 
@@ -155,23 +180,40 @@
 | API-126 | POST | `/api/v1/projects/{project_id}/source-scans` | Create Project Source Scan | projects | 需要 |
 | API-127 | GET | `/api/v1/projects/{project_id}/source-scans/{scan_ref}` | Get Project Source Scan | projects | 需要 |
 
-## 工具接入中心（`tools`）· 13 条
+## workflows（`workflows`）· 13 条
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-192 | GET | `/api/v1/tools` | List Tools | tools | 需要 |
-| API-193 | GET | `/api/v1/tools/health-checks` | List Tool Health Checks | tools | 需要 |
-| API-194 | POST | `/api/v1/tools/health-checks` | Run Tool Health Check | tools | 需要 |
-| API-195 | GET | `/api/v1/tools/imports` | List Imports | tool-intake | 需要 |
-| API-196 | POST | `/api/v1/tools/imports` | Create Import | tool-intake | 需要 |
-| API-197 | GET | `/api/v1/tools/imports/{import_ref}` | Get Import | tool-intake | 需要 |
-| API-198 | POST | `/api/v1/tools/imports/{import_ref}/health-check` | Run Health Check | tool-intake | 需要 |
-| API-199 | POST | `/api/v1/tools/imports/{import_ref}/review` | Review Import | tool-intake | 需要 |
-| API-200 | GET | `/api/v1/tools/lifecycle` | Tool Lifecycle List | tools | 需要 |
-| API-201 | GET | `/api/v1/tools/lifecycle/{tool_key}` | Tool Lifecycle Detail | tools | 需要 |
-| API-202 | GET | `/api/v1/tools/runners` | Registered Runners | tools | 需要 |
-| API-203 | GET | `/api/v1/tools/{tool_ref}` | Get Tool | tools | 需要 |
-| API-204 | PUT | `/api/v1/tools/{tool_ref}` | Update Tool | tools | 需要 |
+| API-223 | GET | `/api/v1/workflows` | List Workflows | workflows | 需要 |
+| API-224 | POST | `/api/v1/workflows` | Create Workflow | workflows | 需要 |
+| API-225 | GET | `/api/v1/workflows/node-types` | Node Types | workflows | 需要 |
+| API-226 | GET | `/api/v1/workflows/runs` | List Runs | workflows | 需要 |
+| API-227 | GET | `/api/v1/workflows/runs/{run_ref}` | Get Run | workflows | 需要 |
+| API-228 | POST | `/api/v1/workflows/runs/{run_ref}/approvals/{approval_ref}` | Decide Approval | workflows | 需要 |
+| API-229 | GET | `/api/v1/workflows/{workflow_ref}` | Get Workflow | workflows | 需要 |
+| API-230 | PATCH | `/api/v1/workflows/{workflow_ref}` | Update Workflow | workflows | 需要 |
+| API-231 | POST | `/api/v1/workflows/{workflow_ref}/publish` | Publish Workflow | workflows | 需要 |
+| API-232 | POST | `/api/v1/workflows/{workflow_ref}/runs` | Create Run | workflows | 需要 |
+| API-233 | POST | `/api/v1/workflows/{workflow_ref}/versions` | Create Version | workflows | 需要 |
+| API-234 | GET | `/api/v1/workflows/{workflow_ref}/versions/{version_no}` | Get Version | workflows | 需要 |
+| API-235 | POST | `/api/v1/workflows/{workflow_ref}/versions/{version_no}/freeze` | Freeze Version | workflows | 需要 |
+
+## workers（`workers`）· 12 条
+
+| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
+| --- | --- | --- | --- | --- | --- |
+| API-211 | GET | `/api/v1/workers` | List Workers | workers | 需要 |
+| API-212 | POST | `/api/v1/workers` | Register Worker | workers | 需要 |
+| API-213 | GET | `/api/v1/workers/summary` | Workers Summary | workers | 需要 |
+| API-214 | GET | `/api/v1/workers/{worker_ref}` | Get Worker | workers | 需要 |
+| API-215 | POST | `/api/v1/workers/{worker_ref}/capabilities` | Report Worker Capabilities | workers | 无 |
+| API-216 | GET | `/api/v1/workers/{worker_ref}/events` | Worker Events | workers | 需要 |
+| API-217 | POST | `/api/v1/workers/{worker_ref}/heartbeat` | Worker Heartbeat | workers | 无 |
+| API-218 | POST | `/api/v1/workers/{worker_ref}/jobs/claim` | Worker Claim Job | workers | 无 |
+| API-219 | POST | `/api/v1/workers/{worker_ref}/jobs/{job_ref}/finish` | Worker Finish Job | workers | 无 |
+| API-220 | POST | `/api/v1/workers/{worker_ref}/jobs/{job_ref}/start` | Worker Start Job | workers | 无 |
+| API-221 | POST | `/api/v1/workers/{worker_ref}/rotate-token` | Rotate Worker Token | workers | 需要 |
+| API-222 | POST | `/api/v1/workers/{worker_ref}/status` | Update Worker Status | workers | 需要 |
 
 ## 开发管理中心（`developer-center`）· 11 条
 
@@ -216,19 +258,6 @@
 | API-070 | POST | `/api/v1/egress/profiles/{ref}/activate` | Activate Profile | egress | 需要 |
 | API-071 | POST | `/api/v1/egress/profiles/{ref}/deactivate` | Deactivate Profile | egress | 需要 |
 | API-072 | POST | `/api/v1/egress/profiles/{ref}/test` | Test Profile | egress | 需要 |
-
-## workers（`workers`）· 8 条
-
-| 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
-| --- | --- | --- | --- | --- | --- |
-| API-205 | GET | `/api/v1/workers` | List Workers | workers | 需要 |
-| API-206 | POST | `/api/v1/workers` | Register Worker | workers | 需要 |
-| API-207 | GET | `/api/v1/workers/summary` | Workers Summary | workers | 需要 |
-| API-208 | GET | `/api/v1/workers/{worker_ref}` | Get Worker | workers | 需要 |
-| API-209 | GET | `/api/v1/workers/{worker_ref}/events` | Worker Events | workers | 需要 |
-| API-210 | POST | `/api/v1/workers/{worker_ref}/heartbeat` | Worker Heartbeat | workers | 无 |
-| API-211 | POST | `/api/v1/workers/{worker_ref}/rotate-token` | Rotate Worker Token | workers | 需要 |
-| API-212 | POST | `/api/v1/workers/{worker_ref}/status` | Update Worker Status | workers | 需要 |
 
 ## 凭据引用（`credentials`）· 7 条
 
@@ -401,7 +430,7 @@
 
 | 编号 | 方法 | 路径 | 说明 | 标签 | 认证 |
 | --- | --- | --- | --- | --- | --- |
-| API-213 | GET | `/health` | Health Check | — | 无 |
+| API-236 | GET | `/health` | Health Check | — | 无 |
 
 ## 系统状态（`status`）· 1 条
 

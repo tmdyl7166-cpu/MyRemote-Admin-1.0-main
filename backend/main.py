@@ -41,6 +41,7 @@ from backend.api.v1.credentials import router as credentials_router
 from backend.api.v1.admin import router as admin_router
 from backend.api.v1.capabilities import router as capabilities_router
 from backend.api.v1.tool_intake import router as tool_intake_router
+from backend.api.v1.workflows import router as workflows_router
 from backend.api.v1.reports import router as reports_router
 from backend.api.v1.operation_modes import lab_router as laboratories_router, router as operation_modes_router
 from backend.api.v1.attack_tools import router as attack_tools_router
@@ -106,6 +107,11 @@ async def lifespan(app: FastAPI):
             )
         else:
             print("[startup] local worker not started (see logs); async executions will stay QUEUED")
+    # TASK-QUEUE-002：租约巡检是控制面职责，与本机 Worker 是否启用无关。
+    # 外部 Worker 掉线后必须有人把过期租约重排，否则条目会永久停在 RUNNING。
+    if settings.ENVIRONMENT.lower() not in ("test",):
+        sweeper = worker_runtime.start_queue_sweeper()
+        print(f"[startup] queue lease sweeper started: interval={sweeper.interval}s")
     # P1-B：端点快照注册（只登记元数据，不授予任何调用权限）
     if settings.DEVELOPER_CENTER_REGISTRY_ENABLED:
         db = SessionLocal()
@@ -130,6 +136,10 @@ async def lifespan(app: FastAPI):
         worker_runtime.stop_local_worker()
     except Exception as exc:  # noqa: BLE001
         print(f"[shutdown] local worker stop failed: {exc.__class__.__name__}: {exc}")
+    try:
+        worker_runtime.stop_queue_sweeper()
+    except Exception as exc:  # noqa: BLE001
+        print(f"[shutdown] queue sweeper stop failed: {exc.__class__.__name__}: {exc}")
 
 
 app = FastAPI(
@@ -420,6 +430,7 @@ app.include_router(scenarios_router, prefix="/api/v1")
 # 工具接入中心必须先于 tools_router：否则 /tools/imports 会被 /tools/{tool_ref} 抢先匹配
 app.include_router(tool_intake_router, prefix="/api/v1")
 app.include_router(tools_router, prefix="/api/v1")
+app.include_router(workflows_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
 app.include_router(reports_router, prefix="/api/v1")
 app.include_router(operation_modes_router, prefix="/api/v1")

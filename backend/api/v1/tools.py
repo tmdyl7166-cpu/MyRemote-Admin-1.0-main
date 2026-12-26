@@ -19,7 +19,7 @@ from backend.core.authz import (
 )
 from backend.core.security import get_current_active_superuser, get_current_user
 from backend.db.base import get_db
-from backend.db.models import EnvironmentTargets, TestEnvironments, TestTools, Users
+from backend.db.models import AttackTools, EnvironmentTargets, TestCampaigns, TestEnvironments, TestTools, Users
 from backend.developer_center.security import audit as audit_service
 from backend.services import tool_lifecycle
 from backend.services.runners import has_runner, list_runners
@@ -226,6 +226,190 @@ async def list_tool_health_checks(
         "items": [tool_health.check_to_dict(row) for row in rows],
         "latest": {key: tool_health.check_to_dict(row) for key, row in latest.items()},
         "summary": tool_health.summarize(db),
+    }
+
+
+class ToolStateActionRequest(BaseModel):
+    action: str = Field(..., description="状态机动作，取值见 GET /tools/state-machine")
+    reason: Optional[str] = Field(default=None, max_length=500, description="操作原因（写入迁移账本）")
+
+
+class ToolRunRequest(BaseModel):
+    environment_id: str = Field(..., description="执行所在环境（业务编号或内部 id）；授权与环境隔离在这里校验")
+    target_id: Optional[str] = Field(default=None, description="已登记目标 target_id；http/tls 适配器必需")
+    params: Dict[str, Any] = Field(default_factory=dict, description="适配器入参（url / name / record_types 等）")
+
+
+@router.get("/state-machine")
+async def tool_state_machine(current_user: Users = Depends(get_current_user)):
+    """15 态状态机定义（状态清单 + 合法迁移边），只读参考。"""
+    from backend.services import tool_state
+
+    return tool_state.describe_machine()
+
+
+@router.get("/runs")
+async def list_tool_runs(
+    tool_key: Optional[str] = Query(default=None),
+    limit: int = Query(default=100, ge=1, le=500),
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """工具真实执行记录（需 ``tool.read``），按项目作用域收口。"""
+    from backend.services import tool_run
+
+    authz.require("tool.read")
+    project_ids = list(authz.campaign_ids) if authz.campaign_ids is not None else None
+    rows = tool_run.list_runs(db, tool_key=tool_key, project_ids=project_ids, limit=limit)
+    return {
+        "total": len(rows),
+        "items": [tool_run.run_to_dict(row, include_result=False) for row in rows],
+    }
+
+
+@router.get("/runs/{run_ref}")
+async def get_tool_run(
+    run_ref: str,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """单次工具执行详情 + 产物哈希复算结果（需 ``tool.read``，跨项目 404）。"""
+    from backend.services import tool_run
+
+    authz.require("tool.read")
+    run = tool_run.get_run(db, run_ref)
+    if run is None or not authz.can_access_campaign(run.project_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    payload = tool_run.run_to_dict(run)
+    payload["integrity"] = tool_run.verify_artifacts(run)
+    return payload
+
+
+@router.get("/{tool_key}/state")
+async def get_tool_state(
+    tool_key: str,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """工具 15 态状态 + 迁移账本 + 当前合法动作（需 ``tool.read``）。"""
+    from backend.services import tool_state
+    from backend.services.tool_adapters import get_adapter
+
+    authz.require("tool.read")
+    tool = db.scalar(select(AttackTools).where(AttackTools.tool_key == tool_key))
+    if tool is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="工具未登记")
+    tool_state.ensure_metadata_defaults(db, tool, adapter=get_adapter(tool.tool_key))
+    return tool_state.state_payload(db, tool)
+
+
+@router.post("/{tool_key}/state")
+async def post_tool_state(
+    tool_key: str,
+    payload: ToolStateActionRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """推进一次状态迁移（需 ``tool.manage``）。
+
+    前端只能提交**动作**；非法迁移由服务端拒绝并写 `rejected` 账本行（409）。
+    """
+    from backend.services import tool_state
+    from backend.services.tool_adapters import get_adapter
+
+    authz.require("tool.manage")
+    tool = db.scalar(select(AttackTools).where(AttackTools.tool_key == tool_key))
+    if tool is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="工具未登记")
+    tool_state.ensure_metadata_defaults(db, tool, adapter=get_adapter(tool.tool_key))
+    before_state = tool_state.current_state(tool)
+    try:
+        event = tool_state.transition(db, tool, payload.action, actor=authz.user, reason=payload.reason)
+    except tool_state.IllegalTransition as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    audit_service.write_audit(
+        action="tool.state",
+        target_type="attack_tool",
+        target_ref=tool.tool_key,
+        actor=authz.user,
+        before={"lifecycle_state": before_state},
+        after={"lifecycle_state": tool_state.current_state(tool), "event_ref": event.event_ref},
+        risk="medium",
+        request=http_request,
+    )
+    return {
+        "tool_key": tool.tool_key,
+        "event": tool_state.event_to_dict(event),
+        "state": tool_state.state_payload(db, tool),
+    }
+
+
+@router.post("/{tool_key}/runs", status_code=status.HTTP_202_ACCEPTED)
+async def create_tool_run(
+    tool_key: str,
+    payload: ToolRunRequest,
+    http_request: Request,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """通过统一执行引擎发起一次真实工具调用（需 ``tool.manage`` + 环境写权限）。
+
+    只落一行 `QUEUED` 并提交到有界执行池，立刻返回 202 + `run_ref`；
+    真实执行在后台线程里跑，结果查 `GET /tools/runs/{run_ref}`。
+    """
+    from backend.services import tool_run
+    from backend.services.tool_adapters import get_adapter
+
+    authz.require("tool.manage")
+    tool = db.scalar(select(AttackTools).where(AttackTools.tool_key == tool_key))
+    if tool is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="工具未登记")
+    environment = ensure_environment_access(authz, payload.environment_id, permission="task.update")
+    project = db.get(TestCampaigns, environment.project_id) if environment.project_id else None
+    target = None
+    if payload.target_id:
+        target = db.scalar(select(EnvironmentTargets).where(EnvironmentTargets.target_id == payload.target_id))
+        if target is None or target.environment_id != environment.id:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    tool_state_meta = get_adapter(tool.tool_key)
+    from backend.services import tool_state as state_service
+
+    state_service.ensure_metadata_defaults(db, tool, adapter=tool_state_meta)
+    try:
+        run = tool_run.enqueue_run(
+            db,
+            tool,
+            environment=environment,
+            target=target,
+            project=project,
+            params=payload.params,
+            actor=authz.user,
+        )
+    except tool_run.ToolNotReady as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except tool_run.ToolRunBlocked as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    audit_service.write_audit(
+        action="tool.run.start",
+        target_type="attack_tool",
+        target_ref=tool.tool_key,
+        actor=authz.user,
+        after={
+            "run_ref": run.run_ref,
+            "environment_id": environment.environment_id,
+            "target_id": run.target_id,
+            "params": run.params,
+        },
+        risk="high",
+        request=http_request,
+        campaign_id=environment.project_id,
+    )
+    return {
+        "run_ref": run.run_ref,
+        "status": run.status,
+        "tool_key": run.tool_key,
+        "poll": f"/tools/runs/{run.run_ref}",
     }
 
 

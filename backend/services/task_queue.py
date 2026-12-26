@@ -30,7 +30,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from backend.db.models import TaskQueue, TestTasks, WorkerEvents, Workers
+from backend.db.models import ExecutionNodes, TaskQueue, TestTasks, WorkerEvents, Workers
 from backend.services.events import record_task_event
 from backend.services.execution_nodes import (
     _as_utc,
@@ -142,6 +142,7 @@ def enqueue_job(
     max_attempts: int = DEFAULT_MAX_ATTEMPTS,
     timeout_seconds: int = DEFAULT_TIMEOUT_SECONDS,
     lease_seconds: int = DEFAULT_LEASE_SECONDS,
+    requirements: Optional[Dict[str, Any]] = None,
 ) -> TaskQueue:
     """把任务放入持久化队列；同一任务已有未结束条目时抛 `JobAlreadyQueued`。"""
     existing = open_job_for_task(db, task.id)
@@ -149,6 +150,10 @@ def enqueue_job(
         raise JobAlreadyQueued(f"任务 {task.task_id} 已有未结束的队列条目 {existing.job_ref}")
 
     now = utcnow()
+    # 显式传 None 与不传等价：回落到默认值，别让调用方因为省略可选参数而报 TypeError
+    max_attempts = DEFAULT_MAX_ATTEMPTS if max_attempts is None else max_attempts
+    timeout_seconds = DEFAULT_TIMEOUT_SECONDS if timeout_seconds is None else timeout_seconds
+    lease_seconds = DEFAULT_LEASE_SECONDS if lease_seconds is None else lease_seconds
     job = TaskQueue(
         id=str(uuid.uuid4()),
         job_ref=new_job_ref(),
@@ -163,6 +168,8 @@ def enqueue_job(
         timeout_seconds=max(30, int(timeout_seconds)),
         lease_seconds=max(30, int(lease_seconds)),
         cancel_requested=False,
+        generation=1,
+        requirements=normalize_requirements(requirements),
         created_at=now,
         updated_at=now,
     )
@@ -191,14 +198,25 @@ def claim_job(
     *,
     now: Optional[datetime] = None,
 ) -> Optional[TaskQueue]:
-    """为 Worker 领取一条可执行条目（乐观 CAS：只有状态仍为 QUEUED 才算领到）。
+    """为 Worker 领取一条**能力匹配**的可执行条目（CAS：只有仍为 QUEUED 才算领到）。
 
-    说明：当前队列条目**不声明所需的工具/能力标签**，所以这里只按优先级与时间领取，
-    不做能力匹配（避免写一段"看起来在筛选其实没有依据"的逻辑）。
-    能力匹配要等"任务 → 工具 → 节点能力"这条链在 Phase 3 后续批次接上。
+    派发规则（TASK-QUEUE-002）：
+
+    - 只要 Worker 未停用/排空，且 `running_tasks < max_concurrency`；
+    - 队列条目的 `requirements` 必须被该 Worker 自报的能力满足（空 = 不限制）；
+    - 绑定节点被人工停用的 Worker 不领取新任务；
+    - 领取即 `generation + 1`：旧代次（租约过期后被重新派发）的 Worker 回写会被拒绝。
+
+    说明：这是**拉取式**派发——忙的 Worker 不来领取，因此天然趋近 least-loaded；
+    不做服务端推送，避免引入第二套调度通道。
     """
     now = now or utcnow()
     if worker.configured_status in ("disabled", "draining"):
+        return None
+    if int(worker.running_tasks or 0) >= int(worker.max_concurrency or 1):
+        return None
+    node = db.get(ExecutionNodes, worker.node_pk) if worker.node_pk else None
+    if node is not None and node.configured_status in ("disabled", "draining"):
         return None
 
     cand_q = (
@@ -209,10 +227,13 @@ def claim_job(
             TaskQueue.cancel_requested.is_(False),
         )
         .order_by(TaskQueue.priority.desc(), TaskQueue.created_at.asc())
-        .limit(20)
+        .limit(50)
     )
     candidates = list(db.scalars(cand_q).all())
     for job in candidates:
+        matched, reason = match_job_to_worker(job, worker)
+        if not matched:
+            continue
         lease_token = new_lease_token()
         lease_expires = now + timedelta(seconds=job.lease_seconds or DEFAULT_LEASE_SECONDS)
         result = db.execute(
@@ -224,6 +245,7 @@ def claim_job(
                 lease_expires_at=lease_expires,
                 worker_pk=worker.id,
                 attempt=TaskQueue.attempt + 1,
+                generation=TaskQueue.generation + 1,
                 updated_at=now,
             )
         )
@@ -255,12 +277,21 @@ def start_job(
     *,
     lease_token: str,
     execution_id: Optional[str] = None,
+    generation: Optional[int] = None,
     now: Optional[datetime] = None,
 ) -> TaskQueue:
-    """LEASED → RUNNING；租约延长到 `timeout_seconds`（执行期间由 Worker 续租）。"""
+    """LEASED → RUNNING；租约延长到 `timeout_seconds`（执行期间由 Worker 续租）。
+
+    `generation` 传入时要求与当前代次一致：租约过期被重新派发后，旧 Worker 不能把
+    新代次的条目改成 RUNNING。
+    """
     now = now or utcnow()
     if job.status != "LEASED" or job.lease_token != lease_token:
         raise InvalidLease(f"队列条目 {job.job_ref} 当前状态 {job.status}，无法以该租约启动")
+    if generation is not None and int(generation) != int(job.generation or 1):
+        raise InvalidLease(
+            f"队列条目 {job.job_ref} 已进入第 {job.generation} 代，旧代次 {generation} 不得启动"
+        )
     lease_expires = now + timedelta(seconds=job.lease_seconds or DEFAULT_LEASE_SECONDS)
     result = db.execute(
         update(TaskQueue)
@@ -321,15 +352,26 @@ def finish_job(
     status: str,
     execution_id: Optional[str] = None,
     error: Optional[str] = None,
+    generation: Optional[int] = None,
     now: Optional[datetime] = None,
 ) -> TaskQueue:
-    """结束条目：只允许终态；未知状态直接拒绝（不猜测）。"""
+    """结束条目：只允许终态；未知状态直接拒绝（不猜测）。
+
+    代次栅栏（fencing）：传入 `generation` 时必须与当前代次一致，否则抛 `InvalidLease`，
+    旧 Worker 的迟到结果不会覆盖新执行者的条目状态。
+    """
     if status not in TERMINAL_STATUSES:
         raise QueueError(f"不是终态：{status}")
     now = now or utcnow()
+    if generation is not None and int(generation) != int(job.generation or 1):
+        raise InvalidLease(
+            f"队列条目 {job.job_ref} 已进入第 {job.generation} 代，旧代次 {generation} 的结果被拒绝"
+        )
     conditions = [TaskQueue.id == job.id, TaskQueue.status.in_(("LEASED", "RUNNING"))]
     if lease_token is not None:
         conditions.append(TaskQueue.lease_token == lease_token)
+    if generation is not None:
+        conditions.append(TaskQueue.generation == int(generation))
     result = db.execute(
         update(TaskQueue)
         .where(*conditions)
@@ -383,6 +425,7 @@ def release_expired(db: Session, *, now: Optional[datetime] = None) -> Dict[str,
     for job in rows:
         task = db.get(TestTasks, job.task_id)
         worker = db.get(Workers, job.worker_pk) if job.worker_pk else None
+        previous_worker_ref = worker.worker_ref if worker is not None else None
         if worker is not None:
             worker.running_tasks = max(0, int(worker.running_tasks or 0) - 1)
             worker.updated_at = now
@@ -391,6 +434,10 @@ def release_expired(db: Session, *, now: Optional[datetime] = None) -> Dict[str,
             job.status = "QUEUED"
             job.lease_token = None
             job.lease_expires_at = None
+            # 重排时必须断开旧执行者：否则条目上挂着一个"已完成/已失联"的 Worker，
+            # 后续代次与旧执行者的归属会混在一起（TASK-QUEUE-002）
+            job.worker_pk = None
+            job.started_at = None
             job.available_at = now + timedelta(seconds=RETRY_BACKOFF_SECONDS * max(1, job.attempt))
             job.last_error = "租约过期（Worker 未续租），已重新排队"
             job.updated_at = now
@@ -404,7 +451,11 @@ def release_expired(db: Session, *, now: Optional[datetime] = None) -> Dict[str,
                 event_type="job_lease_expired",
                 status="QUEUED",
                 message=f"{job.job_ref} 租约过期，第 {job.attempt}/{job.max_attempts} 次尝试失败，已退避重排",
-                payload={"backoff_seconds": RETRY_BACKOFF_SECONDS * max(1, job.attempt)},
+                payload={
+                    "backoff_seconds": RETRY_BACKOFF_SECONDS * max(1, job.attempt),
+                    "previous_worker_ref": previous_worker_ref,
+                    "generation": int(job.generation or 1),
+                },
             )
         else:
             job.status = "DEAD_LETTER"
@@ -466,6 +517,25 @@ def request_cancel(
             message=f"{job.job_ref} 在排队阶段被取消" + (f"：{reason}" if reason else ""),
             payload={"actor": _actor_name(actor), "effective": True},
         )
+        # 任务状态收敛：排队阶段取消时任务还没真正跑过，必须把任务从 QUEUED 收敛到 CANCELLED，
+        # 否则任务会永久挂在 QUEUED，下次启动收敛时被误判成"孤儿 UNKNOWN"（TASK-QUEUE-002 修复）
+        if task is not None and task.status in ("QUEUED", "APPROVED"):
+            task.status = "CANCELLED"
+            task.updated_at = now
+            db.add(task)
+            db.commit()
+            record_task_event(
+                db,
+                task_id=task.task_id,
+                campaign_id=task.campaign_id,
+                event_type="job_cancelled",
+                status="CANCELLED",
+                action="queue_cancel",
+                source="task_queue",
+                message=f"任务未执行即被取消（{reason or '未填写原因'}）",
+                payload={"job_ref": job.job_ref, "actor": _actor_name(actor)},
+            )
+            db.commit()
         return {"job": job, "effective": True, "detail": "排队中，已立即取消"}
 
     db.execute(
@@ -575,6 +645,8 @@ def job_to_dict(
         "worker_ref": worker_ref,
         "execution_id": job.execution_id,
         "cancel_requested": bool(job.cancel_requested),
+        "generation": int(job.generation or 1),
+        "requirements": job.requirements or {},
         "timeout_seconds": job.timeout_seconds,
         "last_error": job.last_error,
         "started_at": _iso(_as_utc(job.started_at)),
@@ -611,6 +683,181 @@ def summarize_jobs(db: Session, jobs: Sequence[TaskQueue]) -> Dict[str, Any]:
 
 # --- Worker ---
 
+REQUIREMENT_KEYS = ("os", "arch", "tools", "env_types", "min_memory_mb")
+CAPABILITY_LIST_KEYS = ("declared_tools", "network_caps", "environments")
+
+_OS_ALIASES = {
+    "windows": "windows",
+    "win": "windows",
+    "win32": "windows",
+    "nt": "windows",
+    "linux": "linux",
+    "gnu/linux": "linux",
+    "darwin": "macos",
+    "macos": "macos",
+    "mac": "macos",
+}
+_ARCH_ALIASES = {
+    "amd64": "x86_64",
+    "x86-64": "x86_64",
+    "x64": "x86_64",
+    "x86_64": "x86_64",
+    "i386": "x86",
+    "i686": "x86",
+    "x86": "x86",
+    "arm64": "arm64",
+    "aarch64": "arm64",
+    "armv7l": "armv7",
+}
+
+
+def normalize_os_name(value: Any) -> Optional[str]:
+    if not value:
+        return None
+    text = str(value).strip().lower()
+    return _OS_ALIASES.get(text, text)
+
+
+def normalize_arch(value: Any) -> Optional[str]:
+    if not value:
+        return None
+    text = str(value).strip().lower()
+    return _ARCH_ALIASES.get(text, text)
+
+
+def normalize_requirements(raw: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """规整派发要求：只保留白名单键；空值/空列表一律丢弃（表示不限制）。"""
+    if not raw:
+        return None
+    cleaned: Dict[str, Any] = {}
+    for key in REQUIREMENT_KEYS:
+        value = raw.get(key)
+        if value in (None, "", []):
+            continue
+        if key in ("tools", "env_types"):
+            # tools / env_types 统一小写后再去重：匹配时也是大小写无关的
+            items = (
+                [str(item).strip().lower() for item in value if str(item).strip()]
+                if isinstance(value, (list, tuple))
+                else []
+            )
+            if items:
+                cleaned[key] = sorted(set(items))
+        elif key == "min_memory_mb":
+            try:
+                number = int(value)
+            except (TypeError, ValueError):
+                continue
+            if number > 0:
+                cleaned[key] = number
+        else:
+            cleaned[key] = str(value).strip().lower()
+    if "os" in cleaned:
+        cleaned["os"] = normalize_os_name(cleaned["os"])
+    if "arch" in cleaned:
+        cleaned["arch"] = normalize_arch(cleaned["arch"])
+    return cleaned or None
+
+
+def match_job_to_worker(job: TaskQueue, worker: Workers) -> Tuple[bool, str]:
+    """判断 Worker 能力是否满足条目要求；返回 (是否匹配, 不匹配原因)。
+
+    规则：`requirements` 为空 = 不限制；否则逐项比对 Worker **自报**的能力，
+    缺字段视为不匹配（不猜默认值，也不假设 Worker 什么都能干）。
+    """
+    requirements = job.requirements if isinstance(job.requirements, dict) else None
+    if not requirements:
+        return True, "无派发要求"
+    missing: List[str] = []
+    if requirements.get("os") and normalize_os_name(worker.os_name) != requirements["os"]:
+        missing.append(f"系统 {worker.os_name or '未上报'} ≠ {requirements['os']}")
+    if requirements.get("arch") and normalize_arch(worker.arch) != requirements["arch"]:
+        missing.append(f"架构 {worker.arch or '未上报'} ≠ {requirements['arch']}")
+    tools_required = requirements.get("tools") or []
+    if tools_required:
+        have = {str(item).lower() for item in (worker.declared_tools or [])}
+        lack = [tool for tool in tools_required if str(tool).lower() not in have]
+        if lack:
+            missing.append(f"缺少工具 {', '.join(lack)}")
+    env_required = requirements.get("env_types") or []
+    if env_required:
+        accepts = {str(item).lower() for item in (worker.environments or [])}
+        if not accepts.intersection({str(item).lower() for item in env_required}):
+            missing.append(f"不支持环境类型 {', '.join(env_required)}")
+    need_memory = requirements.get("min_memory_mb")
+    if need_memory:
+        memory = worker.memory_mb
+        if memory is None or int(memory) < int(need_memory):
+            missing.append(f"内存 {memory if memory is not None else '未上报'}MB < {need_memory}MB")
+    if missing:
+        return False, "；".join(missing)
+    return True, "能力匹配"
+
+
+def set_worker_capabilities(
+    db: Session,
+    worker: Workers,
+    *,
+    payload: Dict[str, Any],
+    actor: Any = None,
+    now: Optional[datetime] = None,
+) -> Workers:
+    """写入 Worker 本机自检后上报的能力（不推断、不补默认值）。"""
+    now = now or utcnow()
+    scalar_fields = ("os_name", "arch", "cpu_cores", "memory_mb", "version", "host")
+    changed: Dict[str, Any] = {}
+    for field in scalar_fields:
+        if field not in payload:
+            continue
+        value = payload.get(field)
+        if value is None or value == "":
+            continue
+        if field in ("cpu_cores", "memory_mb"):
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                raise WorkerError(f"{field} 必须是整数")
+            if value <= 0:
+                raise WorkerError(f"{field} 必须大于 0")
+        else:
+            value = str(value).strip()[:64]
+            if field == "os_name":
+                value = normalize_os_name(value) or value
+            elif field == "arch":
+                value = normalize_arch(value) or value
+        setattr(worker, field, value)
+        changed[field] = value
+    for field in CAPABILITY_LIST_KEYS:
+        if field not in payload:
+            continue
+        raw = payload.get(field)
+        items = [str(item).strip() for item in raw] if isinstance(raw, (list, tuple)) else []
+        setattr(worker, field, _clean_tags(items) or None)
+        changed[field] = getattr(worker, field)
+    if "runtime_versions" in payload:
+        raw_versions = payload.get("runtime_versions")
+        if isinstance(raw_versions, dict):
+            worker.runtime_versions = {str(k)[:40]: str(v)[:40] for k, v in raw_versions.items()}
+            changed["runtime_versions"] = worker.runtime_versions
+    if "capability_tags" in payload:
+        raw_tags = payload.get("capability_tags")
+        items = [str(item).strip() for item in raw_tags] if isinstance(raw_tags, (list, tuple)) else []
+        worker.capability_tags = _clean_tags(items) or None
+        changed["capability_tags"] = worker.capability_tags
+    worker.updated_at = now
+    db.add(worker)
+    db.commit()
+    db.refresh(worker)
+    _record_worker_event(
+        db,
+        worker,
+        event_type="capabilities_updated",
+        actor=actor,
+        detail={"changed": sorted(changed.keys())},
+    )
+    return worker
+
+
 def resolve_worker(db: Session, ref: str) -> Optional[Workers]:
     return db.scalar(select(Workers).where(Workers.worker_ref == ref))
 
@@ -645,6 +892,7 @@ def register_worker(
     node_ref: Optional[str] = None,
     max_concurrency: int = 2,
     capability_tags: Optional[Iterable[str]] = None,
+    capabilities: Optional[Dict[str, Any]] = None,
     actor: Any = None,
     notes: Optional[str] = None,
 ) -> Tuple[Workers, str]:
@@ -689,6 +937,26 @@ def register_worker(
         created_at=now,
         updated_at=now,
     )
+    caps = capabilities if isinstance(capabilities, dict) else {}
+    for field in ("os_name", "arch"):
+        if caps.get(field):
+            text = str(caps[field]).strip()
+            setattr(worker, field, (normalize_os_name(text) if field == "os_name" else normalize_arch(text)) or text[:32])
+    for field in ("cpu_cores", "memory_mb"):
+        if caps.get(field) not in (None, ""):
+            try:
+                number = int(caps[field])
+            except (TypeError, ValueError):
+                raise ValueError(f"{field} 必须是整数")
+            if number <= 0:
+                raise ValueError(f"{field} 必须大于 0")
+            setattr(worker, field, number)
+    for field in CAPABILITY_LIST_KEYS:
+        raw = caps.get(field)
+        if isinstance(raw, (list, tuple)):
+            setattr(worker, field, _clean_tags(list(raw)) or None)
+    if isinstance(caps.get("runtime_versions"), dict):
+        worker.runtime_versions = {str(k)[:40]: str(v)[:40] for k, v in caps["runtime_versions"].items()}
     db.add(worker)
     db.commit()
     db.refresh(worker)
@@ -818,6 +1086,19 @@ def worker_to_dict(worker: Workers, *, node_ref: Optional[str] = None, now: Opti
         "stale": info["stale"],
         "last_heartbeat_at": _iso(_as_utc(worker.last_heartbeat_at)),
         "capability_tags": list(worker.capability_tags or []),
+        # 0032：Worker 自检上报的能力（未上报就是 None，不用默认值填充）
+        "os_name": worker.os_name,
+        "arch": worker.arch,
+        "cpu_cores": worker.cpu_cores,
+        "memory_mb": worker.memory_mb,
+        "declared_tools": list(worker.declared_tools or []),
+        "runtime_versions": dict(worker.runtime_versions or {}),
+        "network_caps": list(worker.network_caps or []),
+        "environments": list(worker.environments or []),
+        "capabilities_reported": any(
+            getattr(worker, field, None) not in (None, "", [], {})
+            for field in ("os_name", "arch", "cpu_cores", "memory_mb", "declared_tools", "environments")
+        ),
         "max_concurrency": worker.max_concurrency,
         "running_tasks": worker.running_tasks,
         "available_slots": max(0, int(worker.max_concurrency or 0) - int(worker.running_tasks or 0)),
@@ -991,6 +1272,8 @@ __all__ = [
     "job_to_dict",
     "list_jobs",
     "list_worker_events",
+    "match_job_to_worker",
+    "normalize_requirements",
     "new_job_ref",
     "new_worker_ref",
     "open_job_for_task",
@@ -1002,6 +1285,7 @@ __all__ = [
     "resolve_worker",
     "retry_job",
     "rotate_worker_token",
+    "set_worker_capabilities",
     "set_worker_status",
     "start_job",
     "summarize_jobs",

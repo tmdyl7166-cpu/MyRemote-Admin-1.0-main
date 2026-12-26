@@ -165,7 +165,76 @@ def run_health_check(
     db.add(row)
     db.commit()
     db.refresh(row)
+    _sync_state_machine(db, lifecycle, row, actor=actor)
     return row
+
+
+def _sync_state_machine(
+    db: Session,
+    lifecycle: Dict[str, Any],
+    row: ToolHealthChecks,
+    *,
+    actor: Optional[Users] = None,
+) -> None:
+    """把真实健康检查结果推进到 15 态状态机（TASK-TOOL-001 / 0033）。
+
+    规则（全部基于本次检查的真实结果，不猜）：
+    - 已安装（含 builtin）+ 适配器就绪 → HEALTH_CHECKING → READY；
+    - 未安装 / 适配器缺失 → 从 READY/INSTALLED/DEGRADED 降为 CONFIG_REQUIRED（说明缺什么）。
+
+    只处理 `attack_tools` 台账里的外部工具；`test_tools`（内置 Runner）不参与状态机。
+    状态迁移失败（例如目标状态不允许）只记日志，不影响健康检查记录本身。
+    """
+    from backend.db.models import AttackTools
+    from backend.services import tool_state
+
+    tool = db.scalar(select(AttackTools).where(AttackTools.tool_key == row.tool_key))
+    if tool is None:
+        return
+    installation_ok = (row.installation_status or "").lower() in ("installed", "builtin")
+    adapter_ok = (row.adapter_status or "") == "ADAPTER_READY"
+    state = tool_state.current_state(tool)
+    try:
+        if installation_ok and adapter_ok:
+            if state in ("REGISTERED", "INSTALLED", "CONFIG_REQUIRED", "DEGRADED", "FAILED"):
+                tool_state.transition(
+                    db,
+                    tool,
+                    "begin_health_check",
+                    system=True,
+                    reason=f"健康检查 {row.check_ref}",
+                )
+                tool_state.transition(
+                    db,
+                    tool,
+                    "health_ok",
+                    system=True,
+                    reason=f"健康检查通过：安装 {row.installation_status}，适配器 {row.adapter_status}",
+                    updates={"installed_version": row.version},
+                    detail={"check_ref": row.check_ref},
+                )
+        else:
+            if state in ("READY", "INSTALLED", "DEGRADED"):
+                reason = (
+                    f"健康检查未发现可执行文件（{row.installation_status}）"
+                    if not installation_ok
+                    else f"适配器不可用（{row.adapter_status}）"
+                )
+                tool_state.transition(
+                    db,
+                    tool,
+                    "require_config",
+                    system=True,
+                    reason=reason,
+                    detail={"check_ref": row.check_ref},
+                )
+    except tool_state.IllegalTransition:
+        db.rollback()
+    except Exception:  # noqa: BLE001 - 状态同步失败不能拖垮健康检查
+        import logging
+
+        logging.getLogger(__name__).exception("health check state sync failed for %s", row.tool_key)
+        db.rollback()
 
 
 def discover_tool_keys(db: Session) -> List[str]:

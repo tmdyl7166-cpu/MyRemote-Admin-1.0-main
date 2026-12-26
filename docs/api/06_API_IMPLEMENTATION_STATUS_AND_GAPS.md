@@ -1,17 +1,17 @@
 # 06 · API 实现状态与差距清单
 
 > 判定口径：**代码里注册了接口 ≠ 功能完成**。本文按 `IMPLEMENTED / PARTIAL / INTERFACE_ONLY / CODE_ONLY / NOT_IMPLEMENTED / BLOCKED` 分级，证据来自路由注册、前端调用、数据库行数与真机实测。
-> 时点：2026-12-25（TASK-PI-001 / TASK-TOOL-001 / TASK-FIND-001 / TASK-TOOL-002 / TASK-NODE-001 / **TASK-QUEUE-001** 之后），`0031_task_queue_workers`，56 表 / 213 操作 / 179 路径 / 49 页面。
-> 数字以 `gen_api_inventory.py`（`routes=200 openapi_paths=167 operations=200 tables=53 pages=48`）与 `gen_database_schema_doc.py` 实测为准；历史段落里出现的 0025 / 0027 / 0028 / 0029 / 180 / 44 / 152 / 187 / 191 / 193 / 157 / 46 / 47 / 161 等旧数字已作废。
+> 时点：2026-12-26（TASK-PI-001 / TASK-TOOL-001 / TASK-FIND-001 / TASK-TOOL-002 / TASK-NODE-001 / TASK-QUEUE-001 / **TASK-QUEUE-002** / **TASK-TOOL-001 第二批** 之后），`0033_tool_state_machine_runs`，58 表 / 223 操作 / 188 路径 / 49 页面。
+> 数字以 `gen_api_inventory.py`（`routes=223 openapi_paths=188 operations=223 tables=58 pages=49`）与 `gen_database_schema_doc.py` 实测为准；历史段落里出现的 0025 / 0027 / 0028 / 0029 / 180 / 44 / 152 / 187 / 191 / 193 / 157 / 46 / 47 / 161 / 200 / 167 / 53 / 48 / 213 / 179 等旧数字已作废。
 
 ## 1. 当前一致性核对（代码生成，可直接复现）
 
 | 检查项 | 结果 | 说明 |
 | --- | --- | --- |
 | 前端调用但后端未注册 | **0** | `frontend/src/services/*.ts` 中的每条路径都能在 OpenAPI 中找到；有新增漏注册会立刻在 `03` 里暴露 |
-| 页面有服务调用 | 36 / 48 个页面 | 其余 12 个是纯结构预览或静态说明页（`gen_api_docs.py` → `48 pages, missing 0, uncalled 35, no-service pages 11`） |
+| 页面有服务调用 | 38 / 49 个页面 | 其余 11 个是纯结构预览或静态说明页（`gen_api_docs.py` → `49 pages, missing 0, uncalled 41, no-service pages 11`） |
 | 后端注册但服务层未静态引用 | 34 条 | 见第 2 节分类，多为设备代理、下载、凭据与 CLI 用途，**不是缺陷** |
-| OpenAPI 路径 / 操作 | **179 / 213** | 启动快照 `api_endpoints` 213 行（0028 新增 4 条 `/findings`；0029 新增 2 条 `/tools/health-checks`；0030 新增 7 条 `/execution-nodes*`；**0031 新增 12 条 `/task-queue*` 与 `/workers*`**：队列汇总、条目列表、条目详情、取消、重试、Worker 汇总、列表+注册、详情、历史、心跳、状态、轮换令牌） |
+| OpenAPI 路径 / 操作 | **188 / 223** | 启动快照 `api_endpoints` **223** 行（**0033 新增 6 条**：`state-machine`、`runs`、`runs/{run_ref}`、`{tool_key}/state` GET/POST、`{tool_key}/runs`；0028 新增 4 条 `/findings`；0029 新增 2 条 `/tools/health-checks`；0030 新增 7 条 `/execution-nodes*`；0031 新增 12 条 `/task-queue*` 与 `/workers*`；**0032 新增 4 条 Worker 协议端点**：能力上报、领取、启动、回写） |
 | 真实调用记录 | `api_calls` 1832 行 | 证明"被调用过"，不证明业务完成 |
 
 ## 2. 31 条服务层未引用接口的分类
@@ -40,6 +40,8 @@
 | 能力目录与调用 | `/capabilities`、`/{key}/invoke` | `capability_catalog` 17 |
 | 工具健康检查（0029） | `POST /tools/health-checks`、`GET /tools/health-checks` | 一次检查一行只追加（`tool_health_checks`）；探测复用 `tool_lifecycle`（PATH/版本/适配器/兼容），与上一条比较 `version_changed/installation_changed/adapter_changed`；`ready` 仅 ①–⑤ 全通过为 true；`POST` 需 `tool.manage`、`GET` 需 `tool.read`，写入 `audit_log(action='tool.health_check')`；`test_tool_health.py` 7 passed、`probe_tool002_health_api.py` 25/25 PASS。**周期调度未接**（Phase 9） |
 | 执行节点注册与心跳（0030） | `GET/POST /execution-nodes`、`GET /execution-nodes/{ref}`、`GET .../events`、`POST .../heartbeat`、`POST .../status`、`POST .../rotate-token` | 新表 `execution_nodes` / `execution_node_events`；**在线由最后一次心跳计算**（120 秒阈值），不写死 flag；注册/轮换返回一次性明文，库里只存 `sha256`；心跳走 `X-Node-Token` 不走用户 JWT，故节点无法借用任何人的会话；停用后心跳 403 且不能人工改回在线（422）；项目绑定节点非成员 404、无项目角色连列表也 403；`node.manage` 仅超管、`node.read` 四角色；`test_execution_nodes.py` 12 passed、`probe_node001_api.py` 46/46 PASS。**任务派发、节点侧执行器、资源采集未接**（Phase 3 后续） |
+| 工具 15 态状态机与统一执行引擎（0033） | `GET /tools/state-machine`、`GET /tools/runs`、`GET /tools/runs/{run_ref}`、`GET /tools/{tool_key}/state`、`POST /tools/{tool_key}/state`、`POST /tools/{tool_key}/runs` | `attack_tools` 加 16 列 + `tool_state_events`（`TEV-*`，含 `rejected`）+ `tool_execution_runs`（`TRUN-*`）；15 态、**只有 READY 可执行**、系统动作人工提交 409、非法迁移先写 rejected 账本再 409；统一执行引擎前置校验（状态 + 环境隔离 + 双授权 + 目标在 `network_cidr` 与 `verified_ips` 一致）→ `QUEUED` + 2 线程池 → 证据写盘并双记 SHA-256 → 契约校验 → 终态，`BLOCKED` 且未装/未配置时**先降级台账再写终态**；4 个内置真实适配器（`http_probe` 正文 SHA-256 与安全头缺失清单、`dns_probe`、`tls_probe` DER 解析、`host_audit`）；`tool_health._sync_state_machine()` 真实探测驱动 `HEALTH_CHECKING → READY`；前端 `/tools/lifecycle` 状态机区 + 执行面板 + 执行记录；`test_tool_state_and_runs.py` 17 passed、`toolState.test.tsx` 7 passed、`probe_tool001_state_api.py` **39/39 PASS**。**取消后硬终止/超时强杀、外部二进制自动安装、真实账号页面走查、PostgreSQL 实测未做** |
+| 多节点能力派发与执行代次（0032） | `POST /workers/{ref}/capabilities`、`POST /workers/{ref}/jobs/claim`、`POST /workers/{ref}/jobs/{job_ref}/start`、`POST /workers/{ref}/jobs/{job_ref}/finish` | `task_queue` 加 `generation` / `requirements`，`workers` 加 8 个能力列（不新增权限码，仍 51/105）；Worker 本机自检（`platform`/`cpu_count`/内存/`shutil.which`）后上报，`os/arch` 归一（`Windows→windows`、`AMD64→x86_64`）；任务可声明 `requirements`（`os/arch/tools/env_types/min_memory_mb`，空=不限制），领取时逐项匹配，不匹配保持 QUEUED 且不涨代次；每次领取 `generation+1`，`start`/`finish` 代次不符 **409**（探针用真实 lease_token + 旧代次打出，reason 即"已进入第 N 代"）；**租约巡检改为控制面进程级 `QueueSweeper`**（20s，随 lifespan 起停，与 `LOCAL_WORKER_ENABLED` 无关，重排时清 `worker_pk`）；claim 无人可领 204、非本人条目 404；`api_registry` 新增 `auth_kind=worker_token`（对外 `DEVICE_TOKEN`）；`test_task_queue_dispatch.py` 16 passed、`probe_queue002_api.py` **35/35 PASS**（真实拉起 `worker-agent` 子进程领取并跑完 SUCCEEDED）。**节点中心页、Round Robin/Preferred/Manual 派发策略、按项目 Worker 隔离、PostgreSQL 实测、硬取消与超时终止未做** |
 | 任务队列与 Worker（0031） | `GET /task-queue/summary`、`GET /task-queue/jobs`、`GET /task-queue/jobs/{ref}`、`POST .../cancel`、`POST .../retry`、`GET /workers/summary`、`GET/POST /workers`、`GET /workers/{ref}`、`GET .../events`、`POST .../heartbeat`、`POST .../status`、`POST .../rotate-token` | 新表 `task_queue` / `workers` / `worker_events`；执行请求由进程内 `ThreadPoolExecutor` 改为数据库队列，重启不再丢排队任务；CAS 领取防双领、租约续期、过期重排（退避 30s）、超限 `DEAD_LETTER`；取消分两种语义（`QUEUED` 真取消、`RUNNING` 只登记请求，`effective` 如实返回）；Worker 心跳走 `X-Worker-Token` 不走 JWT，`online` 只能由心跳产生（人工设 422）、停用后心跳 403、轮换后旧令牌 401；队列读走 `campaign_id` 作用域（跨项目 404）；不新增权限码；`test_task_queue.py` 13 passed、`probe_queue001_api.py` 47/47 PASS（含真实领取→执行→写回）。**跨机分布式 Worker、按节点派发、执行中断、超时打断、工作流未做** |
 | 统一发现项（0028） | `GET /findings`、`GET /findings/{ref}`、`GET /findings/{ref}/events`、`PATCH /findings/{ref}` | `findings` / `finding_events` 由真实执行结果落库（`executor` → `record_findings`），指纹去重 + 复现计数 + 七态白名单 + 只升不降；**无创建入口**；列表 SQL 级项目收口、跨项目 404；观察方 PATCH 403、蓝方 404；`test_findings.py` 12 passed、`probe_find001_api.py` 27/27 PASS。**尚未接入报告中心与蓝方事件关联** |
 | 目标分析与采集 | `/analysis`、`/crawler`、`/content` | `analysis_runs` 14 / `crawl_runs` 5 / `content_matches` 10 |
@@ -180,3 +182,5 @@
 2. 单元测试通过 ≠ 接口可用；接口可用 ≠ 业务完成；业务完成 ≠ 生产验收。
 3. 任何"预留接口"在实现前不得出现在 `02`，也不得在前端写成"可执行"。
 4. 新增业务表必须同时更新：Alembic 迁移、`04`、`DATABASE_SCHEMA.md`、`FEATURE_ACCEPTANCE_MATRIX.md`。
+
+

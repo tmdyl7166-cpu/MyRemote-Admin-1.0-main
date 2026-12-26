@@ -83,6 +83,17 @@ class TaskActionRequest(BaseModel):
     comment: Optional[str] = Field(None, max_length=1000)
 
 
+class QueueDispatchRequest(BaseModel):
+    """TASK-QUEUE-002：异步执行时的派发要求（不传 = 不限制，由任意合格 Worker 领取）。"""
+
+    requirements: Optional[Dict[str, Any]] = Field(
+        None,
+        description='派发要求：{"os","arch","tools","env_types","min_memory_mb"}，空值表示不限制',
+    )
+    priority: Optional[int] = Field(None, ge=0, le=100)
+    max_attempts: Optional[int] = Field(None, ge=1, le=10)
+
+
 def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
@@ -602,6 +613,7 @@ async def execute_task_endpoint(
 @router.post("/{task_ref}/execute-async", status_code=status.HTTP_202_ACCEPTED)
 async def execute_task_async(
     task_ref: str,
+    payload: Optional[QueueDispatchRequest] = None,
     db: Session = Depends(get_db),
     current_user: Users = Depends(get_current_user),
 ):
@@ -618,7 +630,20 @@ async def execute_task_async(
             detail=f"仅 APPROVED 状态任务可执行（当前 {current_status}）",
         )
     try:
-        job = enqueue_task_execution(db, task, current_user)
+        job = enqueue_task_execution(
+            db,
+            task,
+            current_user,
+            **(
+                {
+                    "requirements": payload.requirements,
+                    "priority": payload.priority,
+                    "max_attempts": payload.max_attempts,
+                }
+                if payload is not None
+                else {}
+            ),
+        )
     except JobAlreadyQueued as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     db.refresh(task)
@@ -632,6 +657,8 @@ async def execute_task_async(
             "priority": job.priority,
             "attempt": job.attempt,
             "max_attempts": job.max_attempts,
+            "generation": int(job.generation or 1),
+            "requirements": job.requirements or {},
         },
         "poll": {
             "job": f"/api/v1/task-queue/jobs/{job.job_ref}",

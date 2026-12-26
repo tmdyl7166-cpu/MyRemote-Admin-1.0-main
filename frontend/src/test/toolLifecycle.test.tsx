@@ -117,6 +117,44 @@ const NMA_P_CONTEXT = {
 
 const json = (payload: unknown, status = 200) => new Response(JSON.stringify(payload), { status })
 
+/** 15 态状态机响应（迁移 0033）：与后端 tool_state.state_payload 同结构 */
+const STATE_NMAP = {
+  tool_key: 'nmap',
+  name: 'Nmap',
+  lifecycle_state: 'CONFIG_REQUIRED',
+  state_label: '缺少配置',
+  state_changed_at: now,
+  state_changed_by: 'system',
+  enabled: true,
+  executable: false,
+  installed_version: null,
+  install_method: 'external',
+  platforms: ['any'],
+  dependencies: [],
+  input_schema: {},
+  output_schema: {},
+  timeout_seconds: 120,
+  resource_budget: {},
+  required_capabilities: ['nmap_binary'],
+  health_check_method: 'subprocess_version',
+  artifact_hash: null,
+  last_error: '执行节点未在 PATH 中找到 nmap',
+  allowed_actions: [{ action: 'request_install', to_state: 'INSTALL_PENDING', label: '申请安装' }],
+  events: [
+    {
+      event_ref: 'TEV-NMAP0001',
+      action: 'require_config',
+      from_state: 'REGISTERED',
+      to_state: 'CONFIG_REQUIRED',
+      result: 'ok',
+      actor_name: 'system',
+      reason: '执行节点未在 PATH 中找到 nmap',
+      error: null,
+      created_at: now,
+    },
+  ],
+}
+
 const HEALTH_CHECK = {
   check_ref: 'HC-AAAA111122',
   tool_key: 'nmap',
@@ -175,6 +213,10 @@ function mockApi(options: { detailStatus?: number; detailError?: string; healthS
       }
       return json(HEALTH)
     }
+    if (url.endsWith('/tools/nmap/state')) return json(STATE_NMAP)
+    if (url.includes('/tools/runs/')) return json({})
+    if (url.includes('/tools/runs')) return json({ total: 0, items: [] })
+    if (url.includes('/tools/state-machine')) return json({ states: [], edges: [], executable_states: ['READY'], system_actions: [] })
     if (url.includes('/health')) return json({ status: 'ok', database: 'ok' })
     if (url.includes('/tools/lifecycle/')) {
       if (method === 'GET' && options.detailStatus && options.detailStatus !== 200) {

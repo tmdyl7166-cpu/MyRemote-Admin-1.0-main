@@ -381,6 +381,32 @@ export default function TaskQueuePage() {
       render: (value: string | null) => value ?? '—',
     },
     {
+      // 0032：执行代次 —— 每次领取 +1，旧代次回写会被后端拒绝
+      title: '代次',
+      dataIndex: 'generation',
+      width: 80,
+      render: (value: number) => `G${value ?? 1}`,
+    },
+    {
+      // 0032：派发要求 —— 空表示不限制；有值说明只派给具备该能力的 Worker
+      title: '派发要求',
+      dataIndex: 'requirements',
+      width: 200,
+      render: (value: Record<string, unknown> | null) => {
+        const entries = Object.entries(value ?? {})
+        if (!entries.length) return <Typography.Text type="secondary">不限制</Typography.Text>
+        return (
+          <Space size={[4, 4]} wrap>
+            {entries.map(([key, item]) => (
+              <Tag key={key} color="blue" style={{ fontSize: 11 }}>
+                {key}={Array.isArray(item) ? item.join('/') : String(item)}
+              </Tag>
+            ))}
+          </Space>
+        )
+      },
+    },
+    {
       title: '时间',
       dataIndex: 'created_at',
       width: 170,
@@ -472,6 +498,40 @@ export default function TaskQueuePage() {
       dataIndex: 'max_concurrency',
       width: 110,
       render: (value: number, row) => `${row.running_tasks}/${value}（余 ${row.available_slots}）`,
+    },
+    {
+      // 0032：Worker 本机自检上报的能力；未上报显示"未上报"，不假装具备
+      title: '节点能力',
+      dataIndex: 'os_name',
+      width: 230,
+      render: (_: string | null, row) => {
+        if (!row.capabilities_reported) {
+          return <Typography.Text type="warning">未上报</Typography.Text>
+        }
+        return (
+          <Space direction="vertical" size={2}>
+            <Typography.Text style={{ fontSize: 12 }}>
+              {[row.os_name, row.arch, row.cpu_cores ? `${row.cpu_cores} 核` : null, row.memory_mb ? `${Math.round(row.memory_mb / 1024)}GB` : null]
+                .filter(Boolean)
+                .join(' · ') || '—'}
+            </Typography.Text>
+            <Space size={[4, 4]} wrap>
+              {row.declared_tools.length
+                ? row.declared_tools.map((tool) => (
+                    <Tag key={tool} color="green" style={{ fontSize: 11 }}>
+                      {tool}
+                    </Tag>
+                  ))
+                : null}
+              {row.environments.map((env) => (
+                <Tag key={env} style={{ fontSize: 11 }}>
+                  {env}
+                </Tag>
+              ))}
+            </Space>
+          </Space>
+        )
+      },
     },
     {
       title: '能力标签',

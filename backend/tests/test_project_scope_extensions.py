@@ -24,6 +24,7 @@ from typing import Dict
 import pytest
 from sqlalchemy import select, text
 
+from backend.db.migrate import head_revision
 from backend.core.security import hash_password
 from backend.db.models import (
     AnalysisRuns,
@@ -948,7 +949,7 @@ def test_handover_endpoint_is_read_only(client, world):
 
 
 def _alembic_config(url: str):
-    from backend.db.migrate import build_alembic_config
+    from backend.db.migrate import build_alembic_config, head_revision
 
     return build_alembic_config(url)
 
@@ -998,7 +999,7 @@ def test_migration_0025_upgrade_downgrade_replay(tmp_path, world, db):
         assert conn.execute(text("SELECT count(*) FROM permissions")).scalar() == 51
         assert conn.execute(text("SELECT count(*) FROM role_permissions")).scalar() == 105
         # 回滚到 0024 再升到 head：head 已随批次前进（当前 0030 执行节点注册与心跳），编号随迁移前进
-        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0031_task_queue_workers"
+        assert conn.execute(text("SELECT version_num FROM alembic_version")).scalar() == head_revision()
         rows_after_up = {
             name: conn.execute(text(f'SELECT count(*) FROM "{name}"')).scalar()
             for name in rows_before

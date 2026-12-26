@@ -43,8 +43,93 @@ HEARTBEAT_INTERVAL_SECONDS = 15
 SWEEP_INTERVAL_SECONDS = 20
 LEASE_RENEW_RATIO = 3  # 每次续租把租约延长 lease_seconds，间隔 lease_seconds/3
 
+# TASK-QUEUE-002：本机可自检的外部工具（`shutil.which` 命中才上报，缺失就不报，不假装有）
+PROBE_TOOLS = (
+    "nmap",
+    "zap.sh",
+    "zaproxy",
+    "syft",
+    "grype",
+    "git",
+    "docker",
+    "curl",
+    "dig",
+    "nslookup",
+    "openssl",
+)
+PROBE_RUNTIMES = ("python", "node", "npm", "git")
+
 _lock = threading.Lock()
 _runtime: Optional["LocalWorkerRuntime"] = None
+_sweeper: Optional["QueueSweeper"] = None
+
+
+def detect_local_capabilities() -> Dict[str, Any]:
+    """本机真实自检：系统/架构/核数/内存/已装工具/运行时/网络/环境类型。
+
+    只报**检测得到**的结果；取不到的字段直接不出现，避免用默认值骗调度器。
+    """
+    import platform
+    import shutil
+
+    caps: Dict[str, Any] = {
+        "os_name": platform.system().lower() or "unknown",
+        "arch": (platform.machine() or "").lower() or "unknown",
+        "network_caps": ["ipv4", "ipv6"] if socket.has_ipv6 else ["ipv4"],
+        "environments": ["local-process"],
+        "capability_tags": ["local", "inline"],
+    }
+    cores = os.cpu_count()
+    if cores:
+        caps["cpu_cores"] = int(cores)
+    memory_mb = _detect_memory_mb()
+    if memory_mb:
+        caps["memory_mb"] = int(memory_mb)
+    tools = [name for name in PROBE_TOOLS if shutil.which(name)]
+    if tools:
+        caps["declared_tools"] = tools
+    runtimes: Dict[str, str] = {}
+    for name in PROBE_RUNTIMES:
+        if shutil.which(name):
+            runtimes[name] = platform.python_version() if name == "python" else "present"
+    if runtimes:
+        caps["runtime_versions"] = runtimes
+    return caps
+
+
+def _detect_memory_mb() -> Optional[int]:
+    """取本机物理内存（MB）；取不到返回 None，不做估算。"""
+    try:  # Windows
+        import ctypes
+
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        status = MEMORYSTATUSEX()
+        status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):  # type: ignore[attr-defined]
+            return int(status.ullTotalPhys // (1024 * 1024))
+    except Exception:  # noqa: BLE001 - 非 Windows 或权限受限时回落到 /proc
+        pass
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as handle:
+            for line in handle:
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    return int(kb // 1024)
+    except Exception:  # noqa: BLE001
+        return None
+    return None
 
 
 class LocalWorkerRuntime:
@@ -93,12 +178,15 @@ class LocalWorkerRuntime:
                     node_ref=self.node_ref,
                     max_concurrency=self.concurrency,
                     capability_tags=["local", "inline"],
-                    notes="API 进程内启动的本地 Worker（TASK-QUEUE-001）",
+                    capabilities=detect_local_capabilities(),
+                    notes="API 进程内启动的本地 Worker（TASK-QUEUE-001/002）",
                 )
                 self.worker_ref = worker.worker_ref
                 self._token = plaintext
             elif self._token:
                 queue.authenticate_worker(db, worker.worker_ref, self._token)
+                # 每次启动重新自检一遍：工具装了/卸了都要反映到调度依据上
+                queue.set_worker_capabilities(db, worker, payload=detect_local_capabilities())
         finally:
             db.close()
 
@@ -149,23 +237,18 @@ class LocalWorkerRuntime:
             db.close()
 
     def _sweep_loop(self) -> None:
+        """只负责心跳。
+
+        租约巡检原本挂在这里，导致 `LOCAL_WORKER_ENABLED=false`（纯控制面 + 外部 Worker）
+        时没有任何进程扫过期租约——外部 Worker 掉线后条目会永久停在 RUNNING。
+        TASK-QUEUE-002 起巡检移到进程级 `start_queue_sweeper()`，与本机 Worker 解耦。
+        """
         last_beat = 0.0
         while not self._stop.is_set():
             now = time.monotonic()
             if now - last_beat >= HEARTBEAT_INTERVAL_SECONDS:
                 self.heartbeat()
                 last_beat = now
-            db = SessionLocal()
-            try:
-                result = queue.release_expired(db)
-                if result["requeued"] or result["dead_lettered"]:
-                    logger.warning(
-                        "queue lease sweep: requeued=%s dead_lettered=%s", result["requeued"], result["dead_lettered"]
-                    )
-            except Exception as exc:  # noqa: BLE001
-                logger.warning("queue lease sweep failed: %s: %s", exc.__class__.__name__, exc)
-            finally:
-                db.close()
             self._stop.wait(SWEEP_INTERVAL_SECONDS)
 
     # --- 领取与执行 ---
@@ -195,6 +278,7 @@ class LocalWorkerRuntime:
             lease_token = job.lease_token
             job_ref = job.job_ref
             job_pk = job.id
+            job_generation = int(job.generation or 1)
             task_pk = job.task_id
             timeout_seconds = job.timeout_seconds or queue.DEFAULT_TIMEOUT_SECONDS
             task = db.get(TestTasks, task_pk)
@@ -218,7 +302,7 @@ class LocalWorkerRuntime:
             self._running += 1
         started = time.monotonic()
         try:
-            self._execute(job_pk, job_ref, lease_token, task_pk, timeout_seconds)
+            self._execute(job_pk, job_ref, lease_token, job_generation, task_pk, timeout_seconds)
         finally:
             with self._running_lock:
                 self._running -= 1
@@ -230,6 +314,7 @@ class LocalWorkerRuntime:
         job_pk: str,
         job_ref: str,
         lease_token: str,
+        generation: int,
         task_pk: str,
         timeout_seconds: int,
     ) -> None:
@@ -240,7 +325,7 @@ class LocalWorkerRuntime:
             job = db.get(TaskQueue, job_pk)
             if job is None:
                 return
-            queue.start_job(db, job, lease_token=lease_token)
+            queue.start_job(db, job, lease_token=lease_token, generation=generation)
             lease_seconds = int(job.lease_seconds or queue.DEFAULT_LEASE_SECONDS)
             renewal = threading.Thread(
                 target=self._renew_loop,
@@ -312,7 +397,15 @@ class LocalWorkerRuntime:
                 # 结果已产生但用户在跑的过程中要求取消：如实记 CANCELLED，不谎称结果无效
                 outcome = "CANCELLED"
                 error = "执行期间收到取消请求（结果已产生，无法回滚）"
-            queue.finish_job(db, job, lease_token=lease_token, status=outcome, error=error, execution_id=execution_id)
+            queue.finish_job(
+                db,
+                job,
+                lease_token=lease_token,
+                generation=generation,
+                status=outcome,
+                error=error,
+                execution_id=execution_id,
+            )
         except queue.InvalidLease as exc:
             logger.warning("job %s lease lost before start: %s", job_ref, exc)
         except queue.QueueError as exc:
@@ -377,6 +470,102 @@ def local_worker_status() -> Dict[str, Any]:
         "concurrency": runtime.concurrency,
         "threads_alive": sum(1 for t in runtime._threads if t.is_alive()),
         "last_error": runtime.last_error,
+    }
+
+
+class QueueSweeper:
+    """进程级租约巡检（TASK-QUEUE-002）。
+
+    为什么不放在 LocalWorkerRuntime 里：`LOCAL_WORKER_ENABLED=false` 时进程内没有 Worker，
+    但控制面仍然必须把"外部 Worker 掉线导致的过期租约"重排——否则条目会永久停在
+    RUNNING 再也不会被任何人接走。所以巡检是控制面的职责，与本机 Worker 无关。
+
+    只做 `queue.release_expired`（重排 / 退避 / 死信），不领取、不执行任何工具。
+    """
+
+    def __init__(self, *, interval: int = SWEEP_INTERVAL_SECONDS) -> None:
+        self.interval = max(1, int(interval))
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self.last_result: Dict[str, int] = {"requeued": 0, "dead_lettered": 0}
+        self.last_error: Optional[str] = None
+        self.sweeps = 0
+        self.last_swept_at: Optional[datetime] = None
+
+    @property
+    def started(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def start(self) -> None:
+        if self.started:
+            return
+        self._thread = threading.Thread(target=self._loop, name="queue-lease-sweeper", daemon=True)
+        self._thread.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop.set()
+        thread = self._thread
+        if thread is not None:
+            thread.join(timeout=timeout)
+        self._thread = None
+
+    def sweep_once(self) -> Dict[str, int]:
+        db = SessionLocal()
+        try:
+            result = queue.release_expired(db)
+            self.last_result = result
+            self.last_error = None
+            self.sweeps += 1
+            self.last_swept_at = utcnow()
+            if result["requeued"] or result["dead_lettered"]:
+                logger.warning(
+                    "queue lease sweep: requeued=%s dead_lettered=%s", result["requeued"], result["dead_lettered"]
+                )
+            return result
+        except Exception as exc:  # noqa: BLE001 - 巡检失败不杀线程，但必须可见
+            self.last_error = f"{exc.__class__.__name__}: {exc}"
+            logger.warning("queue lease sweep failed: %s", self.last_error)
+            return {"requeued": 0, "dead_lettered": 0}
+        finally:
+            db.close()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            self.sweep_once()
+            self._stop.wait(self.interval)
+
+
+def start_queue_sweeper(*, interval: int = SWEEP_INTERVAL_SECONDS) -> QueueSweeper:
+    """启动进程级租约巡检（幂等）。"""
+    global _sweeper
+    with _lock:
+        if _sweeper is not None and _sweeper.started:
+            return _sweeper
+        sweeper = QueueSweeper(interval=interval)
+        sweeper.start()
+        _sweeper = sweeper
+        return sweeper
+
+
+def stop_queue_sweeper() -> None:
+    global _sweeper
+    with _lock:
+        if _sweeper is not None:
+            _sweeper.stop()
+            _sweeper = None
+
+
+def queue_sweeper_status() -> Dict[str, Any]:
+    sweeper = _sweeper
+    if sweeper is None or not sweeper.started:
+        return {"started": False, "interval_seconds": 0, "sweeps": 0, "last_swept_at": None}
+    return {
+        "started": True,
+        "interval_seconds": sweeper.interval,
+        "sweeps": sweeper.sweeps,
+        "last_swept_at": sweeper.last_swept_at.isoformat() if sweeper.last_swept_at else None,
+        "last_result": dict(sweeper.last_result),
+        "last_error": sweeper.last_error,
     }
 
 

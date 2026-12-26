@@ -31,6 +31,7 @@ from backend.db.models import (
     TestTasks,
     Users,
 )
+from backend.db.migrate import head_revision
 from backend.core.security import hash_password
 from backend.tests import factories
 
@@ -592,7 +593,7 @@ def test_member_assignment_is_audited(client, world, db):
 
 def _alembic_config(url: str):
     """复用项目真实迁移入口的配置构造（UTF-8 读取 alembic.ini）。"""
-    from backend.db.migrate import build_alembic_config
+    from backend.db.migrate import build_alembic_config, head_revision
 
     return build_alembic_config(url)
 
@@ -637,7 +638,7 @@ def test_migration_downgrade_and_replay(tmp_path, world, db):
         assert counts["permissions"] == 51, counts  # 0028 发现项 2 码 + 0030 执行节点 2 码（TASK-NODE-001）
         assert counts["role_permissions"] == 105, counts  # 51 全量(superadmin) + red/blue/observer 各 +node.read
         revision = conn.execute(text("SELECT version_num FROM alembic_version")).scalar()
-        assert revision == "0031_task_queue_workers"
+        assert revision == head_revision()
         # 旧用户数据与项目成员关系在回滚→重放后仍然只有一份
         assert conn.execute(text("SELECT count(*) FROM project_memberships")).scalar() == 0
     engine.dispose()

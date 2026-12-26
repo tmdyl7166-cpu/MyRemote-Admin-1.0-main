@@ -1,7 +1,7 @@
 # 数据库结构与迁移说明（DATABASE_SCHEMA）
 
 > 生成方式：对**当前真实库** `test_database.db` 执行 `PRAGMA table_info` / `PRAGMA foreign_key_list` + 读取 `backend/db/models.py` 的 ORM 元数据，逐表导出（**不是**从旧文档抄写，脚本为 `scripts/audit/gen_database_schema_doc.py`）。
-> 生成时点：2026-12-25 23:57 · 迁移 head：`0031_task_queue_workers` · 库中实际表：**56 张**
+> 生成时点：2026-12-26 12:25 · 迁移 head：`0034_workflow_engine` · 库中实际表：**64 张**
 > 上一版本文档停留在 `0019` / 38 张表，已整体重写；数字一律以本页实测为准。
 
 ---
@@ -10,9 +10,9 @@
 
 | 项 | 实测值 |
 |---|---|
-| Alembic 版本 | 31 个：`0001_baseline_core` … `0031_task_queue_workers` |
-| 库中实际表 | **56 张**（含 `alembic_version`） |
-| ORM 模型表 | **54 张**（`backend/db/models.py`） |
+| Alembic 版本 | 34 个：`0001_baseline_core` … `0034_workflow_engine` |
+| 库中实际表 | **64 张**（含 `alembic_version`） |
+| ORM 模型表 | **62 张**（`backend/db/models.py`） |
 | 只有表没有模型 | network_evidence |
 | 只有模型没有表 | 无 |
 | 种子/现库行数 | roles 4、permissions 51、role_permissions 105、user_roles 2、project_memberships 0 |
@@ -21,7 +21,7 @@
 
 ---
 
-## 2. 表清单与列（56 张，方括号内为真实行数）
+## 2. 表清单与列（64 张，方括号内为真实行数）
 
 ### 2.1 身份与权限（0024 本轮新增两张关系表）
 
@@ -277,7 +277,7 @@
 
 唯一索引：`sqlite_autoindex_test_tools_3`、`sqlite_autoindex_test_tools_2`、`sqlite_autoindex_test_tools_1`
 
-**`attack_tools`** [34]
+**`attack_tools`** [38]
 
 | # | 列 | 类型 | 非空 | 默认 | 主键 |
 |---|---|---|---|---|---|
@@ -299,6 +299,22 @@
 | 15 | `doc_source` | VARCHAR |  |  |  |
 | 16 | `created_at` | DATETIME | 是 |  |  |
 | 17 | `updated_at` | DATETIME |  |  |  |
+| 18 | `lifecycle_state` | VARCHAR(24) | 是 | 'REGISTERED' |  |
+| 19 | `state_changed_at` | DATETIME |  |  |  |
+| 20 | `state_changed_by` | VARCHAR(120) |  |  |  |
+| 21 | `enabled` | BOOLEAN |  |  |  |
+| 22 | `installed_version` | VARCHAR(120) |  |  |  |
+| 23 | `install_method` | VARCHAR(32) |  |  |  |
+| 24 | `platforms` | JSON |  |  |  |
+| 25 | `dependencies` | JSON |  |  |  |
+| 26 | `input_schema` | JSON |  |  |  |
+| 27 | `output_schema` | JSON |  |  |  |
+| 28 | `timeout_seconds` | INTEGER |  |  |  |
+| 29 | `resource_budget` | JSON |  |  |  |
+| 30 | `required_capabilities` | JSON |  |  |  |
+| 31 | `health_check_method` | VARCHAR(40) |  |  |  |
+| 32 | `artifact_hash` | VARCHAR(128) |  |  |  |
+| 33 | `last_error` | TEXT |  |  |  |
 
 唯一索引：`sqlite_autoindex_attack_tools_1`
 
@@ -1140,15 +1156,31 @@
 
 **`findings`** [0] 列：id、finding_id、project_id、environment_id、target_id、task_id、execution_id、tool_key、tool_version、fingerprint、kind、title、severity、status、subject、detail、recommendation、occurrences、first_seen_at、last_seen_at、resolved_at、verified_at、assignee_id、resolution_note、ignored_reason、evidence_ids、source、created_at、updated_at
 
-**`task_queue`** [0] 列：id、job_ref、task_id、campaign_id、requested_by、status、priority、attempt、max_attempts、available_at、lease_token、lease_expires_at、worker_pk、execution_id、cancel_requested、timeout_seconds、lease_seconds、last_error、started_at、finished_at、created_at、updated_at
+**`task_queue`** [0] 列：id、job_ref、task_id、campaign_id、requested_by、status、priority、attempt、max_attempts、available_at、lease_token、lease_expires_at、worker_pk、execution_id、cancel_requested、timeout_seconds、lease_seconds、last_error、started_at、finished_at、created_at、updated_at、generation、requirements
+
+**`tool_execution_runs`** [0] 列：id、run_ref、tool_pk、tool_key、tool_version、project_id、environment_id、target_id、status、state_at_start、params、command、exit_code、raw_stdout、raw_stderr、result、artifacts、error、worker_ref、requested_by、started_at、finished_at、duration_ms、created_at
 
 **`tool_health_checks`** [0] 列：id、check_ref、tool_key、tool_source、check_type、installation_status、version、path、probe_command、adapter_status、compatible、ready、blocked_at、detail、changes、duration_ms、actor_id、actor_name、created_at
 
+**`tool_state_events`** [0] 列：id、event_ref、tool_pk、from_state、to_state、action、result、actor_id、actor_name、reason、error、detail、created_at
+
 **`worker_events`** [0] 列：id、worker_pk、event_id、event_type、actor_id、actor_name、detail、created_at
 
-**`workers`** [0] 列：id、worker_ref、name、host、process_id、version、node_pk、configured_status、status、capability_tags、max_concurrency、running_tasks、started_at、last_heartbeat_at、token_hash、token_hint、token_rotated_at、notes、created_by、created_at、updated_at
+**`workers`** [0] 列：id、worker_ref、name、host、process_id、version、node_pk、configured_status、status、capability_tags、max_concurrency、running_tasks、started_at、last_heartbeat_at、token_hash、token_hint、token_rotated_at、notes、created_by、created_at、updated_at、os_name、arch、cpu_cores、memory_mb、declared_tools、runtime_versions、network_caps、environments
 
-- 实测：库中 56 张表、ORM 54 张表；只有表无模型：network_evidence；只有模型无表：无。
+**`workflow_approvals`** [0] 列：id、approval_ref、run_id、node_run_id、node_key、status、title、instruction、requested_by、decided_by、decision_reason、requested_at、decided_at、created_at
+
+**`workflow_definitions`** [0] 列：id、workflow_ref、project_id、name、description、status、current_version、enabled、created_by、created_at、updated_at
+
+**`workflow_events`** [0] 列：id、event_ref、run_id、node_run_ref、event_type、from_status、to_status、actor_id、actor_name、detail、created_at
+
+**`workflow_node_runs`** [0] 列：id、node_run_ref、run_id、node_key、node_type、title、status、attempt、depends_on、on_failure、tool_key、params、requires_approval、tool_run_ref、approval_ref、result、error、started_at、finished_at、duration_ms、created_at
+
+**`workflow_runs`** [0] 列：id、run_ref、definition_id、workflow_ref、version_id、version_no、project_id、environment_id、status、idempotency_key、idempotent_replay、input、output、node_total、node_succeeded、node_failed、node_skipped、error、triggered_by、started_at、finished_at、duration_ms、created_at
+
+**`workflow_versions`** [0] 列：id、definition_id、version、status、graph、content_hash、node_count、frozen_at、frozen_by、created_by、created_at
+
+- 实测：库中 64 张表、ORM 62 张表；只有表无模型：network_evidence；只有模型无表：无。
 - `network_evidence` 是历史「有表无模型」的死表（0019 之前遗留），本轮未接管、未删除，也不对外提供接口。
 - 0024 之前 `roles` / `permissions` / `user_roles` 三表为空且**没有角色→权限关联**，RBAC 名存实亡；0024 建 `role_permissions` 并把 `rbac_catalog` 的 4 角色 / 44 权限码 / 88 条关联幂等写入。
 - `project_memberships` 目前 0 行：没有任何用户的项目角色被自动分配（迁移只把 `is_superuser=1` 映射为全局 `superadmin`）。

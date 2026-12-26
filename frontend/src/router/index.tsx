@@ -52,6 +52,7 @@ const RangeEvidencePage = lazy(() => import('../pages/RangeEvidencePage'))
 const RangeReportsPage = lazy(() => import('../pages/RangeReportsPage'))
 const RangeNodesPage = lazy(() => import('../pages/RangeNodesPage'))
 const TaskQueuePage = lazy(() => import('../pages/TaskQueuePage'))
+const RangeWorkflowsPage = lazy(() => import('../pages/RangeWorkflowsPage'))
 const BlueTeamPage = lazy(() => import('../pages/BlueTeamPage'))
 const BlueTeamLogsPage = lazy(() => import('../pages/BlueTeamLogsPage'))
 const BlueTeamCorrelationPage = lazy(() => import('../pages/BlueTeamCorrelationPage'))
@@ -160,6 +161,7 @@ export default function AppRoutes() {
           <Route path="range/reports" element={<RangeReportsPage />} />
           <Route path="range/nodes" element={<RangeNodesPage />} />
           <Route path="range/queue" element={<TaskQueuePage />} />
+          <Route path="range/workflows" element={<RangeWorkflowsPage />} />
           {/* 03 蓝方防御工作台 */}
           <Route path="blueteam" element={<BlueTeamPage />} />
           <Route path="blueteam/logs" element={<BlueTeamLogsPage />} />

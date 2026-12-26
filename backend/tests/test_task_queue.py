@@ -25,13 +25,13 @@ from alembic import command
 from sqlalchemy import select
 
 from backend.core.security import hash_password
-from backend.db.migrate import build_alembic_config, run_migrations
+from backend.db.migrate import build_alembic_config, head_revision, run_migrations
 from backend.db.models import TaskQueue, TestTasks, Users, WorkerEvents, Workers
 from backend.services import task_queue as queue
 from backend.services import worker_runtime
 from backend.tests import factories
 
-HEAD = "0031_task_queue_workers"
+HEAD = "0031_task_queue_workers"  # 0031 自身产物；升级目标用 head_revision() 动态取，避免 0032 之后误判
 PREVIOUS = "0030_execution_nodes"
 
 
@@ -85,6 +85,11 @@ def _isolate_queue(db):
         job.status = "CANCELLED"
         job.last_error = "pytest isolation"
         db.add(job)
+        # 与真实取消保持一致：任务也要从 QUEUED/RUNNING 收敛，否则会被下一个用例的启动收敛当成孤儿
+        task = db.get(TestTasks, job.task_id)
+        if task is not None and task.status in ("QUEUED", "RUNNING"):
+            task.status = "CANCELLED"
+            db.add(task)
     db.commit()
     yield
 
@@ -97,7 +102,8 @@ def _isolate_queue(db):
 def test_migration_0031_roundtrip_on_isolated_database(tmp_path):
     db_path = tmp_path / "queue0031.db"
     url = f"sqlite:///{db_path}"
-    assert run_migrations(url, backup=False) == HEAD
+    # 升到代码 head（0032 起 head 会继续前移）；本用例的自有断言只针对 0031 的产物
+    assert run_migrations(url, backup=False) == head_revision(url)
 
     con = sqlite3.connect(db_path)
     try:
@@ -179,7 +185,8 @@ def test_migration_0031_roundtrip_on_isolated_database(tmp_path):
     finally:
         con.close()
 
-    assert run_migrations(url, backup=False) == HEAD
+    # 升到代码 head（0032 起 head 会继续前移）；本用例的自有断言只针对 0031 的产物
+    assert run_migrations(url, backup=False) == head_revision(url)
 
 
 # ---------------------------------------------------------------------------

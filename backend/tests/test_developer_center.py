@@ -49,7 +49,20 @@ def test_startup_snapshot_registers_method_level_endpoints(client, db):
     # + /jobs/{ref}/retry(POST)）+ Worker 8 条（/workers(GET,POST) + /workers/summary(GET)
     # + /workers/{ref}(GET) + /workers/{ref}/events(GET) + /workers/{ref}/heartbeat(POST)
     # + /workers/{ref}/status(POST) + /workers/{ref}/rotate-token(POST)）= 200 + 13 = 213
-    assert total == 213, f"expected 213 method-level endpoints, got {total}"
+    # 0032（TASK-QUEUE-002）新增 4 条 Worker 执行协议端点：/workers/{ref}/capabilities(POST)
+    # + /workers/{ref}/jobs/claim(POST) + /workers/{ref}/jobs/{job_ref}/start(POST)
+    # + /workers/{ref}/jobs/{job_ref}/finish(POST) = 213 + 4 = 217
+    # 0033（TASK-TOOL-001）新增 6 条工具状态机/执行端点：/tools/state-machine(GET)
+    # + /tools/runs(GET) + /tools/runs/{run_ref}(GET) + /tools/{tool_key}/state(GET,POST)
+    # + /tools/{tool_key}/runs(POST) = 217 + 6 = 223
+    # 0034（TASK-WORKFLOW-001）新增 13 条工作流端点：
+    # /workflows(GET,POST) + /workflows/node-types(GET) + /workflows/runs(GET)
+    # + /workflows/runs/{run_ref}(GET) + /workflows/runs/{run_ref}/approvals/{approval_ref}(POST)
+    # + /workflows/{workflow_ref}(GET,PATCH) + /workflows/{workflow_ref}/versions(POST)
+    # + /workflows/{workflow_ref}/versions/{version_no}(GET)
+    # + /workflows/{workflow_ref}/versions/{version_no}/freeze(POST)
+    # + /workflows/{workflow_ref}/publish(POST) + /workflows/{workflow_ref}/runs(POST) = 223 + 13 = 236
+    assert total == 236, f"expected 236 method-level endpoints, got {total}"
 
     identities = [row.endpoint_identity for row in db.query(ApiEndpoints).all()]
     assert len(identities) == len(set(identities)), "endpoint_identity 必须唯一"

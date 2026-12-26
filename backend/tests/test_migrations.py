@@ -14,7 +14,7 @@ from backend.db.migrate import (
     verify_database_revision,
 )
 
-HEAD = "0031_task_queue_workers"
+HEAD = head_revision()  # 动态取脚本目录 head，避免每加一版迁移就误判
 
 EXPECTED_TABLES = {
     "users", "roles", "permissions", "user_roles",

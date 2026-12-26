@@ -1,7 +1,7 @@
 {
-  "openapi_paths": 179,
-  "operation_count": 213,
-  "route_count": 213,
+  "openapi_paths": 199,
+  "operation_count": 236,
+  "route_count": 236,
   "routes": [
     {
       "path": "/api/v1/admin/dashboard",
@@ -2222,6 +2222,72 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/tools/runs",
+      "method": "GET",
+      "name": "List Tool Runs",
+      "operation_id": "list_tool_runs_api_v1_tools_runs_get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/runs/{run_ref}",
+      "method": "GET",
+      "name": "Get Tool Run",
+      "operation_id": "get_tool_run_api_v1_tools_runs__run_ref__get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/state-machine",
+      "method": "GET",
+      "name": "Tool State Machine",
+      "operation_id": "tool_state_machine_api_v1_tools_state_machine_get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/{tool_key}/runs",
+      "method": "POST",
+      "name": "Create Tool Run",
+      "operation_id": "create_tool_run_api_v1_tools__tool_key__runs_post",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/{tool_key}/state",
+      "method": "GET",
+      "name": "Get Tool State",
+      "operation_id": "get_tool_state_api_v1_tools__tool_key__state_get",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/tools/{tool_key}/state",
+      "method": "POST",
+      "name": "Post Tool State",
+      "operation_id": "post_tool_state_api_v1_tools__tool_key__state_post",
+      "tags": [
+        "tools"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/tools/{tool_ref}",
       "method": "GET",
       "name": "Get Tool",
@@ -2288,6 +2354,17 @@
       "deprecated": false
     },
     {
+      "path": "/api/v1/workers/{worker_ref}/capabilities",
+      "method": "POST",
+      "name": "Report Worker Capabilities",
+      "operation_id": "report_worker_capabilities_api_v1_workers__worker_ref__capabilities_post",
+      "tags": [
+        "workers"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
       "path": "/api/v1/workers/{worker_ref}/events",
       "method": "GET",
       "name": "Worker Events",
@@ -2303,6 +2380,39 @@
       "method": "POST",
       "name": "Worker Heartbeat",
       "operation_id": "worker_heartbeat_api_v1_workers__worker_ref__heartbeat_post",
+      "tags": [
+        "workers"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/jobs/claim",
+      "method": "POST",
+      "name": "Worker Claim Job",
+      "operation_id": "worker_claim_job_api_v1_workers__worker_ref__jobs_claim_post",
+      "tags": [
+        "workers"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/jobs/{job_ref}/finish",
+      "method": "POST",
+      "name": "Worker Finish Job",
+      "operation_id": "worker_finish_job_api_v1_workers__worker_ref__jobs__job_ref__finish_post",
+      "tags": [
+        "workers"
+      ],
+      "security": false,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workers/{worker_ref}/jobs/{job_ref}/start",
+      "method": "POST",
+      "name": "Worker Start Job",
+      "operation_id": "worker_start_job_api_v1_workers__worker_ref__jobs__job_ref__start_post",
       "tags": [
         "workers"
       ],
@@ -2327,6 +2437,149 @@
       "operation_id": "update_worker_status_api_v1_workers__worker_ref__status_post",
       "tags": [
         "workers"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows",
+      "method": "GET",
+      "name": "List Workflows",
+      "operation_id": "list_workflows_api_v1_workflows_get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows",
+      "method": "POST",
+      "name": "Create Workflow",
+      "operation_id": "create_workflow_api_v1_workflows_post",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/node-types",
+      "method": "GET",
+      "name": "Node Types",
+      "operation_id": "node_types_api_v1_workflows_node_types_get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/runs",
+      "method": "GET",
+      "name": "List Runs",
+      "operation_id": "list_runs_api_v1_workflows_runs_get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/runs/{run_ref}",
+      "method": "GET",
+      "name": "Get Run",
+      "operation_id": "get_run_api_v1_workflows_runs__run_ref__get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/runs/{run_ref}/approvals/{approval_ref}",
+      "method": "POST",
+      "name": "Decide Approval",
+      "operation_id": "decide_approval_api_v1_workflows_runs__run_ref__approvals__approval_ref__post",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}",
+      "method": "GET",
+      "name": "Get Workflow",
+      "operation_id": "get_workflow_api_v1_workflows__workflow_ref__get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}",
+      "method": "PATCH",
+      "name": "Update Workflow",
+      "operation_id": "update_workflow_api_v1_workflows__workflow_ref__patch",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}/publish",
+      "method": "POST",
+      "name": "Publish Workflow",
+      "operation_id": "publish_workflow_api_v1_workflows__workflow_ref__publish_post",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}/runs",
+      "method": "POST",
+      "name": "Create Run",
+      "operation_id": "create_run_api_v1_workflows__workflow_ref__runs_post",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}/versions",
+      "method": "POST",
+      "name": "Create Version",
+      "operation_id": "create_version_api_v1_workflows__workflow_ref__versions_post",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}/versions/{version_no}",
+      "method": "GET",
+      "name": "Get Version",
+      "operation_id": "get_version_api_v1_workflows__workflow_ref__versions__version_no__get",
+      "tags": [
+        "workflows"
+      ],
+      "security": true,
+      "deprecated": false
+    },
+    {
+      "path": "/api/v1/workflows/{workflow_ref}/versions/{version_no}/freeze",
+      "method": "POST",
+      "name": "Freeze Version",
+      "operation_id": "freeze_version_api_v1_workflows__workflow_ref__versions__version_no__freeze_post",
+      "tags": [
+        "workflows"
       ],
       "security": true,
       "deprecated": false
@@ -2364,7 +2617,7 @@
     },
     {
       "name": "attack_tools",
-      "rows": 34
+      "rows": 38
     },
     {
       "name": "audit_log",
@@ -2543,12 +2796,20 @@
       "rows": 3
     },
     {
+      "name": "tool_execution_runs",
+      "rows": 0
+    },
+    {
       "name": "tool_health_checks",
       "rows": 0
     },
     {
       "name": "tool_imports",
       "rows": 1
+    },
+    {
+      "name": "tool_state_events",
+      "rows": 0
     },
     {
       "name": "user_roles",
@@ -2565,9 +2826,33 @@
     {
       "name": "workers",
       "rows": 0
+    },
+    {
+      "name": "workflow_approvals",
+      "rows": 0
+    },
+    {
+      "name": "workflow_definitions",
+      "rows": 0
+    },
+    {
+      "name": "workflow_events",
+      "rows": 0
+    },
+    {
+      "name": "workflow_node_runs",
+      "rows": 0
+    },
+    {
+      "name": "workflow_runs",
+      "rows": 0
+    },
+    {
+      "name": "workflow_versions",
+      "rows": 0
     }
   ],
-  "table_count": 56,
+  "table_count": 64,
   "service_funcs": {
     "admin": [
       {
@@ -3498,6 +3783,100 @@
         "func": "updateTool",
         "path": "/tools/${encodeURIComponent(toolRef)}",
         "method": "PUT"
+      }
+    ],
+    "toolState": [
+      {
+        "func": "getStateMachine",
+        "path": "/tools/state-machine",
+        "method": "GET"
+      },
+      {
+        "func": "getToolState",
+        "path": "/tools/${encodeURIComponent(toolKey)}/state",
+        "method": "GET"
+      },
+      {
+        "func": "postToolState",
+        "path": "/tools/${encodeURIComponent(toolKey)}/state",
+        "method": "POST"
+      },
+      {
+        "func": "listToolRuns",
+        "path": "/tools/runs${text",
+        "method": "GET"
+      },
+      {
+        "func": "getToolRun",
+        "path": "/tools/runs/${encodeURIComponent(runRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "createToolRun",
+        "path": "/tools/${encodeURIComponent(toolKey)}/runs",
+        "method": "POST"
+      }
+    ],
+    "workflowEngine": [
+      {
+        "func": "getNodeTypes",
+        "path": "/workflows/node-types",
+        "method": "GET"
+      },
+      {
+        "func": "listWorkflows",
+        "path": "/workflows${text",
+        "method": "GET"
+      },
+      {
+        "func": "createWorkflow",
+        "path": "/workflows",
+        "method": "POST"
+      },
+      {
+        "func": "getWorkflow",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "updateWorkflow",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}",
+        "method": "PATCH"
+      },
+      {
+        "func": "createVersion",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/versions",
+        "method": "POST"
+      },
+      {
+        "func": "freezeVersion",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/versions/${versionNo}/freeze",
+        "method": "POST"
+      },
+      {
+        "func": "publishWorkflow",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/publish${text",
+        "method": "POST"
+      },
+      {
+        "func": "listWorkflowRuns",
+        "path": "/workflows/runs${text",
+        "method": "GET"
+      },
+      {
+        "func": "getWorkflowRun",
+        "path": "/workflows/runs/${encodeURIComponent(runRef)}",
+        "method": "GET"
+      },
+      {
+        "func": "startWorkflowRun",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/runs",
+        "method": "POST"
+      },
+      {
+        "func": "decideWorkflowApproval",
+        "path": "/workflows/runs/${encodeURIComponent(runRef)}/approvals/${encodeURIComponent(approvalRef)}",
+        "method": "POST"
       }
     ]
   },
@@ -4554,6 +4933,80 @@
         "service": "capabilities"
       }
     ],
+    "RangeWorkflowsPage": [
+      {
+        "func": "listProjects",
+        "path": "/projects${query}",
+        "method": "GET",
+        "service": "projects"
+      },
+      {
+        "func": "listEnvironments",
+        "path": "/environments${buildQuery({",
+        "method": "GET",
+        "service": "environments"
+      },
+      {
+        "func": "createWorkflow",
+        "path": "/workflows",
+        "method": "POST",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "decideWorkflowApproval",
+        "path": "/workflows/runs/${encodeURIComponent(runRef)}/approvals/${encodeURIComponent(approvalRef)}",
+        "method": "POST",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "freezeVersion",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/versions/${versionNo}/freeze",
+        "method": "POST",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "getNodeTypes",
+        "path": "/workflows/node-types",
+        "method": "GET",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "getWorkflow",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}",
+        "method": "GET",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "getWorkflowRun",
+        "path": "/workflows/runs/${encodeURIComponent(runRef)}",
+        "method": "GET",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "listWorkflowRuns",
+        "path": "/workflows/runs${text",
+        "method": "GET",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "listWorkflows",
+        "path": "/workflows${text",
+        "method": "GET",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "publishWorkflow",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/publish${text",
+        "method": "POST",
+        "service": "workflowEngine"
+      },
+      {
+        "func": "startWorkflowRun",
+        "path": "/workflows/${encodeURIComponent(workflowRef)}/runs",
+        "method": "POST",
+        "service": "workflowEngine"
+      }
+    ],
     "RedteamActivityLedgerPage": [
       {
         "func": "getActivityLedger",
@@ -4988,6 +5441,36 @@
         "path": "/tools/health-checks",
         "method": "POST",
         "service": "toolLifecycle"
+      },
+      {
+        "func": "createToolRun",
+        "path": "/tools/${encodeURIComponent(toolKey)}/runs",
+        "method": "POST",
+        "service": "toolState"
+      },
+      {
+        "func": "getToolRun",
+        "path": "/tools/runs/${encodeURIComponent(runRef)}",
+        "method": "GET",
+        "service": "toolState"
+      },
+      {
+        "func": "getToolState",
+        "path": "/tools/${encodeURIComponent(toolKey)}/state",
+        "method": "GET",
+        "service": "toolState"
+      },
+      {
+        "func": "listToolRuns",
+        "path": "/tools/runs${text",
+        "method": "GET",
+        "service": "toolState"
+      },
+      {
+        "func": "postToolState",
+        "path": "/tools/${encodeURIComponent(toolKey)}/state",
+        "method": "POST",
+        "service": "toolState"
       }
     ],
     "ToolRegistryPage": [

@@ -26,7 +26,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.engine import make_url
 
 from backend.core.security import hash_password
-from backend.db.migrate import build_alembic_config, current_revision, run_migrations
+from backend.db.migrate import build_alembic_config, current_revision, run_migrations, head_revision
 from backend.db.models import (
     EvidenceRecords,
     Permissions,
@@ -597,7 +597,7 @@ def test_migration_0026_roundtrip_on_isolated_database(tmp_path):
     url = f"sqlite:///{db_path}"
     revision = run_migrations(url, backup=False)
     # 迁移链 head：0026 之后新增 0027（TOOL-001 工具台账种子，不建表），head 随迁移前进
-    assert revision == "0031_task_queue_workers"
+    assert revision == head_revision()
 
     engine_url = make_url(url)
     import sqlite3
@@ -636,7 +636,7 @@ def test_migration_0026_roundtrip_on_isolated_database(tmp_path):
     finally:
         con.close()
 
-    assert run_migrations(url, backup=False) == "0031_task_queue_workers"
+    assert run_migrations(url, backup=False) == head_revision()
     con = sqlite3.connect(engine_url.database)
     try:
         assert con.execute("SELECT COUNT(*) FROM project_profiles").fetchone()[0] == 0

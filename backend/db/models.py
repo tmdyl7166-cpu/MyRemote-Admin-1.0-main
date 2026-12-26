@@ -576,8 +576,91 @@ class AttackTools(Base):
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(DateTime, nullable=True)
 
+    # --- TASK-TOOL-001 / 0033：15 态生命周期与元数据 -------------------------------
+    # 状态只能由 `services/tool_state.py` 的状态机推进（前端只能提交 action）。
+    lifecycle_state = Column(String(24), default="REGISTERED", nullable=False, index=True)
+    state_changed_at = Column(DateTime, nullable=True)
+    state_changed_by = Column(String(120), nullable=True)
+    enabled = Column(Boolean, default=True, nullable=False)  # 人工闸门，独立于 lifecycle_state
+    installed_version = Column(String(120), nullable=True)
+    install_method = Column(String(32), nullable=True)  # binary / package_manager / container / service / builtin
+    platforms = Column(JSON, nullable=True)  # ["windows","linux"]
+    dependencies = Column(JSON, nullable=True)  # [{"name","kind","required"}]
+    input_schema = Column(JSON, nullable=True)  # JSON Schema
+    output_schema = Column(JSON, nullable=True)  # JSON Schema
+    timeout_seconds = Column(Integer, nullable=True)
+    resource_budget = Column(JSON, nullable=True)  # {"max_output_bytes","max_requests","max_seconds"}
+    required_capabilities = Column(JSON, nullable=True)  # ["http","dns","tls","nmap","zap","host_audit"]
+    health_check_method = Column(String(40), nullable=True)  # path_probe / http_probe / service_probe / builtin
+    artifact_hash = Column(String(128), nullable=True)  # 安装产物校验哈希（无产物时为空，不编造）
+    last_error = Column(Text, nullable=True)
+
     def __repr__(self):
-        return f"<AttackTool {self.tool_key}:{self.status}>"
+        return f"<AttackTool {self.tool_key}:{self.lifecycle_state}>"
+
+
+class ToolStateEvents(Base):
+    """工具状态迁移账本（只追加；TASK-TOOL-001 / 0033）。
+
+    每次状态推进都留一行：谁（actor）、什么动作、从哪到哪、结果、错误原文。
+    前端不能直接改 `attack_tools.lifecycle_state`，只能提交动作，由服务端判定合法性。
+    """
+
+    __tablename__ = "tool_state_events"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    event_ref = Column(String(40), unique=True, nullable=False, index=True)
+    tool_pk = Column(String, ForeignKey("attack_tools.id", ondelete="CASCADE"), nullable=False, index=True)
+    from_state = Column(String(24), nullable=True)
+    to_state = Column(String(24), nullable=False)
+    action = Column(String(40), nullable=False)
+    result = Column(String(16), nullable=False, default="ok")  # ok / rejected / failed
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(120), nullable=True)
+    reason = Column(Text, nullable=True)
+    error = Column(Text, nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class ToolExecutionRuns(Base):
+    """工具真实执行记录（只追加；TASK-TOOL-001 / 0033）。
+
+    一行 = 一次通过统一执行引擎发起的工具调用。失败也留行，`error` 记原文。
+    `result` 是 `tool-result/1.0` 标准结构；`artifacts` 记原始输出的 SHA-256 与字节数，
+    用于事后复核「确实跑过、结果没被改过」。
+    """
+
+    __tablename__ = "tool_execution_runs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    run_ref = Column(String(40), unique=True, nullable=False, index=True)
+    tool_pk = Column(String, ForeignKey("attack_tools.id", ondelete="CASCADE"), nullable=False, index=True)
+    tool_key = Column(String(60), nullable=False, index=True)
+    tool_version = Column(String(120), nullable=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    environment_id = Column(
+        String, ForeignKey("test_environments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    target_id = Column(String(64), nullable=True)
+    status = Column(String(20), nullable=False, index=True)  # QUEUED/RUNNING/SUCCEEDED/FAILED/BLOCKED/TIMEOUT
+    state_at_start = Column(String(24), nullable=True)
+    params = Column(JSON, nullable=True)
+    command = Column(JSON, nullable=True)
+    exit_code = Column(Integer, nullable=True)
+    raw_stdout = Column(Text, nullable=True)
+    raw_stderr = Column(Text, nullable=True)
+    result = Column(JSON, nullable=True)
+    artifacts = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+    worker_ref = Column(String(60), nullable=True)
+    requested_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
 
 
 class AnalysisRuns(Base):
@@ -1498,6 +1581,15 @@ class Workers(Base):
     configured_status = Column(String(16), nullable=False, default="offline")
     status = Column(String(16), nullable=False, default="offline", index=True)
     capability_tags = Column(JSON, nullable=True)
+    # 0032 / TASK-QUEUE-002：Worker 自检后上报的能力（不由服务端推断）
+    os_name = Column(String(32), nullable=True)
+    arch = Column(String(32), nullable=True)
+    cpu_cores = Column(Integer, nullable=True)
+    memory_mb = Column(Integer, nullable=True)
+    declared_tools = Column(JSON, nullable=True)
+    runtime_versions = Column(JSON, nullable=True)
+    network_caps = Column(JSON, nullable=True)
+    environments = Column(JSON, nullable=True)
     max_concurrency = Column(Integer, nullable=False, default=2)
     running_tasks = Column(Integer, nullable=False, default=0)
     started_at = Column(DateTime, nullable=True)
@@ -1569,6 +1661,10 @@ class TaskQueue(Base):
     worker_pk = Column(String, ForeignKey("workers.id", ondelete="SET NULL"), nullable=True)
     execution_id = Column(String(32), nullable=True)
     cancel_requested = Column(Boolean, nullable=False, default=False)
+    # 0032 / TASK-QUEUE-002：执行代次（fencing）。每次领取 +1；回写必须带匹配代次
+    generation = Column(Integer, nullable=False, default=1)
+    # 派发要求：{os, arch, tools[], env_types[], min_memory_mb}，空字段 = 不限制
+    requirements = Column(JSON, nullable=True)
     timeout_seconds = Column(Integer, nullable=False, default=1800)
     lease_seconds = Column(Integer, nullable=False, default=300)
     last_error = Column(Text, nullable=True)
@@ -1576,3 +1672,157 @@ class TaskQueue(Base):
     finished_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False)
     updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=False)
+
+
+# --- 工作流引擎（TASK-WORKFLOW-001 / 0034）---
+
+class WorkflowDefinitions(Base):
+    """工作流定义（项目内逻辑视图）：指向 ``current_version`` 的已冻结版本。
+
+    工作流必须挂在项目上；`status` 只表达定义可用性，执行永远基于版本快照。
+    """
+
+    __tablename__ = "workflow_definitions"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    workflow_ref = Column(String(40), unique=True, nullable=False, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = Column(String(120), nullable=False)
+    description = Column(Text, nullable=True)
+    status = Column(String(16), nullable=False, default="DRAFT")  # DRAFT / PUBLISHED / ARCHIVED
+    current_version = Column(Integer, nullable=False, default=0)
+    enabled = Column(Boolean, nullable=False, default=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, default=_utcnow, onupdate=_utcnow, nullable=True)
+
+
+class WorkflowVersions(Base):
+    """不可变版本快照：`graph` + `content_hash`；`FROZEN` 之后拒绝修改。"""
+
+    __tablename__ = "workflow_versions"
+    __table_args__ = (UniqueConstraint("definition_id", "version", name="uq_workflow_version"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    definition_id = Column(
+        String, ForeignKey("workflow_definitions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    version = Column(Integer, nullable=False)
+    status = Column(String(16), nullable=False, default="DRAFT")  # DRAFT / FROZEN
+    graph = Column(JSON, nullable=False)
+    content_hash = Column(String(64), nullable=False, index=True)
+    node_count = Column(Integer, nullable=False, default=0)
+    frozen_at = Column(DateTime, nullable=True)
+    frozen_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class WorkflowRuns(Base):
+    """一次真实执行：绑定冻结版本快照 + 幂等键（同定义内唯一）。"""
+
+    __tablename__ = "workflow_runs"
+    __table_args__ = (
+        UniqueConstraint("definition_id", "idempotency_key", name="uq_workflow_run_idempotency"),
+    )
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    run_ref = Column(String(40), unique=True, nullable=False, index=True)
+    definition_id = Column(
+        String, ForeignKey("workflow_definitions.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    workflow_ref = Column(String(40), nullable=False, index=True)
+    version_id = Column(String, ForeignKey("workflow_versions.id", ondelete="SET NULL"), nullable=True)
+    version_no = Column(Integer, nullable=False, default=0)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    environment_id = Column(
+        String, ForeignKey("test_environments.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status = Column(String(20), nullable=False, index=True)  # QUEUED/RUNNING/WAITING_APPROVAL/SUCCEEDED/PARTIAL/FAILED/BLOCKED
+    idempotency_key = Column(String(120), nullable=True)
+    idempotent_replay = Column(Boolean, nullable=False, default=False)
+    input = Column(JSON, nullable=True)
+    output = Column(JSON, nullable=True)
+    node_total = Column(Integer, nullable=False, default=0)
+    node_succeeded = Column(Integer, nullable=False, default=0)
+    node_failed = Column(Integer, nullable=False, default=0)
+    node_skipped = Column(Integer, nullable=False, default=0)
+    error = Column(Text, nullable=True)
+    triggered_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class WorkflowNodeRuns(Base):
+    """节点执行记录：每个节点一行，工具节点带 `tool_run_ref`，审批节点带 `approval_ref`。"""
+
+    __tablename__ = "workflow_node_runs"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    node_run_ref = Column(String(40), unique=True, nullable=False, index=True)
+    run_id = Column(String, ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_key = Column(String(60), nullable=False)
+    node_type = Column(String(20), nullable=False)  # start / tool / approval / end
+    title = Column(String(160), nullable=True)
+    status = Column(String(20), nullable=False, index=True)
+    attempt = Column(Integer, nullable=False, default=0)
+    depends_on = Column(JSON, nullable=True)
+    on_failure = Column(String(20), nullable=True)
+    tool_key = Column(String(60), nullable=True)
+    params = Column(JSON, nullable=True)
+    requires_approval = Column(Boolean, nullable=False, default=False)
+    tool_run_ref = Column(String(40), nullable=True)
+    approval_ref = Column(String(40), nullable=True)
+    result = Column(JSON, nullable=True)
+    error = Column(Text, nullable=True)
+    started_at = Column(DateTime, nullable=True)
+    finished_at = Column(DateTime, nullable=True)
+    duration_ms = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class WorkflowApprovals(Base):
+    """审批单：PENDING → APPROVED / REJECTED（决定人、原因、时间都留痕）。"""
+
+    __tablename__ = "workflow_approvals"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    approval_ref = Column(String(40), unique=True, nullable=False, index=True)
+    run_id = Column(String, ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_run_id = Column(
+        String, ForeignKey("workflow_node_runs.id", ondelete="SET NULL"), nullable=True
+    )
+    node_key = Column(String(60), nullable=False)
+    status = Column(String(16), nullable=False, index=True)
+    title = Column(String(160), nullable=True)
+    instruction = Column(Text, nullable=True)
+    requested_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decided_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decision_reason = Column(Text, nullable=True)
+    requested_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    decided_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+class WorkflowEvents(Base):
+    """运行账本（只追加）：run / node 生命周期、审批决定、幂等命中。"""
+
+    __tablename__ = "workflow_events"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    event_ref = Column(String(40), unique=True, nullable=False, index=True)
+    run_id = Column(String, ForeignKey("workflow_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    node_run_ref = Column(String(40), nullable=True)
+    event_type = Column(String(40), nullable=False, index=True)
+    from_status = Column(String(20), nullable=True)
+    to_status = Column(String(20), nullable=True)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(120), nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)

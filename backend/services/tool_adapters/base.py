@@ -37,6 +37,8 @@ class AdapterContext:
     ports: Optional[str] = None
     timeout_seconds: int = 30
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES
+    # TASK-TOOL-001：内置 Python 适配器（http / dns / tls / host_audit）的入参
+    params: Dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -261,9 +263,84 @@ class ToolAdapter:
         return outcome
 
 
+class PythonAdapter(ToolAdapter):
+    """内置 Python 适配器基类（无外部二进制）。
+
+    与 CLI 适配器的区别：
+    - 没有"可执行文件"，安装检测直接看运行时（Python）是否可用，并如实标注 ``builtin``；
+    - 不做 subprocess，而是由子类实现 ``observe(ctx)`` 做**真实网络 / 文件读取**；
+    - 超时由子类在 socket / urllib 层设置，UI 上仍显示工具超时预算。
+
+    仍然遵守同一套门禁顺序：环境（隔离）→ 授权 → 参数校验 → 真实观测 → 统一结果。
+    """
+
+    kind: str = "builtin"
+    install_method: str = "builtin"
+    requires_target: bool = True
+    binary_candidates: List[str] = []
+
+    def resolve_binary(self) -> Optional[str]:
+        import sys
+
+        return sys.executable
+
+    def probe_version(self, binary_path: str) -> Dict[str, Any]:
+        import sys
+
+        return {"version": f"python {sys.version.split()[0]}", "command": "builtin", "ok": True}
+
+    def detect_installation(self) -> Dict[str, Any]:
+        import sys
+
+        return {
+            "status": "installed",
+            "path": sys.executable,
+            "version": f"python {sys.version.split()[0]}",
+            "probe_command": "builtin",
+            "detail": "内置 Python 适配器，随控制面进程提供（无需外部二进制）",
+        }
+
+    def build_command(self, ctx: AdapterContext, binary: str) -> List[str]:  # pragma: no cover - 不使用
+        raise NotImplementedError("内置 Python 适配器不构造命令行")
+
+    def observe(self, ctx: AdapterContext) -> AdapterOutcome:  # pragma: no cover - 抽象
+        raise NotImplementedError
+
+    def run(self, ctx: AdapterContext) -> AdapterOutcome:
+        install = self.detect_installation()
+        compat = self.compatibility(ctx)
+        if not compat.ok:
+            return AdapterOutcome(
+                status="blocked",
+                summary=f"{self.name} 环境检测未通过：{'；'.join(compat.reasons)}",
+                error="；".join(compat.reasons),
+                limitations=list(self.limitations),
+                tool_version=install.get("version"),
+            )
+        authz = self.authorization(ctx)
+        if not authz.ok:
+            return AdapterOutcome(
+                status="blocked",
+                summary=f"{self.name} 授权检查未通过：{'；'.join(authz.reasons)}",
+                error="；".join(authz.reasons),
+                limitations=list(self.limitations),
+                tool_version=install.get("version"),
+            )
+        try:
+            outcome = self.observe(ctx)
+        except ValueError as exc:
+            return AdapterOutcome(
+                status="blocked",
+                summary=f"{self.name} 参数校验未通过：{exc}",
+                error=str(exc),
+                limitations=list(self.limitations),
+                tool_version=install.get("version"),
+            )
+        outcome.tool_version = outcome.tool_version or install.get("version")
+        return outcome
+
+
 # --- 共用门禁：环境隔离 / 目标范围 / 授权（复用平台既有口径，不另造判定） ------------
-
-
 def environment_isolation_reasons(env: Any) -> List[str]:
     """阶段 4「环境检测」：隔离级别 + 隔离验证证据（与 policy_engine 执行隔离检查同口径）。"""
     from backend.services.environment_service import ALLOWED_ISOLATION_LEVELS

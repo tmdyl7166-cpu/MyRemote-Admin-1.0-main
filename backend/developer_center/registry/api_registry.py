@@ -40,13 +40,25 @@ KNOWN_PUBLIC_PREFIXES = ("/api/v1/redteam/portal/download/",)
 
 AUTH_HINT_CALLS = ("auth", "token", "permission", "scope", "guard", "superuser", "admin", "verify_device")
 
+# Worker 执行协议的机器凭证端点（X-Worker-Token，不走用户 JWT）。
+# 0031 的 /workers/{ref}/heartbeat + 0032 的 4 条执行协议端点都落在这一组。
+WORKER_TOKEN_PATHS = (
+    "/api/v1/task-queue/workers/{worker_ref}/heartbeat",
+    "/api/v1/task-queue/workers/{worker_ref}/capabilities",
+    "/api/v1/task-queue/workers/{worker_ref}/jobs/claim",
+    "/api/v1/task-queue/workers/{worker_ref}/jobs/{job_ref}/start",
+    "/api/v1/task-queue/workers/{worker_ref}/jobs/{job_ref}/finish",
+)
+
 # `auth_kind`（内部细粒度）→ `auth_type`（认证方式）与 `permission_level`（对外枚举）。
 # 对外枚举按用户口径固定为大写：SUPERUSER / ADMIN / AUTHENTICATED / DEVICE_TOKEN / PUBLIC / UNKNOWN。
+# worker_token 是对外 DEVICE_TOKEN 的一个细分：同为机器凭证，只是令牌来自 workers 台账。
 AUTH_TYPE_BY_KIND: Dict[str, str] = {
     "superuser": "jwt",
     "admin": "jwt",
     "user": "jwt",
     "device_token": "device_token",
+    "worker_token": "device_token",
     "public": "none",
     "unknown": "unknown",
 }
@@ -55,6 +67,7 @@ PERMISSION_LEVEL_BY_KIND: Dict[str, str] = {
     "admin": "ADMIN",
     "user": "AUTHENTICATED",
     "device_token": "DEVICE_TOKEN",
+    "worker_token": "DEVICE_TOKEN",
     "public": "PUBLIC",
     "unknown": "UNKNOWN",
 }
@@ -147,6 +160,10 @@ def infer_auth(path: str, deps: Iterable[str], calls: Iterable[str]) -> Tuple[st
             kind = "user"
     elif "admin" in dep_low:
         kind = "admin"
+    elif path in WORKER_TOKEN_PATHS or "authenticate_worker" in call_low:
+        # Worker 执行协议：X-Worker-Token 机器凭证，函数体内校验
+        kind = "worker_token"
+        from_body = True
     elif "device" in dep_low or "device" in call_low:
         kind = "device_token"
         from_body = "device" in call_low

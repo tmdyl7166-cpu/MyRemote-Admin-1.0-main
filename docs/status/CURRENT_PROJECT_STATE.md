@@ -1,6 +1,6 @@
 # 当前项目状态（CURRENT_PROJECT_STATE）
 
-> 快照时间：2026-12-25（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
+> 快照时间：2026-12-26（UTC+8） · 仓库：`D:\D\MyRemote-Admin-1.0-main`
 > 本文件只记录**实测可复核**的事实；所有数字都给出取证方式。历史阶段报告不得作为事实来源。
 
 ---
@@ -9,6 +9,95 @@
 
 **文档位置（2026-12-24 起）**：全部项目文档已从仓库根目录迁入 `docs/`：状态与验收在 `docs/status/`、路线与计划在 `docs/planning/`、架构与数据在 `docs/architecture/`、阶段报告在 `docs/reports/phases/`、截图在 `docs/acceptance/`；索引见 `docs/README.md`。根目录只保留 `README.md`。迁移前备份：`D:\D\docs-root-backup-20261224.zip`。
 
+## 0-J. TASK-WORKFLOW-001 快照（2026-12-26，工作流引擎结论以本小节为准）
+
+> 本轮在既有执行底座上**只加表、不改执行器**（迁移 0034：6 张 `workflow_*` 表 + 26 索引）：把「任务/工具」之上
+> 的一层编排做成可发布、可审计、可审批的真实引擎；`tool` 节点直接复用 `tool_run`（同一套状态机、同一份证据写盘），
+> 不新建第二条执行通道。架构与边界见 `docs/architecture/WORKFLOW_ENGINE_ARCHITECTURE.md`，完整报告见
+> `TASK-WORKFLOW-001_0034_IMPLEMENTATION_REPORT.md`。
+>
+> 下方 §0-I（TOOL-001）的「0033 / 223 操作 / 188 paths / 524 后端 / 19 files 117 tests / 58 表」**已被本节取代**；
+> TOOL-001 的 15 态状态机、统一执行引擎、4 个内置适配器、真实探测驱动状态等结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `3ab023be`（"TASK-TOOL-001"，含 QUEUE-001 全部 80 文件）/ `main`；**本批改动全部未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0034_workflow_engine`**（6 表 + 26 索引；**不新增权限码**） | `python -m backend.db.migrate verify` / 启动日志 `database schema revision verified: 0034_workflow_engine` |
+| 真实库 | 已升级 0033 → 0034（自动备份 `test_database.db.bak-20261226113157`）；**64 表**；`attack_tools` 仍 38 行、`task_queue` / `tool_execution_runs` 仍 0 行（不预置假数据） | 迁移日志 + `var/tmp/verify_0034_real_db.py` 只读核验 PASS（6 表列数 11/11/23/21/14/11、26 个 `ix_workflow_*` 索引） |
+| 权限码 / 授权行 | **51 / 105**（不变：读 `task.read`；建/改/冻结/发布 `task.create`+`task.update`；发起运行 `task.update` + 环境写；审批 `task.approve`） | 真实库只读查询；探针权限项 |
+| OpenAPI | **236 operations / 199 paths / 31 modules**（+13 条 workflow 端点） | `gen_api_inventory.py` → `routes=236 openapi_paths=199 operations=236 tables=64 pages=50`；启动日志 `discovered=236 identities=236 paths=199` |
+| 前端页面 | **50**（新增 `/range/workflows`：定义表 / 运行表 / 新建（JSON 图）/ 详情抽屉（版本冻结·发布）/ 运行抽屉（节点明细 + `tool_run_ref` + 审批决策 + 事件时间线）） | `gen_api_docs.py` → `50 pages, missing 0, uncalled 42, no-service 11`；`03_PAGE_API_MAPPING.md` 有 `RangeWorkflowsPage` 段 |
+| 图校验 | 节点 key 唯一、类型仅 `start/tool/approval/end`、边两端必须存在、Kahn 拓扑查环、必须各一个 start 与 end、`tool` 节点必须引用已登记 `tool_key`；同图 `graph_hash` 稳定 | 探针 5 类非法图全 422 + 中文原因；`test_workflow_engine.py` 校验用例 |
+| 版本生命周期 | `DRAFT → FROZEN`（`content_hash` 固定，重复冻结 409）→ `publish`（`current_version` 指向冻结版）；草案/未发布发起运行 409；`PATCH` 只改元数据 | 探针「冻结 200 / 重复冻结 409 / 发布 current_version=1 / 草案运行 409」；专项测试 |
+| 运行推进 | 拓扑序逐节点推进；上游非 SUCCEEDED → SKIPPED 并写 `blocked_by`；策略 `block` / `skip_downstream` / `continue`；终态 SUCCEEDED / PARTIAL / FAILED（**部分失败不算成功**） | 探针真实运行 3/3 SUCCEEDED；block 策略下 run FAILED 且 end SKIPPED |
+| 工具节点 | 复用 `tool_run.enqueue_run` + `wait_for_run`，节点行回写 `tool_run_ref`；预检失败原因原样透传 | 探针 `tool_run_ref=TRUN-07277022` 且该记录 `platform=windows`；nmap 节点失败原因=「工具当前状态为 REGISTERED…只有 READY 可以调用」 |
+| 审批 | `approval` 节点落 `workflow_approvals` 并挂起（run `WAITING_APPROVAL`）；通过则恢复执行，驳回则下游 SKIPPED + run FAILED；重复决定 409 | 探针「挂起 → 驳回 → FAILED + gate FAILED + end SKIPPED + 重复 409」；`test_workflow_engine.py` 通过/驳回两条 |
+| 幂等 | `(definition_id, idempotency_key)` 唯一约束；命中返回同一 run + `idempotent_replay=true` 并写 `idempotent_hit` 账本 | 探针「同 key 两次 → 同 run_ref / 库里 1 行 / 账本 1 条」 |
+| 审计 | `workflow.create` / `workflow.publish` / `workflow.run.start` / `workflow.version.freeze` / `workflow.approval.reject` | 探针 `audit_log` 计数（3 / 3 / 3 / 3 / 1） |
+| 后端全量测试 | **536 passed / 0 failed / 619.96s**（0033 基线 524 + 12 专项；两处基线同步：端点 223→236、0033 往返不再写死 head） | `pytest backend\tests -q -p no:cacheprovider`；`var/tmp/pytest_full_workflow001_b.log` |
+| 前端 | `tsc --noEmit` exit 0；`workflowEngine.test.tsx` **7 passed**；全量 vitest **20 files / 124 tests passed / 0 failed / 935.08s**；`npm run build` **通过 24.77s** | `var/tmp/vitest_full_workflow001_b.log`、`var/tmp/build_workflow001.log`、`var/tmp/regression_workflow001.log`（四项 EXIT 全 0） |
+| 真实 HTTP 探针 | **RESULT PASS 34/34**（副本库迁移 0034 + uvicorn 8020，真实工具节点实跑） | `scripts/audit/probe_workflow001_api.py` |
+| 本轮明确不做 | 运行级硬取消/超时强杀与三级预算（EXECUTION-004）、条件分支/并行扇出、跨运行结果对比、真实账号页面走查、PostgreSQL 实测 | `NOT_IMPLEMENTED`，见报告 §12 |
+
+> 纪律复核：迁移 / 引擎 / 11 条端点 / 前端页面 = **TESTED**（后端 536、前端 20 files、真实 HTTP 34/34 全绿）；
+> "真实账号走查 + PostgreSQL 实测 + 硬取消/超时"仍缺，故本批**不标** `PRODUCTION_ACCEPTED`。
+
+## 0-I. TASK-TOOL-001（第二批）快照（2026-12-26 凌晨，工具状态机与统一执行结论以本小节为准）
+
+> 本轮在 0027 的工具台账上**只加列 + 加表**（迁移 0033：`attack_tools` 16 列 + `tool_state_events` + `tool_execution_runs`）：
+> 工具从"六阶段视图"升级为"15 态状态机 + 单一可执行态 READY"；新增统一执行引擎，用 4 个内置 Python 适配器
+> （http/dns/tls/host_audit）做**真实网络与本机调用**，证据写盘并双记 SHA-256；外部二进制（nmap/zap/syft/grype）
+> 本机全部 `NOT_FOUND`，只能如实 `CONFIG_REQUIRED`，"未安装"绝不伪造成功。完整报告见
+> `TASK-TOOL-001_0033_IMPLEMENTATION_REPORT.md`，适配器与执行链细节见 `docs/architecture/TOOL_ADAPTER_ARCHITECTURE.md`。
+>
+> 下方 §0-H（QUEUE-002）的「0032 / 217 操作 / 183 paths / 507 后端 / 110 前端 / 56 表」**已被本节取代**；
+> QUEUE-002 的能力派发、代次栅栏、控制面巡检、外部 worker-agent 结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+|---|---|---|
+| HEAD / 分支 | `3ab023be`（"TASK-TOOL-001"，含 QUEUE-001 全部 80 文件）/ `main`；**本批改动全部未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0033_tool_state_machine_runs`**（16 列 + 2 表 + 4 内置工具种子；**不新增权限码**） | `python -m backend.db.migrate verify` / `head_revision()` |
+| 真实库 | 已升级 0032 → 0033（自动备份 `test_database.db.bak-20261226015058`）；**58 表**；业务行数不变（`test_campaigns 1 / test_environments 1 / environment_targets 4 / test_tasks 3 / task_executions 2 / task_events 29 / evidence_records 4 / reports 1 / analysis_runs 15 / users 5`）；`tool_state_events` / `tool_execution_runs` 仍 0 行；`attack_tools` 38 行（4 内置 `INSTALLED`，其余 `REGISTERED`） | 迁移日志 + `var/tmp/verify_0033_real_db.py` 只读核验 PASS |
+| 权限码 / 授权行 | **51 / 105**（不变：`tool.read` 已属 redteam 等全局角色，观察员 403；`tool.manage` 仅全局/超管） | 真实库只读查询；探针第 5 项 |
+| OpenAPI | **223 operations / 188 paths / 30 modules**（+6 条：`state-machine`、`runs`、`runs/{run_ref}`、`{tool_key}/state` GET/POST、`{tool_key}/runs`） | `gen_api_inventory.py` → `routes=223 openapi_paths=188 operations=223 tables=58 pages=49` |
+| 前端页面 | **49**（沿用 `/tools/lifecycle`：新增「15 态状态机」区、「发起真实执行」面板、「工具真实执行记录」面板） | `gen_api_docs.py` → `49 pages, missing 0, uncalled 41, no-service 11` |
+| 状态机 | 15 态；**只有 `READY` 可执行**；非法迁移写 `rejected` 账本再 409；系统动作人工提交 409；`enable` 回 `REGISTERED` 需再经健康检查 | `test_tool_state_and_runs.py` 17 passed；探针「15 态且仅 READY 可执行」「非法动作 409」「系统动作 409」「禁用→恢复→健康检查回 READY」 |
+| 真实执行 | 统一引擎：前置校验（状态/环境隔离/双授权/目标在范围与 pinning）→ `QUEUED` + 2 线程池 → 证据写盘双 SHA-256 → 契约校验 → 终态；`BLOCKED` 且未装/未配置时**先降级台账再写终态** | 探针：http_probe `SUCCEEDED`（200 / 28 字节 / 正文 SHA-256 一致 / 安全头缺失 4 项 / 证据 204 字节哈希一致 / integrity failed=0）；dns `127.0.0.1`；host_audit `windows`；nmap 409 |
+| 审计 / 账本 | `tool.state`（人工迁移，含 before/after）、`tool.run.start`（发起执行）、`tool.health_check`；每次迁移（含被拒）落 `tool_state_events` | 探针「rejected 账本 2 条」「tool.state 审计 ≥2」「tool.run.start 审计」 |
+| 后端全量测试 | **524 passed / 0 failed / 669.49s**（0032 基线 507 + 17 专项；`test_developer_center` 端点 217→223） | `pytest backend\tests -q -p no:cacheprovider` |
+| 前端 | `tsc --noEmit` exit 0；`toolState.test.tsx` **7 passed**、`toolLifecycle.test.tsx` **6 passed**；全量 vitest **19 files / 117 tests passed / 0 failed / 988.70s**；`npm run build` **通过 28.12s** | 实测日志 `var/tmp/vitest_full_tool001.log` |
+| 真实 HTTP 探针 | **RESULT PASS 39/39**（副本库迁移 0033 + uvicorn 8018 + 真实 HTTP 目标服务 8019） | `scripts/audit/probe_tool001_state_api.py` |
+| 本轮明确不做 | 取消后硬终止、超时强杀与三级预算（EXECUTION-004）、外部二进制自动安装、真实账号页面走查、PostgreSQL 实测、工作流（WORKFLOW-001） | `NOT_IMPLEMENTED`，见报告 §12 |
+
+> 纪律复核：状态机 / 执行引擎 / 4 个内置适配器 / 6 条端点 / 前端面板 = **TESTED**；
+> "硬取消与超时"归下一批、"真实账号走查 + PostgreSQL 实测"仍缺，故本批**不标** `PRODUCTION_ACCEPTED`。
+
+## 0-H. TASK-QUEUE-002 快照（2026-12-26 凌晨，多节点能力派发与执行代次结论以本小节为准）
+
+> 本轮在 0031 的队列/Worker 上**只加列、不新建第二套队列**（迁移 0032 `task_queue.generation/requirements` + `workers` 8 个能力列）：Worker 本机自检并上报能力 → 任务可声明 `requirements` → 领取时逐条匹配 → 每次领取 `generation+1` 形成栅栏 → 旧执行者回写被 409 拒绝；租约巡检从本机 Worker 线程提升为**控制面进程级**职责；新增外部 Worker 部署包 `worker-agent/`（纯标准库 + Dockerfile）。完整报告见 `TASK-QUEUE-002_IMPLEMENTATION_REPORT.md`，协议与边界见 `docs/architecture/WORKER_DISTRIBUTED_ARCHITECTURE.md`。
+>
+> 下方 §0-G（QUEUE-001）的「0031 / 213 操作 / 179 paths / 491 后端 / 107 前端」**已被本节取代**；QUEUE-001 的 CAS 领取、租约、死信、取消两义、令牌轮换结论仍然成立。
+
+| 项 | 当前实测值 | 取证方式 |
+| --- | --- | --- |
+| HEAD / 分支 | `3ab023be`（"TASK-TOOL-001"，含 QUEUE-001 全部 80 文件）/ `main`；**本批改动全部未提交** | `git log -1`、`git status --short` |
+| 迁移 head | **`0032_node_dispatch_generation`**（`task_queue` +2 列、`workers` +8 列；**不新增权限码**） | `python -m backend.db.migrate verify` → `at head: 0032_node_dispatch_generation` |
+| 真实库 | 已升级 0031 → 0032（自动备份 `test_database.db.bak-20261226010645`）；**56 表**；迁移前后 `test_tasks 3 / task_executions 2 / task_events 29 / evidence_records 4 / reports 1 / users 5` 完全一致；`task_queue`/`workers` 仍 0 行（不预置假 Worker） | 迁移日志 + `var/tmp/verify_0032_real_db.py` 只读核对 |
+| 权限码 / 授权行 | **51 / 105**（不变：Worker 协议端点用 `X-Worker-Token`，管理动作仍 `node.read`/`node.manage`，任务仍 `task.read`/`task.update`） | 真实库只读查询；探针第 4 项 |
+| OpenAPI | **217 operations / 183 paths / 30 modules**（+4 条 Worker 协议端点：`capabilities` / `jobs/claim` / `jobs/{ref}/start` / `jobs/{ref}/finish`） | `gen_api_inventory.py` → `routes=217 openapi_paths=183 operations=217 tables=56 pages=49` |
+| 前端页面 | **49**（沿用 `/range/queue`，队列表 +「代次」「派发要求」，Worker 表 +「节点能力」） | `gen_api_docs.py` → `49 pages, missing 0, uncalled 41, no-service 11` |
+| 能力模型 | `requirements` 白名单键 `os/arch/tools/env_types/min_memory_mb`；空=不限制；`os/arch` 归一（`Windows→windows`、`AMD64→x86_64`）；Worker 能力全部本机自检（`shutil.which` 命中才报） | `test_task_queue_dispatch.py` 16 passed；探针「能力字段归一」「本机自检能力」 |
+| 派发 | 拉取式：Worker 轮询 `claim`，忙则不轮询（天然 least-loaded）；领取前判停用/排空/绑定节点 `disabled draining`/并发未满/能力匹配，然后 CAS `UPDATE ... WHERE status='QUEUED'` | `test_claim_requires_capability_match`、`test_claim_skips_exhausted_and_disabled_workers`、`test_two_workers_compete_for_one_job_only_one_wins` |
+| 执行代次 | 每次领取 `generation+1`；`start`/`finish` 带代次，不符 409；被拒后条目不被改写。**只保证写入互斥，不终止旧进程**（硬取消归 EXECUTION-004） | 探针「旧代次 start/finish = 409 且原因就是代次」×3；`test_generation_fence_*` |
+| 租约巡检 | 控制面进程级 `QueueSweeper`（20s，随 lifespan 起停，**与 `LOCAL_WORKER_ENABLED` 无关**）；重排时清 `worker_pk`/`started_at`，超 `max_attempts` 进 `DEAD_LETTER` | 探针「租约过期→QUEUED 且 worker=None」；`test_control_plane_sweeper_requeues_expired_lease_without_local_worker` |
+| 外部 Worker | `worker-agent/`（纯标准库）：注册→能力上报→心跳→N 领取线程，`http_probe` 真实 HTTP GET；204=没任务、404=非本人条目、409=代次过期放弃 | 探针**真实拉起子进程**领取并跑完 `SUCCEEDED`（worker_ref 非服务端本地 Worker） |
+| 后端全量测试 | **507 passed / 0 failed / 551.71s**（001 基线 491 + 16 专项） | `pytest backend\tests -q -p no:cacheprovider` |
+| 前端 | `tsc --noEmit` exit 0；`taskQueue.test.tsx` **6 passed**；全量 `vitest` **110 passed / 18 files / 872.38s**；`build` **27.36s** | 实测日志 `var/tmp/full_frontend_queue002.log`、`var/tmp/build_queue002.log` |
+| 真实 HTTP 探针 | **RESULT PASS 35/35**（副本库迁移 0032 + uvicorn 8017 + `LOCAL_WORKER_ENABLED=false` + 真实 `worker-agent` 子进程） | `scripts/audit/probe_queue002_api.py`，日志 `var/tmp/probe_queue002.log` |
+| 本轮明确不做 | `/range/nodes` 节点中心页、`Round Robin`/`Preferred Node`/`Manual Assignment` 派发策略、旧执行进程硬取消与超时终止、工具状态机（TOOL-001）、工作流（WORKFLOW-001）、PostgreSQL 实测 | `NOT_IMPLEMENTED`，见报告 §12 |
+
+> 纪律复核：能力派发 / 代次栅栏 / 控制面巡检 / 外部 Worker 包 = **TESTED**；「节点中心页面 + 多种派发策略 + PostgreSQL 实测 + 硬取消」仍 **NOT_IMPLEMENTED**。`PRODUCTION_ACCEPTED` 需在实际部署环境由操作者走查 `/range/queue` 签收。
+
 ## 0-G. TASK-QUEUE-001 快照（2026-12-25 深夜，任务队列与 Worker 结论以本小节为准）
 
 > 本轮把"执行请求"从进程内 `ThreadPoolExecutor` + 内存 `set` 改成**数据库持久化队列 + Worker 台账**（迁移 0031 `task_queue` / `workers` / `worker_events`）：入队 → CAS 领取 → 租约续租 → 执行 → 回写，重启不再丢排队任务。完整报告见 `TASK-QUEUE-001_IMPLEMENTATION_REPORT.md`。
@@ -16,7 +105,7 @@
 > 下方 §0-F（NODE-001）的「0030 / 53 表 / 200 操作 / 167 paths / 48 页面 / 478 后端 / 104 前端」**已被本节取代**；NODE-001 的节点台账语义与 46/46 探针结论仍然成立。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
 | 迁移 head | **`0031_task_queue_workers`**（新增 `task_queue` / `workers` / `worker_events`；**不新增权限码**） | `python -m backend.db.migrate current` → `0031_task_queue_workers` |
 | 真实库 | 已升级到 0031（自动备份 `test_database.db.bak-20261225235735`）；**56 表**；三张新表各 **0 行**（不预置假 Worker）；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 56 orm 54 rev 0031_task_queue_workers`；只读查询 |
@@ -42,7 +131,7 @@
 > 下方 §0-E（TOOL-002）的「0029 / 51 表 / 193 操作 / 161 paths / 49 权限码 / 466 后端 / 99 前端」**已被本节取代**；TOOL-002 的健康检查语义与 25/25 探针结论仍然成立。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
 | 迁移 head | **`0030_execution_nodes`**（新增 `execution_nodes` / `execution_node_events`；+2 权限码） | `python -m backend.db.migrate current` → `0030_execution_nodes` |
 | 真实库 | 已升级到 0030（自动备份 `test_database.db.bak-20261225230939`）；**53 表**；`execution_nodes` / `execution_node_events` 各 **0 行**（不预置假节点）；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 53 orm 51 rev 0030_execution_nodes`；只读查询 |
@@ -65,7 +154,7 @@
 > 下方 §0-D（FIND-001）的「0028 / 50 表 / 191 操作 / 160 paths / 459 后端 / 97 前端」**已被本节取代**；FIND-001 的发现项语义与隔离结论仍然成立。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
 | 迁移 head | **`0029_tool_health_checks`**（新增 `tool_health_checks`，无新权限码） | `python -m backend.db.migrate verify` → `at head` |
 | 真实库 | 已升级到 0029（自动备份 `test_database.db.bak-20261225221108`）；**51 表**；`project_memberships` 仍 **0 行**；`tool_health_checks` **0 行**（不预置假记录） | `gen_database_schema_doc.py` → `tables 51 orm 49 rev 0029`；只读查询 |
@@ -79,7 +168,7 @@
 | 本轮明确不做 | 周期性调度（Phase 9 Automation Center 触发 `scheduled`）、健康检查进报告中心、工具自动禁用/重新启用审批流 | `NOT_IMPLEMENTED`，见报告 §12 |
 
 | 项 | 实测值 |
-|---|---|
+| --- | --- |
 | 后端全量测试 | **466 passed / 0 failed / 727.60s**（上一轮 459 + 7 专项） |
 | 前端 | `tsc --noEmit` exit 0；`vitest` **99 passed / 16 files**；`build` **27.54s** |
 | 副本库迁移探针 | 一并在 `test_tool_health.py::test_migration_0029_roundtrip_on_isolated_database` 覆盖（upgrade → downgrade → 再 upgrade） |
@@ -92,14 +181,14 @@
 > 下方 §0-C（TOOL-001）的「0027 / 48 表 / 47 权限 / 94 授权 / 187 操作 / 157 paths / 46 页面 / 447 后端 / 92 前端」**已被本节取代**；TOOL-001 的六阶段生命周期与四适配器结论仍然成立。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；全部改动**未提交** | `git log -1`、`git status --short` |
 | 迁移 head | **`0028_findings_and_events`**（新增 `findings` + `finding_events` + 2 权限码） | `python -m backend.db.migrate verify` → `at head` |
 | 真实库 | 已升级到 0028（自动备份 `test_database.db.bak-20261225212719`）；**50 表**；`project_memberships` 仍 **0 行** | `gen_database_schema_doc.py` → `tables 50 orm 48 rev 0028`；只读查询 |
 | 权限码 / 授权行 | **49 / 100**（`finding.read`、`finding.manage`；redteam 21、blueteam 15、observer 15、superadmin 49） | 真实库只读查询 + 副本库探针 |
 | OpenAPI | **191 operations / 160 paths / 27 modules**（+4 条 `/findings` 端点，只有 1 个写方法 PATCH） | `gen_api_inventory.py` → `routes=191 openapi_paths=160 operations=191 tables=50 pages=47` |
 | 前端页面 | **47**（新增 `/findings`，红方 `outcomes` 子组） | `gen_api_docs.py` → `03 mapping: 47 pages, missing 0, uncalled 34, no-service pages 12` |
-| 发现项语义 | 指纹 `sha256(project\|tool\|kind\|subject)` 去重；`occurrences` 累加；严重级只升不降；`fixed/verified` 再次出现自动重开；七态白名单流转；`passed=True` 的检查不入库；无项目不落库并回 `skipped_reason` | `backend/services/findings.py`、`test_findings.py` 12 passed |
+| 发现项语义 | 指纹 `sha256(project\ tool\ kind\ subject)` 去重；`occurrences` 累加；严重级只升不降；`fixed/verified` 再次出现自动重开；七态白名单流转；`passed=True` 的检查不入库；无项目不落库并回 `skipped_reason` | `backend/services/findings.py`、`test_findings.py` 12 passed |
 | 对象级隔离 | 列表 `scope_query` SQL 级收口；详情/PATCH 走 `ensure_campaign`，跨项目按编号探测 = 404；观察方 PATCH = 403（写闸门），蓝方 PATCH = 404（缺 `finding.manage`） | `probe_find001_api.py` 逐条 PASS |
 | 后端全量测试 | **459 passed / 0 failed / 565.55s**（上一轮 447 + 12 专项） | `pytest backend\tests -q -p no:cacheprovider` |
 | 前端 | `tsc --noEmit` exit 0；`vitest` **97 passed / 16 files**（1108.84s）；`build` **29.58s** | 本轮最终代码状态实测 |
@@ -115,7 +204,7 @@
 > 下方 §0-B（PI-001）的「OpenAPI 155/185、页面 45、前端 88 passed、后端 428 passed」已被本节取代；PI-001 的 48 表 / 47 权限 / 94 授权 / 0 成员关系 / 0 档案扫描行仍然成立。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | HEAD / 分支 | `790ffb83`（"DOC-001"）/ `main`；TASK-TOOL-001 改动全部未提交（23 项 `git status`） | `git log -1`、`git status --short` |
 | 迁移 head | `0027_tool_lifecycle_seed`（只补登 `syft` / `grype` 两行 `attack_tools`，**不新增表**） | `python -m backend.db.migrate verify` → `at head`；`probe_0027_migration.py` RESULT PASS |
 | 数据库表数 | **48**（不变） | `gen_database_schema_doc.py` → `tables 48 orm 46 rev 0027_tool_lifecycle_seed` |
@@ -140,7 +229,7 @@
 > 下方 §0-A（DOC-001）与 §0（AUTH-002）的表数 / 迁移号 / 测试数**已被本节取代**，引用请用本节。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | 迁移 head | `0026_project_source_profiles` | `python -m backend.db.migrate verify` → `at head` |
 | 数据库表数 | **48**（ORM 46 + `network_evidence` + `alembic_version`） | `gen_database_schema_doc.py` → `tables 48 orm 46 rev 0026` |
 | 权限码 / 授权行 | **47 / 94**（新增 `developer.center.project.manage`，只进 superadmin） | `SELECT count(*) FROM permissions / role_permissions` |
@@ -157,7 +246,7 @@
 ### 0-B.1 本轮修掉的三类"基线失配"（不是产品缺陷，是测试基线落后于迁移）
 
 | 位置 | 现象 | 处理 |
-|---|---|---|
+| --- | --- | --- |
 | `backend/tests/test_migrations.py:17` | `HEAD = "0025_project_scope_extensions"` → 6 条迁移用例失败 | 改为 `0026_project_source_profiles`（迁移号常量本就该随 head 前进） |
 | `test_authz_rbac_isolation.py:635-638`、`test_project_scope_extensions.py:998-1000` | 断言 `permissions 46 / role_permissions 93 / revision 0025` | 按 0026 口径改 `47 / 94 / 0026`，**未删任何用例** |
 | `test_developer_center.py:38` | 断言方法级端点 `180` | 改 `185`（+5 条 projects 端点），并补注释说明增量来源 |
@@ -170,7 +259,7 @@
 > 本节只回答"开发管理中心现在到底能做什么"。完整判定见 `DOC_CURRENT_IMPLEMENTATION_AUDIT.md`，缺口与方案见 `DOC_MISSING_FEATURES.md`、`DOC_INTEGRATION_GAP_REPORT.md`、`TASK-PI-001_IMPLEMENTATION_PLAN.md`。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | 审计时 HEAD | `8bdac5b5`（`main`，`origin/main...main = 0 0`，AUTH-002 未提交） | `git rev-parse` / `git status` |
 | 能力判定（22 类 + 证据与报告 = 23 项） | TESTED 9 / CONFIGURED 1 / CODE_ONLY 2 / NOT_IMPLEMENTED 11 / PRODUCTION_ACCEPTED 0 | `DOC_CURRENT_IMPLEMENTATION_AUDIT.md` §2 |
 | 统一项目档案 | **不存在**（`test_campaigns` 仅 10 字段） | E2E step 2 字段清单 + `db/models.py` |
@@ -184,7 +273,7 @@
 > 下面 §1、§2 等章节写于更早批次，其中的表数 / 迁移号 / 测试数 / OpenAPI 规模已被本轮取代；引用请用本节 + `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md §11` + `TASK-AUTH-002_IMPLEMENTATION_REPORT.md`。
 
 | 项 | 当前实测值 | 取证方式 |
-|---|---|---|
+| --- | --- | --- |
 | 迁移 head | `0025_project_scope_extensions` | `python -m backend.db.migrate current` |
 | 数据库表数 | **46** | `PRAGMA` / `gen_database_schema_doc.py`（`tables 46 orm 44`） |
 | 权限码 / 角色授权行 | **46 / 93**（superadmin 46 + redteam 19 + blueteam 14 + observer 14） | `SELECT count(*) FROM permissions / role_permissions` |
@@ -199,7 +288,7 @@
 ### 0.1 后端全量测试（本轮最终代码状态）
 
 | 批次 | 结果 |
-|---|---|
+| --- | --- |
 | 新增专项 `test_project_scope_extensions.py` | **24 passed** |
 | `test_authz_rbac_isolation` + `test_migrations` + `test_developer_center` | **48 passed**（TASK-AUTH-001 的 28 条全保留） |
 | 全量 `pytest backend\tests -q` | **384 passed / 0 failed / 448.93s**（2026-12-25 本轮最终代码状态实测，较 AUTH-001 的 360 净增 24 条新专项） |
@@ -215,7 +304,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 ## 2. 可运行性（本机实测）
 
 | 能力 | 状态 | 证据 |
-|---|---|---|
+| --- | --- | --- |
 | 后端启动 | 可启动 | `uvicorn backend.main:app`，`GET /api/v1/status` 返回 `{"database":"ok","services":[...19 组...]}`，`app.openapi()['paths']` = **142**（含平台结构 2 条、红方活动台账 1 条、自动批准策略 2 条、远程靶场 3 条 path、信息获取能力 3 条） |
 | 数据库迁移 | **可用** | `python -m backend.db.migrate upgrade` → `0023_info_capability`；`verify` → at head，exit 0；库中 **44 张表**（`0022` 建 `range_targets`/`range_checks`，`0023` 建 `info_capability_records`，升级前自动备份 `test_database.db.bak-20261225132226`）；`users` 5 行；`attack_tools` 32 行、`capability_catalog` 17 行（10 available）、`analysis_runs` 14 行、`egress_profiles` 2 行、`content_jobs` 3 行、`content_matches` 10 行、`crawl_runs` 5 行、`lab_devices` 1 行、`test_campaigns` 1 行、`range_targets` 2 行、`range_checks` 2 行、`task_approvals` 4 行、`evidence_records` 4 行、**`info_capability_records` 0 行（只建结构，无采集器）**；`api_endpoints` 168 / `audit_log` 含 `range.*` 4 行 |
 | 后端测试 | **可运行** | `pytest backend\tests -q` → **332 passed, 0 failed**(292.99s，2026-12-25 FRONT-09/10 批次复跑；`p5_pytest.log`。上一批 274.63s / `p3_pytest.log` 同为 332 passed) |
@@ -232,7 +321,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 | 管理员控制台聚合 | 前后端已连通 | `GET /admin/dashboard`、`/admin/system` 真实表计数；首页"管理员控制台 · 真实聚合"面板已消费该接口，浏览器实测项目 1 / 环境 1 / 工具 3；截图 `docs/acceptance/` |
 | 账号与展示名 / 开发者广告位 | 前后端已连通 | `0017_user_display_name` 给 `users` 加 `display_name`；`GET/POST /admin/users`、`PATCH /admin/users/{username}` 三条接口仅超级管理员可用；真机账号 `yeling`（展示名「夜灵」/ admin / superuser，密码由用户指定）与 `yeling-view`（展示名「只读访客」/ observer）：夜灵 `/auth/me` 回 `display_name=夜灵` 且 `/admin/users` 200，只读账号读 200、写与 `/admin/users` 全 403；登录页与侧栏底部渲染「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`（侧栏菜单独立滚动、广告位固定底部）；截图 `login-brand-promo-20261224.png`、`superadmin-yeling-20261224.png`、`readonly-account-20261224.png`。**未做**：账号管理页面（只有接口） |
 | 环境识别（A2） | 前后端已连通 | `POST /environments/{id}/recognize` + `0007`/`0011` 迁移；真实识别 `ENV-D003D8BE`：`Server: SimpleHTTP/0.6 Python/3.12.10`、依赖 3/3、可执行能力 2 项、8 条 planned 明示不可执行；识别不改 `status`/`isolation_verified`；环境页「识别」按钮 + 结果抽屉，截图 `docs/acceptance/environment-recognition-20261224.png` |
-| 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown|html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
+| 测试报告中心（第 10 步） | 前后端已连通 | `reports` 表 + `POST /tasks/{task_ref}/reports`（仅管理员、非 EXECUTED→409）+ `GET /reports` + `GET /reports/{ref}` + `GET /reports/{ref}/download?format=markdown html`；实测 `TASK-0D17D035` → `RPT-19FA11904A`（4 步 / 2 证据 / `integrity` 6 项全通过 / md 3060 B、html 5182 B）；`/reports` 页浏览器实测列表与详情，截图 `docs/acceptance/reports-center-20261224.png` |
 | 三级攻防模式控制器 | 前后端已连通（超级管理员独占） | `0013_operation_modes` 迁移；`GET /operation-modes`（三档可切换性+blockers）、`POST /operation-modes/switch`、`GET /operation-modes/history`、`POST /laboratories`、`POST /laboratories/{ref}/restore-test`；真机 `LAB-594B794B`：`L1→L2` 200 冻结 `MPV-7782D8A8`、`L3` 409（5 项检查失败）、`restore-test` 409（无 Docker）；任务冻结 L2 后降级 → 提交 403；`/operation-modes` 页浏览器实测，截图 `docs/acceptance/operation-modes-20261224.png`。**未实现**：模式参数尚未驱动执行器并发/证据频率、L3 无靶场、无防御关联 |
 | 攻方能力统一接口 | 后端可用，前端已接入（A1） | `capability_catalog` **17 条**（**10 条**真实可执行 = 3 执行器 + 7 只读探针，7 条 planned 明示不可执行）；`/capabilities`、`/capabilities/inventory`、`/capabilities/{key}`、`POST /capabilities/{key}/invoke`；真实调用本机 8020 → `executed`（HTTP 200，1 次请求）；`planned` 能力返回 `not_implemented`；网络故障返回 `error`；页面主表已改为「能做什么 / 能拿到什么 / 现在能用吗」三列自然语言 |
 | 攻方工具台账（A3 第二层） | 前后端已连通 | `attack_tools` 32 条（offense/defense/lab/reverse/base 五组）；`GET /attack-tools`、`GET /attack-tools/summary`、`POST /attack-tools/detect`（仅管理员，真实 `shutil.which` + 版本命令，5s 超时）；真机 installed 3/32（git / nodejs / python），其余如实 not_installed；`/capabilities` 新增「工具台账」页签（分组筛选 / 重新探测 / 安全边界列），截图 `docs/acceptance/capability-center-tools-20261224.png` |
@@ -311,7 +400,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 ## 4. 九大子系统进度（来自 `FEATURE_ACCEPTANCE_MATRIX.md`，监控 `/api/progress` 实时解析）
 
 | 子系统 | 完成度 | 判定 |
-|---|---|---|
+| --- | --- | --- |
 | Attack Simulation | 79.0% | 具备"场景→任务→策略→执行→证据→报告"闭环；另有三级模式控制器（AS-15）、工具台账与真实探测（AS-16）、手动输入→方案→执行（AS-17）、攻方出口与证书（AS-18）、图片/名称匹配（AS-19）、结果自然语言解读（AS-20） |
 | Defense Intelligence | 8.8% | 占位页，仅 UDA 目录存在，无接口无表 |
 | Link Simulation | 8.8% | 占位页，无 Runner、无表 |
@@ -329,7 +418,7 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 ## 5. 阻塞项与风险（P0/P1）
 
 | 级别 | 问题 | 影响 | 状态 |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | P0 | ~~`POST /tasks/{ref}/execute` 在 `async def` 中同步执行任务，阻塞事件循环~~ | — | **已修（Phase 1.4）**：改走线程池，并新增 `/execute-async`（202 + 后台线程 + 步骤轮询） |
 | P0 | 仓库无 Git | 版本回溯、代码审计、监控 Git 区块、"提交后显示 Commit"验收项全部阻塞 | 未修（`git init` 需批准） |
 | P1 | ~~`POST /analysis/runs` 遇畸形主机名（如 `http://.0.0.1:8020/`）抛 `UnicodeError` → ASGI 500~~ | 浏览器页内实测复现，非法输入把整个请求打挂 | **已修**：`resolve_host_ips` 捕获 `UnicodeError/OSError/ValueError`，`plan_analysis` 增加主机名合法性校验并改 422；补 2 条回归 |
@@ -370,4 +459,6 @@ MyRemote-Admin-1.0 目前是一个**能跑起来、能登录、能管项目/环�
 3. 用户批准后 `git init` + 首次基线提交，解除 Git 阻塞。
 4. 收尾项：`authz_runner` 输出脱敏、前端接入 `/steps` 与 `/execute-async`、工具导入的隔离试跑、能力中心/工具导入两个前端页面。
 5. **产品内部 AI 属 S20 之后的可选扩展**，不得成为平台运行的必要条件；开发期本地 AI 只是外部工具。
+
+
 

@@ -1,0 +1,19 @@
+# MyRemote-Admin 外部 Worker 配置示例（复制成 worker.yaml 后填真实值）
+base_url: http://127.0.0.1:8000
+worker_ref: WRK-REPLACE-ME
+token: workertok_REPLACE_ME
+name: node-lab-1
+max_concurrency: 2
+poll_interval: 2.0
+heartbeat_interval: 15
+capabilities_interval: 300
+executor: http_probe
+executor_timeout: 30
+environments:
+- external-process
+capability_tags:
+- external
+extra_tools:
+- nmap
+- curl
+log_level: INFO

@@ -27,12 +27,12 @@ from sqlalchemy import select
 
 from backend.core.security import hash_password
 from backend.db.base import SessionLocal
-from backend.db.migrate import build_alembic_config, run_migrations
+from backend.db.migrate import build_alembic_config, head_revision, run_migrations
 from backend.db.models import AuditLog, ExecutionNodeEvents, ExecutionNodes, Users
 from backend.services import execution_nodes as service
 from backend.tests import factories
 
-HEAD = "0031_task_queue_workers"
+HEAD = head_revision()
 PREVIOUS = "0029_tool_health_checks"
 
 
