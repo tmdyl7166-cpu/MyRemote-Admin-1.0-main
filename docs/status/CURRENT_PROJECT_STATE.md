@@ -183,3 +183,9 @@ Set-Location frontend; npx tsc --noEmit; npm run build; npm run test:ci
 > 历史说明：旧版本文件（2026-12-25～12-26 早间快照）的旧数字与旧快照段落已由本文件替代；旧内容仍可在 Git 历史查看。`FEATURE_ACCEPTANCE_MATRIX.md`、`DEVELOPMENT_GAP_ANALYSIS.md`、`FINAL_DECLARATION_COMPLIANCE.md`、`FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` 等为旧路线阶段文档，其数字不覆盖本文件，保留为历史/专项记录。
 
 （完）
+## P4 Status Update (2026-12-26)
+
+- TASK-LOCAL-AI-P4-001: IMPLEMENTED + LOGIC_VERIFIED + REAL_PROVIDER_VERIFIED
+- Real Provider call verified: local llama.cpp, health HEALTHY, chat "Hey!", 5 tokens, 316ms
+- Migration 0037: upgrade/downgrade/upgrade PASS
+- P5-P12: NOT_STARTED
