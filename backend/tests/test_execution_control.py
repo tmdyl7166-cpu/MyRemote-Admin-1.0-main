@@ -400,6 +400,7 @@ def test_project_budget_rejects_new_run(client, db, world):
     )
     assert resp.status_code == 409, resp.text
     assert "预算" in resp.text
+    db.rollback()
     rejected = db.scalars(
         select(ExecutionControlEvents).where(ExecutionControlEvents.event_type == ec.BUDGET_REJECTED)
     ).all()
@@ -465,6 +466,7 @@ def test_run_budget_blocks_downstream_workflow(client, db, world):
     assert last["status"] in ("TIMEOUT", "PARTIAL", "FAILED"), last
     nodes = {n["node_key"]: n for n in last["nodes"]}
     assert nodes["second"]["status"] in ("SKIPPED", "PENDING"), nodes["second"]
+    db.rollback()
     events = {
         e.event_type
         for e in db.scalars(
@@ -525,7 +527,7 @@ def test_observer_cannot_cancel_and_cannot_set_budget(client, db, world):
 def test_cross_project_cancel_returns_404(client, db, world, superuser):
     other = factories.make_project(db, superuser)
     stranger = _user(db, "exec004-other")
-    factories.grant_membership(db, other, stranger, "owner")
+    factories.grant_membership(db, other, stranger, "redteam")
     headers = factories.auth_headers(stranger)
 
     run = _enqueue(db, world, {"command": "sleep_probe", "seconds": 30})

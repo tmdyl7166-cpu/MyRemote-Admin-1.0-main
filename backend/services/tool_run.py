@@ -250,6 +250,20 @@ def enqueue_run(
             reason=run.error,
             metric=ec.METRIC_RUNTIME,
         )
+        ec.record_event(
+            db,
+            ec.BUDGET_REJECTED,
+            project_id=run.project_id,
+            run_ref=run.run_ref,
+            actor=actor,
+            detail={
+                "level": ec.LEVEL_RUN,
+                "metric": ec.METRIC_RUNTIME,
+                "remaining_ms": remaining_runtime,
+                "reason": run.error,
+                "requested": dict(limits),
+            },
+        )
         raise ToolRunBlocked(run.error)
     try:
         reservation = ec.reserve_budget(

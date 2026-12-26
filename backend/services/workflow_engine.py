@@ -603,22 +603,11 @@ def _run_budget_remaining(db: Session, run: WorkflowRuns) -> Dict[str, Optional[
     return dict(data.get("metrics") or {})
 
 
-def _consume_run_budget(db: Session, run: WorkflowRuns, actual: Dict[str, int]) -> None:
-    """只记运行级用量（项目额度由子工具运行计入，避免重复扣）。"""
-    ec.consume_budget(
-        db,
-        run_ref=run.run_ref,
-        project_id=run.project_id,
-        actual=actual,
-        levels=[(ec.LEVEL_RUN, run.run_ref)],
-    )
-
-
 def _settle_run_budget(db: Session, run: WorkflowRuns, actual: Dict[str, int]) -> None:
     """结算运行级预留。
 
-    运行级用量在节点边界已经用 `_consume_run_budget` 累计过，这里不再重复记 used
-    （避免同一段耗时记两次），只把预留还回去。
+    运行级"操作数"在节点启动前已预留、节点结束时按真实用量结算；这里只负责把
+    运行级剩余预留（含并发计数）还回去，避免同一段消耗被记两次。
     """
     record = run.budget_reservation if isinstance(run.budget_reservation, dict) else None
     if not record:
@@ -789,6 +778,36 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                 return run
 
             # node_type == "tool"：直接复用统一执行引擎，不自己起进程
+            # 运行级预算必须在启动节点"之前"预留：额度不够时节点不能被启动，
+            # 更不能跑完再记账（那样"预算耗尽阻止下游"就是假的）。
+            try:
+                node_reservation = ec.reserve_budget(
+                    db,
+                    run_ref=run.run_ref,
+                    project_id=run.project_id,
+                    requested={ec.METRIC_OPERATIONS: 1},
+                    actor=actor,
+                )
+            except ec.BudgetRejected as rejected:
+                ec.mark_exhausted(
+                    db,
+                    run_ref=run.run_ref,
+                    project_id=run.project_id,
+                    level=ec.LEVEL_RUN,
+                    scope_ref=run.run_ref,
+                    reason=str(rejected),
+                    metric=rejected.metric,
+                )
+                _close_run(
+                    db, run, status=RUN_TIMEOUT,
+                    error=f"运行级预算耗尽，节点 {key} 未启动：{rejected}",
+                    keep_nodes=node_rows, deps=deps, order=order, failed_key=key,
+                    actor=actor, elapsed_ms=int((time.monotonic() - started) * 1000),
+                )
+                _settle_run_budget(db, run, {"runtime_ms": int((time.monotonic() - started) * 1000)})
+                return run
+            node_reservation_record = ec.dump_reservation(node_reservation)
+
             _ensure_node_budget(db, run, key, node)
             row.status = NODE_RUNNING
             row.attempt = int(row.attempt or 0) + 1
@@ -848,7 +867,7 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                 # skip_downstream / continue：继续推进，最终按整体结果标 PARTIAL
                 if policy == "skip_downstream":
                     _skip_downstream(db, run, node_rows, deps, key, actor=actor)
-            # 节点成功也要记账
+            # 节点自己的额度（节点级预算）按实际用量记账
             if node_status == NODE_SUCCEEDED:
                 ec.consume_budget(
                     db,
@@ -857,26 +876,13 @@ def execute_run(run_id: str, resume_actor: Optional[Users] = None) -> Optional[W
                     actual={"runtime_ms": elapsed_ms, "operations": 1},
                     levels=[(ec.LEVEL_NODE, f"{run.run_ref}:{key}")],
                 )
-            try:
-                _consume_run_budget(db, run, {"runtime_ms": elapsed_ms, "operations": 1})
-            except ec.BudgetRejected as rejected:
-                # 运行级额度打穿：后续节点必须停，run 记 TIMEOUT/BUDGET 收口
-                ec.mark_exhausted(
-                    db,
-                    run_ref=run.run_ref,
-                    project_id=run.project_id,
-                    level=ec.LEVEL_RUN,
-                    scope_ref=run.run_ref,
-                    reason=str(rejected),
-                )
-                _close_run(
-                    db, run, status=RUN_TIMEOUT,
-                    error=f"运行级预算耗尽：{rejected}",
-                    keep_nodes=node_rows, deps=deps, order=order, failed_key=key,
-                    actor=actor, elapsed_ms=int((time.monotonic() - started) * 1000),
-                )
-                _settle_run_budget(db, run, {"runtime_ms": int((time.monotonic() - started) * 1000)})
-                return run
+            # 运行级预留按真实用量结算（不是事后追加扣减，避免重复计一次）
+            ec.settle_recorded(
+                db,
+                record=node_reservation_record,
+                actual={"runtime_ms": elapsed_ms, "operations": 1},
+                note=f"workflow node {key} 结算",
+            )
 
         _close_run(db, run, status=None, error=None, keep_nodes=node_rows, deps=deps,
                    order=order, failed_key=None, actor=actor, elapsed_ms=int((time.monotonic() - started) * 1000))
@@ -1014,14 +1020,19 @@ def _close_run(
     actor: Optional[Users],
     elapsed_ms: Optional[int] = None,
 ) -> WorkflowRuns:
-    """收口：block 策略把剩余节点标 SKIPPED，再按节点结果计算 run 终态。"""
-    if status == RUN_FAILED:
+    """收口：block/超时/取消策略把剩余节点标 SKIPPED，再按节点结果计算 run 终态。"""
+    if status in (RUN_FAILED, RUN_TIMEOUT, RUN_CANCELLED):
+        reason = {
+            RUN_FAILED: f"上游 {failed_key} 失败（策略 block），本节点未执行",
+            RUN_TIMEOUT: f"运行已超时/预算耗尽（{failed_key}），本节点未启动",
+            RUN_CANCELLED: "运行已取消，本节点未执行",
+        }[status]
         for key in order:
             row = keep_nodes.get(key)
             if row is None or row.status in NODE_TERMINAL:
                 continue
             _finish_node(db, run, row, status=NODE_SKIPPED,
-                         error=f"上游 {failed_key} 失败（策略 block），本节点未执行",
+                         error=reason,
                          detail={"blocked_by": failed_key})
 
     rows = list(keep_nodes.values())
