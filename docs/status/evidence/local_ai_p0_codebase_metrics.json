@@ -1,0 +1,243 @@
+{
+ "generated_at": "2026-12-26T06:20:20.131034+00:00",
+ "git_head": "73bda865",
+ "backend_py": {
+  "exists": true,
+  "files": 232,
+  "lines": 62778
+ },
+ "frontend_src": {
+  "exists": true,
+  "files": 147,
+  "lines": 37943
+ },
+ "worker_agent": {
+  "exists": true,
+  "files": 6,
+  "lines": 682
+ },
+ "scripts_dir": {
+  "exists": true,
+  "files": 33,
+  "lines": 9581
+ },
+ "development_monitor": {
+  "exists": true,
+  "files": 37,
+  "lines": 4581
+ },
+ "uda_manager": {
+  "exists": true,
+  "files": 12,
+  "lines": 750
+ },
+ "backend_tests": {
+  "files": 48,
+  "cases": 508
+ },
+ "development_monitor_tests": {
+  "files": 10,
+  "cases": 49
+ },
+ "frontend_tests": {
+  "files": 20,
+  "cases": 121
+ },
+ "scripts_inventory": [
+  {
+   "path": "scripts/audit/_p1_alignment_check.py",
+   "size": 3687,
+   "summary": "副本库校验 0021：升级 → 收列 → 降级 → 再升级（不触碰仓库真实库）。"
+  },
+  {
+   "path": "scripts/audit/_p1_db_facts.py",
+   "size": 2137,
+   "summary": "打印 P1 相关真实库事实（只读）：head、表数、三张新表行数、快照分布。"
+  },
+  {
+   "path": "scripts/audit/_p1_migration_check.py",
+   "size": 1211,
+   "summary": "临时校验：0020 在副本库上可降级、可再升级（不触碰仓库真实库）。"
+  },
+  {
+   "path": "scripts/audit/count_tables.py",
+   "size": 462,
+   "summary": "只读：输出真实库的表清单与数量（用于审计报告口径核对）。"
+  },
+  {
+   "path": "scripts/audit/doc_capability_audit.py",
+   "size": 4749,
+   "summary": "DOC（Developer & Operations Control Center）能力事实盘点（只读）。"
+  },
+  {
+   "path": "scripts/audit/doc_e2e_closure.py",
+   "size": 20199,
+   "summary": "DOC（Developer & Operations Control Center）端到端闭环探针（在数据库副本上执行）。"
+  },
+  {
+   "path": "scripts/audit/gen_api_docs.py",
+   "size": 8409,
+   "summary": "从 docs/api/api_inventory_snapshot.json 生成 docs/api 的两份\"由代码推导\"的文档（02 / 03 + 快照）。"
+  },
+  {
+   "path": "scripts/audit/gen_api_inventory.py",
+   "size": 4481,
+   "summary": "生成 docs/api 所需真实数据：路由清单、表清单、前端服务→接口、页面→服务。"
+  },
+  {
+   "path": "scripts/audit/gen_database_schema_doc.py",
+   "size": 8558,
+   "summary": "重新生成 docs/architecture/DATABASE_SCHEMA.md（只读真实库 + ORM 模型，不抄旧文档）。"
+  },
+  {
+   "path": "scripts/audit/local_ai_p0_assessment.py",
+   "size": 65980,
+   "summary": "LOCAL_AI P0 能力盘点 / 新旧模块映射 / 缺口清单（带证据校验的机器可读产物）。"
+  },
+  {
+   "path": "scripts/audit/local_ai_p0_audit.py",
+   "size": 49397,
+   "summary": "LOCAL_AI P0 只读仓库审计（可重复执行，不修改业务库/不删除文件）。"
+  },
+  {
+   "path": "scripts/audit/local_ai_p0_http_probe.py",
+   "size": 8528,
+   "summary": "LOCAL_AI P0 真实 HTTP 探测（只针对临时数据库副本，不触碰仓库根 test_database.db）。"
+  },
+  {
+   "path": "scripts/audit/p0_audit.py",
+   "size": 9399,
+   "summary": "P0 只读审计脚本（可复跑）：导出全部后端端点、静态权限推断、DB 读写推断、前端调用映射、数据库与监控盘点。"
+  },
+  {
+   "path": "scripts/audit/p1_acceptance.py",
+   "size": 18325,
+   "summary": "P1 真机验收 v2：对**已经在跑的真实后端**（默认 127.0.0.1:8011、仓库根 test_database.db）取证。"
+  },
+  {
+   "path": "scripts/audit/phase0_facts.py",
+   "size": 3272,
+   "summary": "Phase 0 基线事实采集（只读）"
+  },
+  {
+   "path": "scripts/audit/probe_0025_migration.py",
+   "size": 4154,
+   "summary": "0025 迁移升级/回滚探针（在数据库副本上执行，不碰真实库）。"
+  },
+  {
+   "path": "scripts/audit/probe_0026_migration.py",
+   "size": 5425,
+   "summary": "只读+副本库探针：验证迁移 0026 的升级 / 降级 / 重放与权限码计数。"
+  },
+  {
+   "path": "scripts/audit/probe_0027_migration.py",
+   "size": 4500,
+   "summary": "只读+副本库探针：验证迁移 0027（TASK-TOOL-001 工具台账补登 Syft / Grype）。"
+  },
+  {
+   "path": "scripts/audit/probe_0028_migration.py",
+   "size": 5480,
+   "summary": "副本库探针：验证迁移 0028（TASK-FIND-001 统一发现项 + 发现项权限码）。"
+  },
+  {
+   "path": "scripts/audit/probe_execution004_api.py",
+   "size": 25295,
+   "summary": "TASK-EXECUTION-004（0035 执行控制）真实 HTTP 探针"
+  },
+  {
+   "path": "scripts/audit/probe_find001_api.py",
+   "size": 17194,
+   "summary": "TASK-FIND-001 真实 HTTP 探针（真实库副本 + 迁移到 0028 + 真实 uvicorn + 真实 JWT）"
+  },
+  {
+   "path": "scripts/audit/probe_members_api.py",
+   "size": 3152,
+   "summary": "真实库 API 探针：验证前端「项目成员与角色」页消费的全部接口在真实数据上可用（只读，不写库）。"
+  },
+  {
+   "path": "scripts/audit/probe_node001_api.py",
+   "size": 22557,
+   "summary": "TASK-NODE-001 真实 HTTP 探针（真实库副本 + 迁移到 0030 + 真实 uvicorn + 真实 JWT + 真实心跳令牌）"
+  },
+  {
+   "path": "scripts/audit/probe_pi001_api.py",
+   "size": 15858,
+   "summary": "TASK-PI-001 真实 HTTP 探针（副本库 + 真实 uvicorn + 真实 git 读取）"
+  },
+  {
+   "path": "scripts/audit/probe_queue001_api.py",
+   "size": 24506,
+   "summary": "TASK-QUEUE-001 真实 HTTP 探针（真实库副本 + 迁移到 0031 + 真实 uvicorn + 真实 JWT + 真实 Worker 令牌）"
+  },
+  {
+   "path": "scripts/audit/probe_queue002_api.py",
+   "size": 24750,
+   "summary": "TASK-QUEUE-002 真实 HTTP 探针（副本库 → 0032 → 真实 uvicorn → 真实外部 Worker 进程）"
+  },
+  {
+   "path": "scripts/audit/probe_tool001_api.py",
+   "size": 16078,
+   "summary": "TASK-TOOL-001 真实 HTTP 探针（副本库 + 真实 uvicorn + 真实 JWT）"
+  },
+  {
+   "path": "scripts/audit/probe_tool001_state_api.py",
+   "size": 25692,
+   "summary": "TASK-TOOL-001（0033 状态机与真实执行）真实 HTTP 探针"
+  },
+  {
+   "path": "scripts/audit/probe_tool002_health_api.py",
+   "size": 12842,
+   "summary": "TASK-TOOL-002 真实 HTTP 探针（真实库副本 + 迁移到 0029 + 真实 uvicorn + 真实 JWT）"
+  },
+  {
+   "path": "scripts/audit/probe_workflow001_api.py",
+   "size": 26135,
+   "summary": "TASK-WORKFLOW-001（0034 工作流引擎）真实 HTTP 探针"
+  },
+  {
+   "path": "scripts/audit/run_vitest_serial.ps1",
+   "size": 383,
+   "summary": "串行运行前端单测并把输出写到固定日志（避免工具调用超时中断）"
+  },
+  {
+   "path": "scripts/audit/smoke_project_scan.py",
+   "size": 1104,
+   "summary": "只读冒烟：对指定目录跑一次静态扫描并打印摘要（不写库、写任何文件）。"
+  },
+  {
+   "path": "scripts/start_cloud.sh",
+   "size": 2211,
+   "summary": "!/usr/bin/env bash"
+  },
+  {
+   "path": "backend/scripts/__init__.py",
+   "size": 0,
+   "summary": ""
+  },
+  {
+   "path": "backend/scripts/create_initial_admin.py",
+   "size": 3650,
+   "summary": "AI Red Team - 初始超级管理员创建脚本（幂等）"
+  },
+  {
+   "path": "backend/scripts/smoke_live_api.py",
+   "size": 10015,
+   "summary": "真实服务端到端冒烟：启动 uvicorn（临时库）后，按真实 API 页面的调用顺序走一遍核心链路。"
+  },
+  {
+   "path": "worker-agent/scripts/run.ps1",
+   "size": 263,
+   "summary": "Windows PowerShell 启动脚本"
+  },
+  {
+   "path": "worker-agent/scripts/run.sh",
+   "size": 185,
+   "summary": "!/usr/bin/env bash"
+  }
+ ],
+ "api_v1_files": 30,
+ "service_files": 62,
+ "alembic_migration_files": 35,
+ "frontend_page_files": 61,
+ "frontend_service_files": 33
+}

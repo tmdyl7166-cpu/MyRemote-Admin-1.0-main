@@ -11,7 +11,7 @@ docs/
 ├── README.md               本文档（索引）
 ├── frontend/               前端信息架构（唯一正式说明）
 ├── api/                    API 架构 / 目录 / 页面映射 / 数据模型 / 时序 / 差距 / 验收（01–07）
-├── status/                 当前状态、验收、审计、差距（"现在到哪了"）
+├── status/                 当前状态、验收、审计、差距（"现在到哪了"；含 `status/evidence/` 机器可读证据）
 ├── planning/               路线、能力定义、部署核心（"接下来做什么"）
 ├── architecture/           架构、数据库、项目描述（"系统是什么"）
 ├── reports/phases/         历史阶段报告（只读存档）
@@ -51,6 +51,12 @@ docs/
 | `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` | **四身份平台结构 / 控制中心内部架构 / 红方活动台账 / 预先授权自动批准 / 远程靶场（RANGE-01～03）/ 红方信息获取能力**唯一进度文档：59 模块目录、七维台账口径、六态、R1–R7 策略、靶场目标与连通检查口径、12 类信息能力与九态口径、真机数字与未做项 | 本轮相关能力只在此追加 |
 | `DEV_INFRA_AUDIT.md` | 开发基础设施审计、工具与监控能力清单、测试基线 | 基线变化时更新 |
 | `FULL_REPOSITORY_AUDIT.md` | 全仓库审计快照：目录、代码规模、路由、数据层、缺陷清单 | 大版本或结构大变时更新 |
+| `LOCAL_AI_P0_REPOSITORY_AUDIT.md` | **LOCAL_AI P0 全仓只读审计**（任务 `TASK-LOCAL-AI-P0-001`）：后端 244 操作/206 路径、前端 68 路由/61 页面/200 调用、DB 迁移链 0001→0035 与 69 表 vs 67 ORM、真实 HTTP 探测、仓库卫生/凭据风险、只读保证与已知限制 | 只读审计基线；P1 起以新证据更新，不沿用旧数字 |
+| `LOCAL_AI_P0_MODULE_INVENTORY.md` | **LOCAL_AI P0 能力盘点（41 项）**：每项按 REAL_IMPLEMENTED / INTERFACE_ONLY / PARTIAL / MOCK / UNUSED / BROKEN / NOT_EXIST 分类并附代码/接口/表/测试证据 | 每阶段能力变化时更新并重跑校验 |
+| `LOCAL_AI_P0_MIGRATION_MATRIX.md` | **LOCAL_AI P0 新旧模块映射（36 项）**：KEEP/EXTEND/MIGRATE/MERGE/RETIRE/ISOLATE 六类 + 5 项 NEW 新建能力，含目标平台区域、阶段与受影响文件/表 | 模块迁移或退役决策变化时更新 |
+| `LOCAL_AI_P0_GAP_LIST.md` | **LOCAL_AI P0 缺口清单（20 项）**：P0 6 / P1 10 / P2 4，按 P1–P12 阶段映射，含证据、影响与建议 | 每个阶段闭合缺口时更新状态 |
+| `LOCAL_AI_P0_ACCEPTANCE.md` | **LOCAL_AI P0 验收报告**：验收标准逐条核对、交付物清单、证据清单、复跑命令、状态分级与待确认事项 | P0 验收基线；确认后才进入 P1 |
+| `status/evidence/local_ai_p0_*.json` | P0 机器可读证据（10 个）：后端/前端/数据库/卫生/代码规模/HTTP 探测/能力盘点/迁移矩阵/缺口/汇总；由 `scripts/audit/local_ai_p0_*.py` 可重复生成 | 脚本覆盖，不手改 |
 | `MILESTONE_PROGRESS.md` | 里程碑跟踪 | 里程碑变化时更新 |
 | `VERSION_HISTORY.md` | 版本迭代历史 | 发版时追加 |
 | `FINAL_STATE_DOCUMENT.md` | 早期最终状态声明（历史依据） | 只读 |

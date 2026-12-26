@@ -1,0 +1,413 @@
+{
+ "generated_at": "2026-12-26T06:20:20.131034+00:00",
+ "git": {
+  "head": "73bda865",
+  "branch": "main",
+  "dirty_entries": 8,
+  "dirty_sample": [
+   "M docs/README.md",
+   "?? docs/status/LOCAL_AI_P0_GAP_LIST.md",
+   "?? docs/status/LOCAL_AI_P0_MIGRATION_MATRIX.md",
+   "?? docs/status/LOCAL_AI_P0_MODULE_INVENTORY.md",
+   "?? docs/status/LOCAL_AI_P0_REPOSITORY_AUDIT.md",
+   "?? scripts/audit/local_ai_p0_assessment.py",
+   "?? scripts/audit/local_ai_p0_audit.py",
+   "?? scripts/audit/local_ai_p0_http_probe.py"
+  ]
+ },
+ "tracked_total": 20523,
+ "tracked_by_top_level": {
+  "development-monitor": 19809,
+  "backend": 234,
+  "frontend": 156,
+  "docs": 143,
+  "UDA-Manager": 90,
+  "scripts": 30,
+  "<root>": 14,
+  "migrations": 13,
+  "worker-agent": 13,
+  ".clinerules": 12,
+  ".skills": 6,
+  ".devcontainer": 2,
+  "clients": 1
+ },
+ "tracked_categories": {
+  "node_modules": {
+   "count": 19759,
+   "examples": [
+    "development-monitor/frontend/node_modules/.bin/baseline-browser-mapping",
+    "development-monitor/frontend/node_modules/.bin/baseline-browser-mapping.cmd",
+    "development-monitor/frontend/node_modules/.bin/baseline-browser-mapping.ps1",
+    "development-monitor/frontend/node_modules/.bin/browserslist",
+    "development-monitor/frontend/node_modules/.bin/browserslist.cmd",
+    "development-monitor/frontend/node_modules/.bin/browserslist.ps1",
+    "development-monitor/frontend/node_modules/.bin/esbuild",
+    "development-monitor/frontend/node_modules/.bin/esbuild.cmd",
+    "development-monitor/frontend/node_modules/.bin/esbuild.ps1",
+    "development-monitor/frontend/node_modules/.bin/jsesc"
+   ]
+  },
+  "build_dist": {
+   "count": 149,
+   "examples": [
+    "development-monitor/frontend/dist/assets/index-DGthE1ZU.js",
+    "development-monitor/frontend/dist/assets/index-aWdKHYuB.css",
+    "development-monitor/frontend/dist/index.html",
+    "development-monitor/frontend/node_modules/@ant-design/cssinjs/dist/umd/cssinjs.min.js",
+    "development-monitor/frontend/node_modules/@ant-design/icons/dist/index.umd.js",
+    "development-monitor/frontend/node_modules/@ant-design/icons/dist/index.umd.min.js",
+    "development-monitor/frontend/node_modules/@ant-design/react-slick/dist/react-slick.js",
+    "development-monitor/frontend/node_modules/@ant-design/react-slick/dist/react-slick.js.map",
+    "development-monitor/frontend/node_modules/@ant-design/react-slick/dist/react-slick.min.js",
+    "development-monitor/frontend/node_modules/@ant-design/react-slick/dist/react-slick.min.js.map"
+   ]
+  },
+  "virtualenv": {
+   "count": 0,
+   "examples": []
+  },
+  "database_files": {
+   "count": 0,
+   "examples": []
+  },
+  "log_files": {
+   "count": 0,
+   "examples": []
+  },
+  "python_cache": {
+   "count": 0,
+   "examples": []
+  },
+  "editor_state": {
+   "count": 1,
+   "examples": [
+    "development-monitor/frontend/tsconfig.tsbuildinfo"
+   ]
+  },
+  "secret_like_names": {
+   "count": 4,
+   "examples": [
+    "p1c_session.json",
+    "p1c_token.txt",
+    "p2c_token.txt",
+    "p2d_token.txt"
+   ]
+  },
+  "root_legacy_files": {
+   "count": 9,
+   "examples": [
+    "full_rename.py",
+    "image.png",
+    "p1c_session.json",
+    "p1c_token.txt",
+    "p2c_token.txt",
+    "p2d_token.txt",
+    "rename_project.py",
+    "红方实时内容呈现系统md",
+    "项目最终效果全说明.md"
+   ]
+  }
+ },
+ "large_tracked_files": [
+  {
+   "path": "development-monitor/frontend/node_modules/@esbuild/win32-x64/esbuild.exe",
+   "size_bytes": 9913856
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/typescript/lib/typescript.js",
+   "size_bytes": 9112572
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd-with-locales.js.map",
+   "size_bytes": 7585708
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd-with-locales.min.js.map",
+   "size_bytes": 7441521
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd.js.map",
+   "size_bytes": 6831893
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd.min.js.map",
+   "size_bytes": 6785977
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/typescript/lib/_tsc.js",
+   "size_bytes": 6213092
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd-with-locales.js",
+   "size_bytes": 5114930
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd.js",
+   "size_bytes": 4602142
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@rollup/rollup-win32-x64-msvc/rollup.win32-x64-msvc.node",
+   "size_bytes": 2818048
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@ant-design/icons/dist/index.umd.js",
+   "size_bytes": 2725532
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@rollup/rollup-win32-x64-gnu/rollup.win32-x64-gnu.node",
+   "size_bytes": 2173952
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/vite/dist/node/chunks/dep-BK3b2jBa.js",
+   "size_bytes": 2086035
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/typescript/lib/lib.dom.d.ts",
+   "size_bytes": 1874901
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd-with-locales.min.js",
+   "size_bytes": 1850054
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/antd/dist/antd.min.js",
+   "size_bytes": 1538849
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@babel/parser/lib/index.js.map",
+   "size_bytes": 1504144
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/react-dom/umd/react-dom.development.js",
+   "size_bytes": 1080227
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/rollup/dist/es/shared/node-entry.js",
+   "size_bytes": 1052302
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/rollup/dist/shared/rollup.js",
+   "size_bytes": 1050647
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/react-dom/cjs/react-dom.development.js",
+   "size_bytes": 1029622
+  },
+  {
+   "path": "development-monitor/frontend/dist/assets/index-DGthE1ZU.js",
+   "size_bytes": 972087
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/csstype/index.d.ts",
+   "size_bytes": 961799
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@ant-design/icons/dist/index.umd.min.js",
+   "size_bytes": 869004
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@babel/types/lib/index.d.ts",
+   "size_bytes": 666018
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/typescript/lib/lib.webworker.d.ts",
+   "size_bytes": 609557
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/typescript/lib/typescript.d.ts",
+   "size_bytes": 588085
+  },
+  {
+   "path": "development-monitor/frontend/node_modules/@babel/parser/lib/index.js",
+   "size_bytes": 532754
+  },
+  {
+   "path": "docs/acceptance/crawler-run-20261224.png",
+   "size_bytes": 510450
+  }
+ ],
+ "secret_scan": {
+  "files_scanned": 690,
+  "hits": [
+   {
+    "path": "backend/scripts/smoke_live_api.py",
+    "line": 34,
+    "category": "secret_assignment",
+    "risk": "medium",
+    "in_test_path": false
+   },
+   {
+    "path": "development-monitor/tests/test_redaction.py",
+    "line": 32,
+    "category": "aws_access_key",
+    "risk": "high",
+    "in_test_path": true
+   },
+   {
+    "path": "development-monitor/tests/test_redaction.py",
+    "line": 34,
+    "category": "aws_access_key",
+    "risk": "high",
+    "in_test_path": true
+   },
+   {
+    "path": "frontend/src/services/http.test.ts",
+    "line": 27,
+    "category": "secret_assignment",
+    "risk": "medium",
+    "in_test_path": true
+   },
+   {
+    "path": "frontend/src/services/services.test.ts",
+    "line": 25,
+    "category": "secret_assignment",
+    "risk": "medium",
+    "in_test_path": true
+   },
+   {
+    "path": "frontend/src/test/auth.test.tsx",
+    "line": 41,
+    "category": "secret_assignment",
+    "risk": "medium",
+    "in_test_path": true
+   },
+   {
+    "path": "p1c_session.json",
+    "line": 1,
+    "category": "jwt",
+    "risk": "high",
+    "in_test_path": false
+   },
+   {
+    "path": "p1c_token.txt",
+    "line": 1,
+    "category": "jwt",
+    "risk": "high",
+    "in_test_path": false
+   },
+   {
+    "path": "p2c_token.txt",
+    "line": 1,
+    "category": "jwt",
+    "risk": "high",
+    "in_test_path": false
+   },
+   {
+    "path": "p2d_token.txt",
+    "line": 1,
+    "category": "jwt",
+    "risk": "high",
+    "in_test_path": false
+   }
+  ],
+  "hit_count": 10,
+  "high_risk_hit_count": 6
+ },
+ "secret_like_tracked_files_shape": [
+  {
+   "path": "p1c_session.json",
+   "size": 407,
+   "looks_like_jwt": false,
+   "json_keys": [
+    "display_name",
+    "email",
+    "id",
+    "is_active",
+    "is_superuser",
+    "permissions",
+    "role",
+    "roles",
+    "token",
+    "user",
+    "username"
+   ]
+  },
+  {
+   "path": "p1c_token.txt",
+   "size": 188,
+   "looks_like_jwt": true,
+   "json_keys": []
+  },
+  {
+   "path": "p2c_token.txt",
+   "size": 188,
+   "looks_like_jwt": true,
+   "json_keys": []
+  },
+  {
+   "path": "p2d_token.txt",
+   "size": 188,
+   "looks_like_jwt": true,
+   "json_keys": []
+  }
+ ],
+ "runtime_artifacts": {
+  "root_database": {
+   "path": "test_database.db",
+   "exists": true,
+   "size_mb": 3.98
+  },
+  "root_database_backups": {
+   "count": 27,
+   "size_mb": 58.0,
+   "example": "test_database.db.bak-20261226124011"
+  },
+  "root_log_files": {
+   "count": 36,
+   "size_mb": 0.36
+  },
+  "backend_venv": {
+   "exists": true,
+   "files": 3573,
+   "size_mb": 85.38
+  },
+  "frontend_node_modules": {
+   "exists": true,
+   "files": 23397,
+   "size_mb": 191.48
+  },
+  "frontend_dist": {
+   "exists": true,
+   "files": 97,
+   "size_mb": 1.92
+  },
+  "development_monitor_node_modules": {
+   "exists": true,
+   "files": 19763,
+   "size_mb": 126.37
+  },
+  "development_monitor_venv": {
+   "exists": true,
+   "files": 1731,
+   "size_mb": 27.5
+  },
+  "development_monitor_pytest_cache": {
+   "exists": true,
+   "files": 5,
+   "size_mb": 0.0
+  },
+  "var_dir": {
+   "exists": true,
+   "files": 641,
+   "size_mb": 9.36
+  },
+  "evidence_dir": {
+   "exists": true,
+   "files": 19,
+   "size_mb": 0.01
+  },
+  "root_pytest_cache": {
+   "exists": true,
+   "files": 5,
+   "size_mb": 0.04
+  },
+  "backend_env_exists": false,
+  "root_env_exists": false
+ },
+ "gitignore_notes": {
+  "ignores_frontend_node_modules": true,
+  "ignores_development_monitor_node_modules": false,
+  "ignores_db": true,
+  "ignores_logs": true
+ }
+}

@@ -1,0 +1,75 @@
+{
+ "generated_at": "2026-12-26T06:20:20.131034+00:00",
+ "task": "TASK-LOCAL-AI-P0-001",
+ "git": {
+  "head": "73bda865",
+  "branch": "main",
+  "dirty_entries": 8
+ },
+ "backend": {
+  "operations": 244,
+  "unique_paths": 206,
+  "by_auth_level_static": {
+   "admin": 5,
+   "public": 17,
+   "superuser": 16,
+   "user": 206
+  },
+  "routes_with_frontend_caller": 199,
+  "routes_without_frontend_caller": 45
+ },
+ "frontend": {
+  "routes": 68,
+  "nav_items": 62,
+  "nav_preview_items": 12,
+  "pages": 61,
+  "pages_without_backend_call": 10,
+  "api_calls": 200,
+  "api_calls_matched_backend": 200,
+  "unused_pages": [
+   "frontend/src/pages/TestApplicationFactoryPage.tsx"
+  ],
+  "unused_components": [],
+  "unused_services": []
+ },
+ "database": {
+  "revision": "0035_execution_control",
+  "actual_tables": 69,
+  "orm_tables": 67,
+  "migration_files": 35,
+  "chain_linear": true,
+  "db_matches_head": true,
+  "missing_in_db": [],
+  "extra_in_db": [
+   "network_evidence"
+  ],
+  "column_mismatches": 0
+ },
+ "hygiene": {
+  "tracked_total": 20523,
+  "tracked_node_modules": 19759,
+  "tracked_build_dist": 149,
+  "tracked_secret_like_names": [
+   "p1c_session.json",
+   "p1c_token.txt",
+   "p2c_token.txt",
+   "p2d_token.txt"
+  ],
+  "secret_hits_total": 10,
+  "secret_hits_high": 6,
+  "root_database_backups": 27,
+  "root_log_files": 36
+ },
+ "evidence_files": [
+  "local_ai_p0_backend_inventory.json",
+  "local_ai_p0_codebase_metrics.json",
+  "local_ai_p0_database_inventory.json",
+  "local_ai_p0_frontend_inventory.json",
+  "local_ai_p0_gap_list.json",
+  "local_ai_p0_http_probe.json",
+  "local_ai_p0_migration_matrix.json",
+  "local_ai_p0_module_inventory.json",
+  "local_ai_p0_repo_hygiene.json",
+  "local_ai_p0_summary.json"
+ ]
+}

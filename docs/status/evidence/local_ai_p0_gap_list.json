@@ -1,0 +1,281 @@
+{
+ "generated_at": "2026-12-26T06:21:43.513723+00:00",
+ "task": "TASK-LOCAL-AI-P0-001",
+ "gap_count": 20,
+ "by_severity": {
+  "P0": 6,
+  "P1": 10,
+  "P2": 4
+ },
+ "by_stage": {
+  "P1": 4,
+  "P1/P10": 1,
+  "P1/P12": 1,
+  "P10": 1,
+  "P10/P11": 1,
+  "P12": 1,
+  "P1（卫生前置）": 1,
+  "P1（安全前置）": 1,
+  "P2": 1,
+  "P2/P7": 1,
+  "P3/P4": 1,
+  "P5": 1,
+  "P6": 1,
+  "P6/P7/P10": 1,
+  "P7": 1,
+  "P8": 1,
+  "P9": 1
+ },
+ "gaps": [
+  {
+   "id": "G-01",
+   "severity": "P1",
+   "stage": "P1",
+   "title": "产品定义与文档入口仍以红蓝攻防为主体",
+   "evidence": [
+    "README.md（项目概述仍为“AI 驱动的安全测试与攻防模拟平台”）",
+    "backend/main.py（FastAPI title=AI Red Team API）",
+    "frontend/src/config/navigation.tsx（五区导航：控制中心/红方/蓝方/工具/靶场）"
+   ],
+   "impact": "新平台定位、导航与权限模型无法统一；P1 必须先重写 README / 架构文档入口。",
+   "recommendation": "P1 重写 README、ARCHITECTURE、PROJECT_DESCRIPTION 与导航基线为 Local AI Developer & Research Control Center。"
+  },
+  {
+   "id": "G-02",
+   "severity": "P1",
+   "stage": "P1",
+   "title": "状态文档与真实代码/数据库存在版本漂移",
+   "evidence": [
+    "docs/status/CURRENT_PROJECT_STATE.md §0-J 记录迁移 head=0034_workflow_engine、64 表、236 操作/199 paths、50 页面",
+    "本次实测：迁移 head=0035_execution_control、69 表、244 操作/206 唯一路径、61 页面文件、68 前端路由",
+    "主库 api_endpoints 仅 185 行（上次启动快照，未覆盖当前 244 操作）"
+   ],
+   "impact": "沿用旧数字会误判系统规模与迁移状态；P1 文档与验收基线必须以实测为准。",
+   "recommendation": "P1 用本次 evidence 更新 CURRENT_PROJECT_STATE / FEATURE_ACCEPTANCE_MATRIX，并统一文档口径。"
+  },
+  {
+   "id": "G-03",
+   "severity": "P0",
+   "stage": "P3/P4",
+   "title": "本地模型中心与 Provider 调用层完全缺失",
+   "evidence": [
+    "全仓无 llama.cpp/GGUF/embedding/Provider 代码（本次扫描 0 命中）",
+    "backend/api/v1/projects.py 将 ai_inference 标为 NOT_IMPLEMENTED",
+    "frontend/src/pages/SettingsPage.tsx 仅 disabled 的本地模型服务占位"
+   ],
+   "impact": "新平台“模型能运行、能调用、有性能记录”的核心定位无法成立。",
+   "recommendation": "P3 建模型仓库/GGUF/llama.cpp 服务管理与性能记录；P4 建统一 Provider 调用与请求日志。"
+  },
+  {
+   "id": "G-04",
+   "severity": "P0",
+   "stage": "P5",
+   "title": "Agent 引擎与 Orchestrator 缺失",
+   "evidence": [
+    "无 Agent 表/服务/API/页面",
+    "无任务规划、记忆、工具选择、多 Agent 调度代码"
+   ],
+   "impact": "无法实现自然语言任务规划与 Agent 自主编排。",
+   "recommendation": "P5 新建 Agent 定义/角色/能力绑定/运行状态/记忆上下文与 Orchestrator 计划链（复用 RBAC、任务队列、工作流、审批）。"
+  },
+  {
+   "id": "G-05",
+   "severity": "P0",
+   "stage": "P6",
+   "title": "DAG 工作流引擎能力不足（仅可执行基础）",
+   "evidence": [
+    "HTTP 实测 /api/v1/workflows/node-types 仅 start/tool/approval/end",
+    "backend/services/workflow_engine.py NODE_TYPES 仅 4 类；无条件分支/并行扇出/循环/子工作流/动态规划/节点重试策略/局部重跑/结果对比",
+    "已有：拓扑排序、环路检测、版本冻结发布、tool 节点复用 tool_run、审批挂起恢复、取消/超时、幂等、事件"
+   ],
+   "impact": "无法表达“分析项目→检查依赖→发现问题→生成修复计划→运行测试”等条件/并行流程与 Agent 动态 DAG。",
+   "recommendation": "P6 在现有 workflow_engine 上扩展节点类型与调度（不另建引擎），补 DAG 可视化与节点详情。"
+  },
+  {
+   "id": "G-06",
+   "severity": "P1",
+   "stage": "P7",
+   "title": "缺少统一 AI 能力档案模型",
+   "evidence": [
+    "capability_catalog 17 行（available 10 / planned 7）字段只有攻防能力属性；缺依赖模型/工具/知识库、输入输出 Schema、状态、验证结果、最近调用、性能指标、版本",
+    "invoke 仅 web_security_runner 支持直连，其余 blocked/not_implemented"
+   ],
+   "impact": "管理面板只能显示“功能标签”，无法证明某项能力真实可用及依赖链路。",
+   "recommendation": "P7 新增统一能力档案表/服务/API，自动汇聚模型、工具、知识库、Agent、工作流与验证/调用/性能记录。"
+  },
+  {
+   "id": "G-07",
+   "severity": "P0",
+   "stage": "P8",
+   "title": "知识库与向量索引缺失",
+   "evidence": [
+    "无知识库/分块/Embedding/向量检索/RAG 代码与表",
+    "只有 project_source_scans 静态扫描"
+   ],
+   "impact": "模型无法获得项目源码与专业知识上下文。",
+   "recommendation": "P8 新建文档/代码/项目知识库、切分与索引、检索接口、知识更新版本管理。"
+  },
+  {
+   "id": "G-08",
+   "severity": "P1",
+   "stage": "P2/P7",
+   "title": "AI 开发工作台闭环缺失（计划/Diff/确认/备份/应用/测试/回滚）",
+   "evidence": [
+    "有项目扫描、执行控制、审批、证据基础件",
+    "无 LLM 代码生成、修改计划、Diff 展示、备份/应用/回滚闭环与对应 API/表/页面"
+   ],
+   "impact": "无法安全地让 AI 修改代码并可回滚。",
+   "recommendation": "P2/P7 以“计划→Diff→确认→备份→应用→测试→回滚”为合同在现有执行/审批/证据之上实现。"
+  },
+  {
+   "id": "G-09",
+   "severity": "P1",
+   "stage": "P9",
+   "title": "专业研究能力包不完整且多为 preview/声明",
+   "evidence": [
+    "蓝方：0 张业务表、0 专用后端接口，4 个页面仅展示模块声明（INTERFACE_ONLY）",
+    "载体中心：4 个页面无后端调用（INTERFACE_ONLY）",
+    "info_capability_records 0 行；project_profiles / project_source_scans 0 行",
+    "漏洞研究/逆向工程/金融风控无独立模块代码（仅 attack_tools 目录条目）"
+   ],
+   "impact": "旧红蓝模块转为专业能力包时仍有空壳页面，不能用 UI 宣称能力已实现。",
+   "recommendation": "P9 逐项评估保留/补后端/标记 preview；主导航不得再让红蓝决定。"
+  },
+  {
+   "id": "G-10",
+   "severity": "P1",
+   "stage": "P1/P10",
+   "title": "实时监控/事件模型不统一，缺跨模块 trace_id",
+   "evidence": [
+    "存在 api_calls / audit_log / task_events / workflow_events / worker_events / tool_state_events / tool_state_events? / execution_control_events / finding_events 多套事件",
+    "correlation_id 仅 HTTP 观测与审计链路；workflow/worker/tool 事件无统一 trace_id",
+    "development-monitor 使用独立 SQLite 与独立前端，未接入主后端"
+   ],
+   "impact": "无法在一个任务视图串起“模型→Agent→工具→DAG 节点→结果”的全链路。",
+   "recommendation": "P1/P10 统一事件模型与 trace_id，并将 development-monitor 明确定位为开发期工具（仅统一字段约定）。"
+  },
+  {
+   "id": "G-11",
+   "severity": "P1",
+   "stage": "P10/P11",
+   "title": "能力评估中心缺失",
+   "evidence": [
+    "无基准测试/成功率/退化分析接口与表；仅有 workflow_runs/tool_execution_runs/api_calls 等原始运行数据"
+   ],
+   "impact": "无法持续验证能力是否退化或真实可用。",
+   "recommendation": "P10/P11 在能力档案与统一事件上增加指标聚合、基准用例与失败案例。"
+  },
+  {
+   "id": "G-12",
+   "severity": "P1",
+   "stage": "P10",
+   "title": "隔离执行环境未验证（Docker/VM/浏览器自动化）",
+   "evidence": [
+    "ENABLE_ISOLATED_EXECUTION 默认 false",
+    "现有本地 Worker + 受监督子进程；operation_modes 文档记录无 Docker 时 restore-test 409",
+    "无浏览器自动化执行环境接入"
+   ],
+   "impact": "AI 自主执行的隔离边界不足，无法证明安全执行环境。",
+   "recommendation": "P10 真实验证隔离沙箱与 Python/Node/浏览器环境，失败如实 BLOCKED。"
+  },
+  {
+   "id": "G-13",
+   "severity": "P1",
+   "stage": "P12",
+   "title": "Windows 本地部署/升级/备份恢复脚本缺失",
+   "evidence": [
+    "scripts/ 仅有 start_cloud.sh（云容器）与审计/探针脚本",
+    "backend/db/migrate.py 有迁移自动备份与 verify",
+    "无 Windows 安装/启动/诊断/升级/恢复脚本"
+   ],
+   "impact": "无法满足“Windows 本地部署交付”验收。",
+   "recommendation": "P12 补 Windows 本地部署、诊断、备份、升级、恢复脚本与验收。"
+  },
+  {
+   "id": "G-14",
+   "severity": "P0",
+   "stage": "P1（卫生前置）",
+   "title": "Git 跟踪了大量 node_modules 与构建产物",
+   "evidence": [
+    "git ls-files 共 20523 个文件；development-monitor 占 19809 个",
+    "其中 node_modules 19759 个、dist/build 149 个、tsconfig.tsbuildinfo 1 个",
+    ".gitignore 只忽略 frontend/node_modules 与 frontend/dist，未覆盖 development-monitor/"
+   ],
+   "impact": "仓库体积/克隆/审计噪声巨大，且隐藏真实源码变更。",
+   "recommendation": "P1 先补 .gitignore 并在用户确认后用 git rm --cached 清理索引（不改写历史前先确认），不删除本地文件。"
+  },
+  {
+   "id": "G-15",
+   "severity": "P0",
+   "stage": "P1（安全前置）",
+   "title": "Git 跟踪了疑似有效 JWT / 会话文件（凭据泄漏）",
+   "evidence": [
+    "tracked: p1c_token.txt / p2c_token.txt / p2d_token.txt（内容形态为 JWT）",
+    "tracked: p1c_session.json（含 token 与 user 字段）",
+    "backend/scripts/smoke_live_api.py L34 命中硬编码凭据赋值（medium）",
+    "测试夹具中的高/中命中均为测试数据（development-monitor/tests/test_redaction.py、frontend tests、auth.test.tsx）"
+   ],
+   "impact": "若这些令牌对应真实账号/密钥仍有效，可被直接重放；审计报告不复制密文。",
+   "recommendation": "立即轮换 SECRET_KEY 与相关账号密码/令牌；在用户确认后从 Git 跟踪与历史中清除（P0 不删除、不改写历史）；审查 smoke 脚本凭据来源。"
+  },
+  {
+   "id": "G-16",
+   "severity": "P2",
+   "stage": "P1",
+   "title": "数据库存在无 ORM 模型的 network_evidence 表",
+   "evidence": [
+    "69 实际表 vs 67 ORM 表；network_evidence 仅出现在 0001_baseline_core.py，无 ORM 模型、当前 0 行",
+    "其余表无缺表/列差异（column_mismatches=0）"
+   ],
+   "impact": "模型与实际结构出现旁路，后续迁移/清理易漏。",
+   "recommendation": "P1 确认是保留（补 ORM 模型与迁移）还是归档（单独迁移 drop，需备份与确认）。"
+  },
+  {
+   "id": "G-17",
+   "severity": "P2",
+   "stage": "P1/P12",
+   "title": "根目录 13 个钱包裸 SQL 未纳入 Alembic 且表不存在于当前库",
+   "evidence": [
+    "migrations/*.sql 13 个文件；对应表均不在当前 69 表中；Alembic 链不含它们"
+   ],
+   "impact": "存在两套迁移来源，容易误执行/误判数据库状态。",
+   "recommendation": "确认后归档或正式退役；迁移入口统一 backend/db/migrate.py。"
+  },
+  {
+   "id": "G-18",
+   "severity": "P2",
+   "stage": "P1",
+   "title": "仓库根目录遗留历史文件与大量本地运行产物",
+   "evidence": [
+    "tracked 根目录遗留：image.png(389 KB)、full_rename.py、rename_project.py、项目最终效果全说明.md、红方实时内容呈现系统md 等 9 个",
+    "磁盘未跟踪运行产物：test_database.db 3.98 MB + 27 个备份 58 MB、36 个根日志 0.36 MB、backend/venv 85 MB、frontend/node_modules 191 MB、development-monitor/.venv 27.5 MB、var 9 MB"
+   ],
+   "impact": "污染仓库入口，增加误提交与磁盘占用风险。",
+   "recommendation": "P1 将仍有价值的根文档归档进 docs/，其余按确认清理；本地运行产物保持 .gitignore 并定期清理。"
+  },
+  {
+   "id": "G-19",
+   "severity": "P1",
+   "stage": "P2",
+   "title": "前端存在 10 个无后端调用的页面 / 12 个 preview 导航项 / 1 个未引用页面",
+   "evidence": [
+    "pages_without_backend_call: BlockchainWalletPage, CarrierHtmlPreviewPage, CarrierRecordsPage, CarrierSessionsPage, DefenseIntelligencePage, LinkSimulationPage, OptimizationCenterPage, SettingsPage, TestApplicationFactoryPage, VulnerabilityAnalysisPage",
+    "nav preview=true 12 项（载体 4+软件档案 1、蓝方 7）",
+    "unused_pages: frontend/src/pages/TestApplicationFactoryPage.tsx"
+   ],
+   "impact": "页面看似存在但无真实数据；新导航必须如实标注状态，不能将 preview 页包装为已完成能力。",
+   "recommendation": "P2 导航重构时统一改造成“AI 控制中心 11 区”，旧 preview 页收编到专业研究能力并明确标注，不伪造数据。"
+  },
+  {
+   "id": "G-20",
+   "severity": "P2",
+   "stage": "P6/P7/P10",
+   "title": "多个已实现子系统的业务表在主库为空（需初始化策略而非造数）",
+   "evidence": [
+    "0 行：task_queue, workers, execution_nodes, worker_events, execution_node_events, tool_state_events, tool_health_checks, findings, finding_events, credentials, project_memberships, project_profiles, project_source_scans, workflow_approvals, info_capability_records"
+   ],
+   "impact": "接口真实但缺初始业务数据/配置，页面可能显示空态；不能用演示数据填充冒充完成。",
+   "recommendation": "各阶段验收时用真实操作产生数据并留存证据；初始化仅创建必要配置/权限，不预置假业务记录。"
+  }
+ ]
+}

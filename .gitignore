@@ -59,6 +59,9 @@ frontend/.turbo/
 # 本地证据存储 (仅本地运行，不提交)
 evidence/
 backend/evidence/
+# P0/P1 审计机器可读证据随文档入库（仅放行 docs/status/evidence，不影响上面的运行证据目录）
+!docs/status/evidence/
+!docs/status/evidence/**
 
 # === 其他 ===
 # 可选的本地 AI 运行时 (llama.cpp 源码/构建保持在 repo 外部)

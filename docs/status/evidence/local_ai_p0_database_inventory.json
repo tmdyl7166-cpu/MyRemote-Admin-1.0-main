@@ -1,0 +1,4251 @@
+{
+ "generated_at": "2026-12-26T06:20:20.131034+00:00",
+ "source_db": "test_database.db",
+ "audited_copy": "temporary sqlite backup copy (deleted after run)",
+ "revision": "0035_execution_control",
+ "orm_table_count": 67,
+ "actual_table_count": 69,
+ "actual_tables": [
+  "alembic_version",
+  "analysis_runs",
+  "api_calls",
+  "api_endpoints",
+  "attack_scenarios",
+  "attack_tools",
+  "audit_log",
+  "capability_catalog",
+  "content_jobs",
+  "content_matches",
+  "crawl_runs",
+  "credentials",
+  "egress_profiles",
+  "environment_checks",
+  "environment_targets",
+  "evidence_records",
+  "execution_budget_usage",
+  "execution_budgets",
+  "execution_cancel_requests",
+  "execution_control_events",
+  "execution_node_events",
+  "execution_nodes",
+  "execution_processes",
+  "finding_events",
+  "findings",
+  "info_capability_records",
+  "lab_consents",
+  "lab_devices",
+  "lab_events",
+  "lab_tasks",
+  "laboratories",
+  "mode_policy_versions",
+  "network_evidence",
+  "operation_mode_configs",
+  "operation_mode_history",
+  "permissions",
+  "platform_limits",
+  "policy_evaluations",
+  "project_memberships",
+  "project_profiles",
+  "project_source_scans",
+  "range_checks",
+  "range_targets",
+  "reports",
+  "role_permissions",
+  "roles",
+  "task_approvals",
+  "task_events",
+  "task_executions",
+  "task_queue",
+  "task_steps",
+  "test_campaigns",
+  "test_environments",
+  "test_tasks",
+  "test_tools",
+  "tool_execution_runs",
+  "tool_health_checks",
+  "tool_imports",
+  "tool_state_events",
+  "user_roles",
+  "users",
+  "worker_events",
+  "workers",
+  "workflow_approvals",
+  "workflow_definitions",
+  "workflow_events",
+  "workflow_node_runs",
+  "workflow_runs",
+  "workflow_versions"
+ ],
+ "orm_models": {
+  "api_endpoints": {
+   "model": "ApiEndpoints",
+   "columns": [
+    "id",
+    "endpoint_identity",
+    "method",
+    "path",
+    "normalized_path",
+    "module",
+    "file_path",
+    "func_name",
+    "summary",
+    "tags",
+    "auth_kind",
+    "permission_source",
+    "auth_type",
+    "permission_level",
+    "discovery_source",
+    "has_frontend_page",
+    "route_hash",
+    "status",
+    "is_active",
+    "metadata_json",
+    "first_seen_at",
+    "last_seen_at",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "permissions": {
+   "model": "Permissions",
+   "columns": [
+    "id",
+    "name",
+    "codename",
+    "description"
+   ]
+  },
+  "environment_checks": {
+   "model": "EnvironmentChecks",
+   "columns": [
+    "id",
+    "check_id",
+    "environment_id",
+    "status",
+    "checks",
+    "results",
+    "checked_by",
+    "checked_at"
+   ]
+  },
+  "users": {
+   "model": "Users",
+   "columns": [
+    "id",
+    "username",
+    "email",
+    "password_hash",
+    "display_name",
+    "is_superuser",
+    "is_active",
+    "role",
+    "permissions",
+    "date_joined",
+    "last_login"
+   ]
+  },
+  "mode_policy_versions": {
+   "model": "ModePolicyVersions",
+   "columns": [
+    "id",
+    "version",
+    "mode",
+    "policy",
+    "policy_hash",
+    "created_by",
+    "created_at"
+   ]
+  },
+  "task_queue": {
+   "model": "TaskQueue",
+   "columns": [
+    "id",
+    "job_ref",
+    "task_id",
+    "campaign_id",
+    "requested_by",
+    "status",
+    "priority",
+    "attempt",
+    "max_attempts",
+    "available_at",
+    "lease_token",
+    "lease_expires_at",
+    "worker_pk",
+    "execution_id",
+    "cancel_requested",
+    "generation",
+    "requirements",
+    "timeout_seconds",
+    "lease_seconds",
+    "last_error",
+    "started_at",
+    "finished_at",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "laboratories": {
+   "model": "Laboratories",
+   "columns": [
+    "id",
+    "laboratory_id",
+    "project_id",
+    "name",
+    "description",
+    "environment_id",
+    "isolation_kind",
+    "max_mode",
+    "snapshot_backend",
+    "snapshot_reference",
+    "restore_verified_at",
+    "restore_verified_by",
+    "restore_evidence",
+    "budget",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "attack_scenarios": {
+   "model": "AttackScenarios",
+   "columns": [
+    "id",
+    "scenario_id",
+    "name",
+    "category",
+    "version",
+    "description",
+    "execution_conditions",
+    "allowed_tools",
+    "authorization_requirement",
+    "expected_result",
+    "evidence_requirements",
+    "risk_level",
+    "status",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "workflow_runs": {
+   "model": "WorkflowRuns",
+   "columns": [
+    "id",
+    "run_ref",
+    "definition_id",
+    "workflow_ref",
+    "version_id",
+    "version_no",
+    "project_id",
+    "environment_id",
+    "status",
+    "idempotency_key",
+    "idempotent_replay",
+    "input",
+    "output",
+    "node_total",
+    "node_succeeded",
+    "node_failed",
+    "node_skipped",
+    "error",
+    "triggered_by",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "budget_reservation",
+    "created_at"
+   ]
+  },
+  "range_targets": {
+   "model": "RangeTargets",
+   "columns": [
+    "id",
+    "target_ref",
+    "name",
+    "project_id",
+    "target_type",
+    "address",
+    "port",
+    "environment_note",
+    "owner",
+    "expires_at",
+    "authorization_scope",
+    "connection_mode",
+    "connection_status",
+    "defense_log_status",
+    "is_active",
+    "last_checked_at",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "crawl_runs": {
+   "model": "CrawlRuns",
+   "columns": [
+    "id",
+    "run_id",
+    "project_id",
+    "environment_id",
+    "environment_ref",
+    "seed_url",
+    "keyword",
+    "max_pages",
+    "max_depth",
+    "delay_ms",
+    "respect_robots",
+    "status",
+    "summary",
+    "robots",
+    "pages",
+    "skipped",
+    "assets",
+    "hits",
+    "coverage",
+    "results_hash",
+    "error",
+    "created_by",
+    "created_at",
+    "finished_at"
+   ]
+  },
+  "roles": {
+   "model": "Roles",
+   "columns": [
+    "id",
+    "name",
+    "description",
+    "is_system_role",
+    "code",
+    "scope"
+   ]
+  },
+  "test_tasks": {
+   "model": "TestTasks",
+   "columns": [
+    "id",
+    "task_id",
+    "campaign_id",
+    "name",
+    "description",
+    "platform",
+    "scope",
+    "technique",
+    "status",
+    "ai_agent_id",
+    "approved_at",
+    "approved_by",
+    "started_at",
+    "completed_at",
+    "evidence_requirements",
+    "priority",
+    "created_at",
+    "environment_id",
+    "scenario_id",
+    "tool_id",
+    "target",
+    "created_by",
+    "updated_at",
+    "submitted_at",
+    "paused_at",
+    "reject_reason",
+    "policy_decision",
+    "laboratory_id",
+    "operation_mode",
+    "mode_policy_version"
+   ]
+  },
+  "tool_state_events": {
+   "model": "ToolStateEvents",
+   "columns": [
+    "id",
+    "event_ref",
+    "tool_pk",
+    "from_state",
+    "to_state",
+    "action",
+    "result",
+    "actor_id",
+    "actor_name",
+    "reason",
+    "error",
+    "detail",
+    "created_at"
+   ]
+  },
+  "content_matches": {
+   "model": "ContentMatches",
+   "columns": [
+    "id",
+    "match_id",
+    "job_id",
+    "match_type",
+    "source_url",
+    "image_url",
+    "similarity",
+    "snippet",
+    "width",
+    "height",
+    "created_at"
+   ]
+  },
+  "project_profiles": {
+   "model": "ProjectProfiles",
+   "columns": [
+    "id",
+    "project_id",
+    "source_kind",
+    "repo_url",
+    "repo_path",
+    "branch",
+    "commit_sha",
+    "credential_ref",
+    "tech_stack",
+    "entrypoints",
+    "build_hint",
+    "run_hint",
+    "profile_status",
+    "pending_reason",
+    "last_scan_id",
+    "last_scanned_at",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "execution_nodes": {
+   "model": "ExecutionNodes",
+   "columns": [
+    "id",
+    "node_ref",
+    "name",
+    "node_type",
+    "host",
+    "os_name",
+    "arch",
+    "agent_version",
+    "status",
+    "capability_tags",
+    "declared_tools",
+    "max_concurrency",
+    "running_tasks",
+    "project_id",
+    "token_hash",
+    "token_hint",
+    "token_rotated_at",
+    "last_heartbeat_at",
+    "notes",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "execution_processes": {
+   "model": "ExecutionProcesses",
+   "columns": [
+    "id",
+    "process_ref",
+    "target_kind",
+    "target_ref",
+    "project_id",
+    "pid",
+    "parent_pid",
+    "process_group",
+    "job_name",
+    "command_key",
+    "argv",
+    "state",
+    "kill_reason",
+    "tree_killed",
+    "child_pids",
+    "exit_code",
+    "stdout_bytes",
+    "stderr_bytes",
+    "started_at",
+    "deadline_at",
+    "exited_at",
+    "elapsed_ms",
+    "detail"
+   ]
+  },
+  "info_capability_records": {
+   "model": "InfoCapabilityRecords",
+   "columns": [
+    "id",
+    "record_ref",
+    "category",
+    "sub_type",
+    "title",
+    "source_type",
+    "source_label",
+    "summary",
+    "payload",
+    "status",
+    "sensitivity",
+    "risk_level",
+    "target_ref",
+    "project_id",
+    "task_id",
+    "device_ref",
+    "tool_key",
+    "authorization_ref",
+    "approval_ref",
+    "is_stored",
+    "storage_location",
+    "retention_until",
+    "evidence_id",
+    "review_status",
+    "reviewed_by",
+    "reviewed_at",
+    "review_note",
+    "discovered_at",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "workflow_events": {
+   "model": "WorkflowEvents",
+   "columns": [
+    "id",
+    "event_ref",
+    "run_id",
+    "node_run_ref",
+    "event_type",
+    "from_status",
+    "to_status",
+    "actor_id",
+    "actor_name",
+    "detail",
+    "created_at"
+   ]
+  },
+  "tool_execution_runs": {
+   "model": "ToolExecutionRuns",
+   "columns": [
+    "id",
+    "run_ref",
+    "tool_pk",
+    "tool_key",
+    "tool_version",
+    "project_id",
+    "environment_id",
+    "target_id",
+    "status",
+    "state_at_start",
+    "params",
+    "command",
+    "exit_code",
+    "raw_stdout",
+    "raw_stderr",
+    "result",
+    "artifacts",
+    "error",
+    "worker_ref",
+    "requested_by",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "budget_reservation",
+    "created_at"
+   ]
+  },
+  "execution_budget_usage": {
+   "model": "ExecutionBudgetUsage",
+   "columns": [
+    "id",
+    "budget_id",
+    "window_start",
+    "used_runtime_ms",
+    "used_output_bytes",
+    "used_operations",
+    "reserved_runtime_ms",
+    "reserved_output_bytes",
+    "reserved_operations",
+    "runs_started",
+    "active_runs",
+    "exhausted_at",
+    "exhausted_reason",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "workflow_definitions": {
+   "model": "WorkflowDefinitions",
+   "columns": [
+    "id",
+    "workflow_ref",
+    "project_id",
+    "name",
+    "description",
+    "status",
+    "current_version",
+    "enabled",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "execution_cancel_requests": {
+   "model": "ExecutionCancelRequests",
+   "columns": [
+    "id",
+    "request_ref",
+    "target_kind",
+    "target_ref",
+    "project_id",
+    "status",
+    "reason",
+    "requested_by",
+    "actor_name",
+    "requested_at",
+    "applied_at",
+    "effective",
+    "detail"
+   ]
+  },
+  "test_campaigns": {
+   "model": "TestCampaigns",
+   "columns": [
+    "id",
+    "campaign_id",
+    "name",
+    "description",
+    "scope",
+    "status",
+    "start_date",
+    "end_date",
+    "created_by",
+    "created_at"
+   ]
+  },
+  "lab_events": {
+   "model": "LabEvents",
+   "columns": [
+    "id",
+    "device_id",
+    "event_type",
+    "message",
+    "payload",
+    "created_at"
+   ]
+  },
+  "task_events": {
+   "model": "TaskEvents",
+   "columns": [
+    "id",
+    "event_id",
+    "task_id",
+    "campaign_id",
+    "event_category",
+    "event_type",
+    "source",
+    "action",
+    "status",
+    "message",
+    "payload",
+    "evidence_ids",
+    "created_at"
+   ]
+  },
+  "project_source_scans": {
+   "model": "ProjectSourceScans",
+   "columns": [
+    "id",
+    "project_id",
+    "scan_id",
+    "trigger",
+    "status",
+    "source_path",
+    "commit_sha",
+    "branch",
+    "file_total",
+    "languages",
+    "dependencies",
+    "configs",
+    "entrypoints",
+    "modules",
+    "risks",
+    "build_hint",
+    "run_hint",
+    "evidence_id",
+    "error",
+    "created_by",
+    "started_at",
+    "finished_at",
+    "created_at"
+   ]
+  },
+  "project_memberships": {
+   "model": "ProjectMemberships",
+   "columns": [
+    "id",
+    "campaign_id",
+    "user_id",
+    "role_id",
+    "is_active",
+    "assigned_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "egress_profiles": {
+   "model": "EgressProfiles",
+   "columns": [
+    "id",
+    "profile_id",
+    "project_id",
+    "name",
+    "kind",
+    "endpoint",
+    "auth_ref",
+    "ca_bundle_path",
+    "client_cert_path",
+    "client_key_path",
+    "verify_tls",
+    "waiver_acknowledged",
+    "is_active",
+    "notes",
+    "status",
+    "last_test_at",
+    "last_test_result",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "task_approvals": {
+   "model": "TaskApprovals",
+   "columns": [
+    "id",
+    "approval_id",
+    "task_id",
+    "action",
+    "actor_id",
+    "comment",
+    "created_at"
+   ]
+  },
+  "task_executions": {
+   "model": "TaskExecutions",
+   "columns": [
+    "id",
+    "execution_id",
+    "task_id",
+    "runner_key",
+    "status",
+    "attempt_number",
+    "started_at",
+    "finished_at",
+    "output_summary",
+    "output",
+    "error",
+    "created_at"
+   ]
+  },
+  "credentials": {
+   "model": "Credentials",
+   "columns": [
+    "id",
+    "credential_id",
+    "name",
+    "kind",
+    "provider",
+    "reference",
+    "username",
+    "description",
+    "secret_fingerprint",
+    "status",
+    "project_id",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "rotated_at",
+    "last_used_at",
+    "last_used_by"
+   ]
+  },
+  "execution_budgets": {
+   "model": "ExecutionBudgets",
+   "columns": [
+    "id",
+    "budget_ref",
+    "scope_kind",
+    "scope_ref",
+    "project_id",
+    "limits",
+    "window_seconds",
+    "enabled",
+    "note",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "api_calls": {
+   "model": "ApiCalls",
+   "columns": [
+    "id",
+    "call_id",
+    "correlation_id",
+    "method",
+    "path",
+    "status_code",
+    "ok",
+    "duration_ms",
+    "actor_id",
+    "actor_type",
+    "route_class",
+    "endpoint_id",
+    "endpoint_identity",
+    "client_ip",
+    "req_bytes",
+    "resp_bytes",
+    "error_type",
+    "created_at"
+   ]
+  },
+  "reports": {
+   "model": "Reports",
+   "columns": [
+    "id",
+    "report_id",
+    "report_type",
+    "format_version",
+    "project_id",
+    "environment_id",
+    "task_id",
+    "execution_id",
+    "title",
+    "status",
+    "content",
+    "content_hash",
+    "evidence_count",
+    "step_count",
+    "generated_by",
+    "generated_at",
+    "notes"
+   ]
+  },
+  "environment_targets": {
+   "model": "EnvironmentTargets",
+   "columns": [
+    "id",
+    "target_id",
+    "environment_id",
+    "name",
+    "target_type",
+    "address",
+    "port",
+    "path",
+    "protocol",
+    "enabled",
+    "notes",
+    "created_by",
+    "created_at",
+    "verified_ips",
+    "verified_at"
+   ]
+  },
+  "lab_consents": {
+   "model": "LabConsents",
+   "columns": [
+    "id",
+    "device_id",
+    "scope",
+    "action",
+    "actor",
+    "reason",
+    "created_at"
+   ]
+  },
+  "lab_tasks": {
+   "model": "LabTasks",
+   "columns": [
+    "id",
+    "task_ref",
+    "device_id",
+    "kind",
+    "status",
+    "payload",
+    "result",
+    "reject_reason",
+    "created_by",
+    "created_at",
+    "completed_at"
+   ]
+  },
+  "audit_log": {
+   "model": "AuditLog",
+   "columns": [
+    "id",
+    "audit_id",
+    "actor_id",
+    "actor_name",
+    "actor_type",
+    "action",
+    "target_type",
+    "target_ref",
+    "campaign_id",
+    "before_json",
+    "after_json",
+    "result",
+    "risk",
+    "source_ip",
+    "correlation_id",
+    "created_at"
+   ]
+  },
+  "range_checks": {
+   "model": "RangeChecks",
+   "columns": [
+    "id",
+    "check_ref",
+    "target_id",
+    "status",
+    "dns",
+    "tcp",
+    "tls",
+    "http",
+    "duration_ms",
+    "error",
+    "created_by",
+    "created_at"
+   ]
+  },
+  "operation_mode_history": {
+   "model": "OperationModeHistory",
+   "columns": [
+    "id",
+    "history_id",
+    "laboratory_id",
+    "from_mode",
+    "to_mode",
+    "reason",
+    "actor_id",
+    "actor_name",
+    "policy_version",
+    "checks",
+    "created_at"
+   ]
+  },
+  "execution_node_events": {
+   "model": "ExecutionNodeEvents",
+   "columns": [
+    "id",
+    "node_pk",
+    "event_id",
+    "event_type",
+    "actor_id",
+    "actor_name",
+    "detail",
+    "created_at"
+   ]
+  },
+  "workflow_versions": {
+   "model": "WorkflowVersions",
+   "columns": [
+    "id",
+    "definition_id",
+    "version",
+    "status",
+    "graph",
+    "content_hash",
+    "node_count",
+    "frozen_at",
+    "frozen_by",
+    "created_by",
+    "created_at"
+   ]
+  },
+  "worker_events": {
+   "model": "WorkerEvents",
+   "columns": [
+    "id",
+    "worker_pk",
+    "event_id",
+    "event_type",
+    "actor_id",
+    "actor_name",
+    "detail",
+    "created_at"
+   ]
+  },
+  "content_jobs": {
+   "model": "ContentJobs",
+   "columns": [
+    "id",
+    "job_id",
+    "project_id",
+    "mode",
+    "query_text",
+    "scope",
+    "region",
+    "threshold",
+    "environment_id",
+    "environment_ref",
+    "image_sha256",
+    "image_hash",
+    "status",
+    "summary",
+    "coverage",
+    "results",
+    "results_hash",
+    "error",
+    "created_by",
+    "created_at",
+    "finished_at"
+   ]
+  },
+  "platform_limits": {
+   "model": "PlatformLimits",
+   "columns": [
+    "key",
+    "value",
+    "label",
+    "description",
+    "group_key",
+    "updated_by",
+    "updated_at"
+   ]
+  },
+  "test_tools": {
+   "model": "TestTools",
+   "columns": [
+    "id",
+    "tool_id",
+    "name",
+    "category",
+    "purpose",
+    "version",
+    "plugin_key",
+    "runtime",
+    "environment_requirements",
+    "authorization_requirement",
+    "resource_limits",
+    "timeout_seconds",
+    "execution_status",
+    "enabled",
+    "risk_level",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "operation_mode_configs": {
+   "model": "OperationModeConfigs",
+   "columns": [
+    "id",
+    "config_id",
+    "laboratory_id",
+    "current_mode",
+    "policy_version",
+    "mode_since",
+    "reason",
+    "updated_by",
+    "updated_at"
+   ]
+  },
+  "workflow_node_runs": {
+   "model": "WorkflowNodeRuns",
+   "columns": [
+    "id",
+    "node_run_ref",
+    "run_id",
+    "node_key",
+    "node_type",
+    "title",
+    "status",
+    "attempt",
+    "depends_on",
+    "on_failure",
+    "tool_key",
+    "params",
+    "requires_approval",
+    "tool_run_ref",
+    "approval_ref",
+    "result",
+    "error",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "created_at"
+   ]
+  },
+  "test_environments": {
+   "model": "TestEnvironments",
+   "columns": [
+    "id",
+    "environment_id",
+    "name",
+    "env_type",
+    "isolation_level",
+    "project_id",
+    "status",
+    "config",
+    "network_cidr",
+    "description",
+    "created_by",
+    "created_at",
+    "updated_at",
+    "authorization_status",
+    "authorized_by",
+    "authorization_reference",
+    "authorization_expires_at",
+    "isolation_verified",
+    "last_check_status",
+    "last_check_at",
+    "isolation_evidence",
+    "isolation_verified_at",
+    "credential_ref",
+    "recognition",
+    "recognized_at"
+   ]
+  },
+  "policy_evaluations": {
+   "model": "PolicyEvaluations",
+   "columns": [
+    "id",
+    "evaluation_id",
+    "task_id",
+    "campaign_id",
+    "stage",
+    "decision",
+    "checks",
+    "reasons",
+    "evaluated_by",
+    "created_at"
+   ]
+  },
+  "findings": {
+   "model": "Findings",
+   "columns": [
+    "id",
+    "finding_id",
+    "project_id",
+    "environment_id",
+    "target_id",
+    "task_id",
+    "execution_id",
+    "tool_key",
+    "tool_version",
+    "fingerprint",
+    "kind",
+    "title",
+    "severity",
+    "status",
+    "subject",
+    "detail",
+    "recommendation",
+    "occurrences",
+    "first_seen_at",
+    "last_seen_at",
+    "resolved_at",
+    "verified_at",
+    "assignee_id",
+    "resolution_note",
+    "ignored_reason",
+    "evidence_ids",
+    "source",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "workflow_approvals": {
+   "model": "WorkflowApprovals",
+   "columns": [
+    "id",
+    "approval_ref",
+    "run_id",
+    "node_run_id",
+    "node_key",
+    "status",
+    "title",
+    "instruction",
+    "requested_by",
+    "decided_by",
+    "decision_reason",
+    "requested_at",
+    "decided_at",
+    "created_at"
+   ]
+  },
+  "tool_health_checks": {
+   "model": "ToolHealthChecks",
+   "columns": [
+    "id",
+    "check_ref",
+    "tool_key",
+    "tool_source",
+    "check_type",
+    "installation_status",
+    "version",
+    "path",
+    "probe_command",
+    "adapter_status",
+    "compatible",
+    "ready",
+    "blocked_at",
+    "detail",
+    "changes",
+    "duration_ms",
+    "actor_id",
+    "actor_name",
+    "created_at"
+   ]
+  },
+  "execution_control_events": {
+   "model": "ExecutionControlEvents",
+   "columns": [
+    "id",
+    "event_ref",
+    "event_type",
+    "project_id",
+    "workflow_ref",
+    "run_ref",
+    "node_ref",
+    "execution_ref",
+    "actor_id",
+    "actor_name",
+    "detail",
+    "created_at"
+   ]
+  },
+  "user_roles": {
+   "model": "UserRoles",
+   "columns": [
+    "user_id",
+    "role_id",
+    "assigned_at"
+   ]
+  },
+  "task_steps": {
+   "model": "TaskSteps",
+   "columns": [
+    "id",
+    "step_id",
+    "task_id",
+    "execution_id",
+    "step_no",
+    "name",
+    "status",
+    "started_at",
+    "finished_at",
+    "duration_ms",
+    "log_ref",
+    "error",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "evidence_records": {
+   "model": "EvidenceRecords",
+   "columns": [
+    "id",
+    "evidence_id",
+    "task_id",
+    "event_id",
+    "marker_id",
+    "file_hash",
+    "file_size",
+    "data_type",
+    "access_status",
+    "transfer_status",
+    "received_at",
+    "original_hash_at_capture",
+    "hash_verification_status",
+    "source_platform",
+    "source_device_id",
+    "captured_at",
+    "captured_by",
+    "storage_location",
+    "storage_path",
+    "execution_id"
+   ]
+  },
+  "attack_tools": {
+   "model": "AttackTools",
+   "columns": [
+    "id",
+    "tool_key",
+    "name",
+    "group_key",
+    "phase",
+    "plain_purpose",
+    "plain_results",
+    "binary_candidates",
+    "exec_mode",
+    "status",
+    "detected_path",
+    "detected_version",
+    "probe_command",
+    "last_probe_at",
+    "safety_note",
+    "doc_source",
+    "created_at",
+    "updated_at",
+    "lifecycle_state",
+    "state_changed_at",
+    "state_changed_by",
+    "enabled",
+    "installed_version",
+    "install_method",
+    "platforms",
+    "dependencies",
+    "input_schema",
+    "output_schema",
+    "timeout_seconds",
+    "resource_budget",
+    "required_capabilities",
+    "health_check_method",
+    "artifact_hash",
+    "last_error"
+   ]
+  },
+  "workers": {
+   "model": "Workers",
+   "columns": [
+    "id",
+    "worker_ref",
+    "name",
+    "host",
+    "process_id",
+    "version",
+    "node_pk",
+    "configured_status",
+    "status",
+    "capability_tags",
+    "os_name",
+    "arch",
+    "cpu_cores",
+    "memory_mb",
+    "declared_tools",
+    "runtime_versions",
+    "network_caps",
+    "environments",
+    "max_concurrency",
+    "running_tasks",
+    "started_at",
+    "last_heartbeat_at",
+    "token_hash",
+    "token_hint",
+    "token_rotated_at",
+    "notes",
+    "created_by",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "role_permissions": {
+   "model": "RolePermissions",
+   "columns": [
+    "role_id",
+    "permission_id",
+    "granted_at"
+   ]
+  },
+  "tool_imports": {
+   "model": "ToolImports",
+   "columns": [
+    "id",
+    "import_id",
+    "filename",
+    "stored_path",
+    "size_bytes",
+    "sha256",
+    "language",
+    "entrypoint",
+    "dependencies",
+    "risk_flags",
+    "capability_tags",
+    "declared_plugin_key",
+    "declared_category",
+    "status",
+    "health_check",
+    "reviewer",
+    "reviewed_at",
+    "notes",
+    "created_by",
+    "created_at"
+   ]
+  },
+  "capability_catalog": {
+   "model": "CapabilityCatalog",
+   "columns": [
+    "id",
+    "capability_key",
+    "name",
+    "category",
+    "attack_stage",
+    "kind",
+    "risk_level",
+    "runner_key",
+    "status",
+    "description",
+    "input_contract",
+    "output_contract",
+    "evidence_types",
+    "requires_authorization",
+    "plain_purpose",
+    "plain_results",
+    "requires_tools",
+    "plan_hint",
+    "probe_key",
+    "created_at",
+    "updated_at"
+   ]
+  },
+  "finding_events": {
+   "model": "FindingEvents",
+   "columns": [
+    "id",
+    "finding_pk",
+    "event_id",
+    "event_type",
+    "from_status",
+    "to_status",
+    "actor_id",
+    "actor_name",
+    "note",
+    "payload",
+    "created_at"
+   ]
+  },
+  "lab_devices": {
+   "model": "LabDevices",
+   "columns": [
+    "id",
+    "device_ref",
+    "os_family",
+    "model",
+    "os_version",
+    "agent_version",
+    "status",
+    "scopes",
+    "device_token_hash",
+    "owner",
+    "environment_id",
+    "note",
+    "last_heartbeat",
+    "created_at"
+   ]
+  },
+  "analysis_runs": {
+   "model": "AnalysisRuns",
+   "columns": [
+    "id",
+    "run_id",
+    "project_id",
+    "input_type",
+    "input_value",
+    "environment_id",
+    "environment_ref",
+    "operation_mode",
+    "status",
+    "plan",
+    "results",
+    "summary",
+    "step_total",
+    "step_executed",
+    "step_blocked",
+    "created_by",
+    "created_at",
+    "finished_at"
+   ]
+  }
+ },
+ "model_tables_missing_in_db": [],
+ "db_tables_without_orm_model": [
+  "network_evidence"
+ ],
+ "column_mismatches": [],
+ "actual_table_columns": {
+  "alembic_version": [
+   "version_num"
+  ],
+  "analysis_runs": [
+   "id",
+   "run_id",
+   "input_type",
+   "input_value",
+   "environment_id",
+   "environment_ref",
+   "operation_mode",
+   "status",
+   "plan",
+   "results",
+   "summary",
+   "step_total",
+   "step_executed",
+   "step_blocked",
+   "created_by",
+   "created_at",
+   "finished_at",
+   "project_id"
+  ],
+  "api_calls": [
+   "id",
+   "call_id",
+   "correlation_id",
+   "method",
+   "path",
+   "status_code",
+   "ok",
+   "duration_ms",
+   "actor_id",
+   "client_ip",
+   "req_bytes",
+   "resp_bytes",
+   "error_type",
+   "created_at",
+   "endpoint_id",
+   "endpoint_identity",
+   "actor_type",
+   "route_class"
+  ],
+  "api_endpoints": [
+   "id",
+   "endpoint_identity",
+   "method",
+   "path",
+   "normalized_path",
+   "module",
+   "file_path",
+   "func_name",
+   "summary",
+   "tags",
+   "auth_kind",
+   "permission_source",
+   "has_frontend_page",
+   "route_hash",
+   "status",
+   "first_seen_at",
+   "last_seen_at",
+   "created_at",
+   "updated_at",
+   "auth_type",
+   "permission_level",
+   "discovery_source",
+   "is_active",
+   "metadata_json"
+  ],
+  "attack_scenarios": [
+   "id",
+   "scenario_id",
+   "name",
+   "category",
+   "version",
+   "description",
+   "execution_conditions",
+   "allowed_tools",
+   "authorization_requirement",
+   "expected_result",
+   "evidence_requirements",
+   "risk_level",
+   "status",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "attack_tools": [
+   "id",
+   "tool_key",
+   "name",
+   "group_key",
+   "phase",
+   "plain_purpose",
+   "plain_results",
+   "binary_candidates",
+   "exec_mode",
+   "status",
+   "detected_path",
+   "detected_version",
+   "probe_command",
+   "last_probe_at",
+   "safety_note",
+   "doc_source",
+   "created_at",
+   "updated_at",
+   "lifecycle_state",
+   "state_changed_at",
+   "state_changed_by",
+   "enabled",
+   "installed_version",
+   "install_method",
+   "platforms",
+   "dependencies",
+   "input_schema",
+   "output_schema",
+   "timeout_seconds",
+   "resource_budget",
+   "required_capabilities",
+   "health_check_method",
+   "artifact_hash",
+   "last_error"
+  ],
+  "audit_log": [
+   "id",
+   "audit_id",
+   "actor_id",
+   "actor_name",
+   "action",
+   "target_type",
+   "target_ref",
+   "before_json",
+   "after_json",
+   "result",
+   "risk",
+   "correlation_id",
+   "created_at",
+   "actor_type",
+   "source_ip",
+   "campaign_id"
+  ],
+  "capability_catalog": [
+   "id",
+   "capability_key",
+   "name",
+   "category",
+   "attack_stage",
+   "kind",
+   "risk_level",
+   "runner_key",
+   "status",
+   "description",
+   "input_contract",
+   "output_contract",
+   "evidence_types",
+   "requires_authorization",
+   "created_at",
+   "updated_at",
+   "plain_purpose",
+   "plain_results",
+   "requires_tools",
+   "plan_hint",
+   "probe_key"
+  ],
+  "content_jobs": [
+   "id",
+   "job_id",
+   "mode",
+   "query_text",
+   "scope",
+   "region",
+   "threshold",
+   "environment_id",
+   "environment_ref",
+   "image_sha256",
+   "image_hash",
+   "status",
+   "summary",
+   "coverage",
+   "results",
+   "results_hash",
+   "error",
+   "created_by",
+   "created_at",
+   "finished_at",
+   "project_id"
+  ],
+  "content_matches": [
+   "id",
+   "match_id",
+   "job_id",
+   "match_type",
+   "source_url",
+   "image_url",
+   "similarity",
+   "snippet",
+   "width",
+   "height",
+   "created_at"
+  ],
+  "crawl_runs": [
+   "id",
+   "run_id",
+   "environment_id",
+   "environment_ref",
+   "seed_url",
+   "keyword",
+   "max_pages",
+   "max_depth",
+   "delay_ms",
+   "respect_robots",
+   "status",
+   "summary",
+   "robots",
+   "pages",
+   "skipped",
+   "assets",
+   "hits",
+   "coverage",
+   "results_hash",
+   "error",
+   "created_by",
+   "created_at",
+   "finished_at",
+   "project_id"
+  ],
+  "credentials": [
+   "id",
+   "credential_id",
+   "name",
+   "kind",
+   "provider",
+   "reference",
+   "username",
+   "description",
+   "secret_fingerprint",
+   "status",
+   "project_id",
+   "created_by",
+   "created_at",
+   "updated_at",
+   "rotated_at",
+   "last_used_at",
+   "last_used_by"
+  ],
+  "egress_profiles": [
+   "id",
+   "profile_id",
+   "name",
+   "kind",
+   "endpoint",
+   "auth_ref",
+   "ca_bundle_path",
+   "client_cert_path",
+   "client_key_path",
+   "verify_tls",
+   "waiver_acknowledged",
+   "is_active",
+   "notes",
+   "status",
+   "last_test_at",
+   "last_test_result",
+   "created_by",
+   "created_at",
+   "updated_at",
+   "project_id"
+  ],
+  "environment_checks": [
+   "id",
+   "check_id",
+   "environment_id",
+   "status",
+   "checks",
+   "results",
+   "checked_by",
+   "checked_at"
+  ],
+  "environment_targets": [
+   "id",
+   "target_id",
+   "environment_id",
+   "name",
+   "target_type",
+   "address",
+   "port",
+   "path",
+   "protocol",
+   "enabled",
+   "notes",
+   "created_by",
+   "created_at",
+   "verified_ips",
+   "verified_at"
+  ],
+  "evidence_records": [
+   "id",
+   "evidence_id",
+   "task_id",
+   "event_id",
+   "marker_id",
+   "file_hash",
+   "file_size",
+   "data_type",
+   "access_status",
+   "transfer_status",
+   "received_at",
+   "original_hash_at_capture",
+   "hash_verification_status",
+   "source_platform",
+   "source_device_id",
+   "captured_at",
+   "captured_by",
+   "storage_location",
+   "storage_path",
+   "execution_id"
+  ],
+  "execution_budget_usage": [
+   "id",
+   "budget_id",
+   "window_start",
+   "used_runtime_ms",
+   "used_output_bytes",
+   "used_operations",
+   "reserved_runtime_ms",
+   "reserved_output_bytes",
+   "reserved_operations",
+   "runs_started",
+   "active_runs",
+   "exhausted_at",
+   "exhausted_reason",
+   "created_at",
+   "updated_at"
+  ],
+  "execution_budgets": [
+   "id",
+   "budget_ref",
+   "scope_kind",
+   "scope_ref",
+   "project_id",
+   "limits",
+   "window_seconds",
+   "enabled",
+   "note",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "execution_cancel_requests": [
+   "id",
+   "request_ref",
+   "target_kind",
+   "target_ref",
+   "project_id",
+   "status",
+   "reason",
+   "requested_by",
+   "actor_name",
+   "requested_at",
+   "applied_at",
+   "effective",
+   "detail"
+  ],
+  "execution_control_events": [
+   "id",
+   "event_ref",
+   "event_type",
+   "project_id",
+   "workflow_ref",
+   "run_ref",
+   "node_ref",
+   "execution_ref",
+   "actor_id",
+   "actor_name",
+   "detail",
+   "created_at"
+  ],
+  "execution_node_events": [
+   "id",
+   "node_pk",
+   "event_id",
+   "event_type",
+   "actor_id",
+   "actor_name",
+   "detail",
+   "created_at"
+  ],
+  "execution_nodes": [
+   "id",
+   "node_ref",
+   "name",
+   "node_type",
+   "host",
+   "os_name",
+   "arch",
+   "agent_version",
+   "status",
+   "capability_tags",
+   "declared_tools",
+   "max_concurrency",
+   "running_tasks",
+   "project_id",
+   "token_hash",
+   "token_hint",
+   "token_rotated_at",
+   "last_heartbeat_at",
+   "notes",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "execution_processes": [
+   "id",
+   "process_ref",
+   "target_kind",
+   "target_ref",
+   "project_id",
+   "pid",
+   "parent_pid",
+   "process_group",
+   "job_name",
+   "command_key",
+   "argv",
+   "state",
+   "kill_reason",
+   "tree_killed",
+   "child_pids",
+   "exit_code",
+   "stdout_bytes",
+   "stderr_bytes",
+   "started_at",
+   "deadline_at",
+   "exited_at",
+   "elapsed_ms",
+   "detail"
+  ],
+  "finding_events": [
+   "id",
+   "finding_pk",
+   "event_id",
+   "event_type",
+   "from_status",
+   "to_status",
+   "actor_id",
+   "actor_name",
+   "note",
+   "payload",
+   "created_at"
+  ],
+  "findings": [
+   "id",
+   "finding_id",
+   "project_id",
+   "environment_id",
+   "target_id",
+   "task_id",
+   "execution_id",
+   "tool_key",
+   "tool_version",
+   "fingerprint",
+   "kind",
+   "title",
+   "severity",
+   "status",
+   "subject",
+   "detail",
+   "recommendation",
+   "occurrences",
+   "first_seen_at",
+   "last_seen_at",
+   "resolved_at",
+   "verified_at",
+   "assignee_id",
+   "resolution_note",
+   "ignored_reason",
+   "evidence_ids",
+   "source",
+   "created_at",
+   "updated_at"
+  ],
+  "info_capability_records": [
+   "id",
+   "record_ref",
+   "category",
+   "sub_type",
+   "title",
+   "source_type",
+   "source_label",
+   "summary",
+   "payload",
+   "status",
+   "sensitivity",
+   "risk_level",
+   "target_ref",
+   "project_id",
+   "task_id",
+   "device_ref",
+   "tool_key",
+   "authorization_ref",
+   "approval_ref",
+   "is_stored",
+   "storage_location",
+   "retention_until",
+   "evidence_id",
+   "review_status",
+   "reviewed_by",
+   "reviewed_at",
+   "review_note",
+   "discovered_at",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "lab_consents": [
+   "id",
+   "device_id",
+   "scope",
+   "action",
+   "actor",
+   "reason",
+   "created_at"
+  ],
+  "lab_devices": [
+   "id",
+   "device_ref",
+   "os_family",
+   "model",
+   "os_version",
+   "agent_version",
+   "status",
+   "scopes",
+   "device_token_hash",
+   "owner",
+   "environment_id",
+   "note",
+   "last_heartbeat",
+   "created_at"
+  ],
+  "lab_events": [
+   "id",
+   "device_id",
+   "event_type",
+   "message",
+   "payload",
+   "created_at"
+  ],
+  "lab_tasks": [
+   "id",
+   "task_ref",
+   "device_id",
+   "kind",
+   "status",
+   "payload",
+   "result",
+   "reject_reason",
+   "created_by",
+   "created_at",
+   "completed_at"
+  ],
+  "laboratories": [
+   "id",
+   "laboratory_id",
+   "name",
+   "description",
+   "environment_id",
+   "isolation_kind",
+   "max_mode",
+   "snapshot_backend",
+   "snapshot_reference",
+   "restore_verified_at",
+   "restore_verified_by",
+   "restore_evidence",
+   "budget",
+   "status",
+   "created_by",
+   "created_at",
+   "updated_at",
+   "project_id"
+  ],
+  "mode_policy_versions": [
+   "id",
+   "version",
+   "mode",
+   "policy",
+   "policy_hash",
+   "created_by",
+   "created_at"
+  ],
+  "network_evidence": [
+   "id",
+   "evidence_id",
+   "task_id",
+   "event_id",
+   "request_method",
+   "request_url",
+   "request_headers",
+   "request_body_hash",
+   "response_status_code",
+   "response_headers",
+   "response_body_hash",
+   "received_at",
+   "received_data_hash",
+   "hash_match",
+   "direction",
+   "destination_ip",
+   "destination_domain"
+  ],
+  "operation_mode_configs": [
+   "id",
+   "config_id",
+   "laboratory_id",
+   "current_mode",
+   "policy_version",
+   "mode_since",
+   "reason",
+   "updated_by",
+   "updated_at"
+  ],
+  "operation_mode_history": [
+   "id",
+   "history_id",
+   "laboratory_id",
+   "from_mode",
+   "to_mode",
+   "reason",
+   "actor_id",
+   "actor_name",
+   "policy_version",
+   "checks",
+   "created_at"
+  ],
+  "permissions": [
+   "id",
+   "name",
+   "codename",
+   "description"
+  ],
+  "platform_limits": [
+   "key",
+   "value",
+   "label",
+   "description",
+   "group_key",
+   "updated_by",
+   "updated_at"
+  ],
+  "policy_evaluations": [
+   "id",
+   "evaluation_id",
+   "task_id",
+   "campaign_id",
+   "stage",
+   "decision",
+   "checks",
+   "reasons",
+   "evaluated_by",
+   "created_at"
+  ],
+  "project_memberships": [
+   "id",
+   "campaign_id",
+   "user_id",
+   "role_id",
+   "is_active",
+   "assigned_by",
+   "created_at",
+   "updated_at"
+  ],
+  "project_profiles": [
+   "id",
+   "project_id",
+   "source_kind",
+   "repo_url",
+   "repo_path",
+   "branch",
+   "commit_sha",
+   "credential_ref",
+   "tech_stack",
+   "entrypoints",
+   "build_hint",
+   "run_hint",
+   "profile_status",
+   "pending_reason",
+   "last_scan_id",
+   "last_scanned_at",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "project_source_scans": [
+   "id",
+   "project_id",
+   "scan_id",
+   "trigger",
+   "status",
+   "source_path",
+   "commit_sha",
+   "branch",
+   "file_total",
+   "languages",
+   "dependencies",
+   "configs",
+   "entrypoints",
+   "modules",
+   "risks",
+   "build_hint",
+   "run_hint",
+   "evidence_id",
+   "error",
+   "created_by",
+   "started_at",
+   "finished_at",
+   "created_at"
+  ],
+  "range_checks": [
+   "id",
+   "check_ref",
+   "target_id",
+   "status",
+   "dns",
+   "tcp",
+   "tls",
+   "http",
+   "duration_ms",
+   "error",
+   "created_by",
+   "created_at"
+  ],
+  "range_targets": [
+   "id",
+   "target_ref",
+   "name",
+   "project_id",
+   "target_type",
+   "address",
+   "port",
+   "environment_note",
+   "owner",
+   "expires_at",
+   "authorization_scope",
+   "connection_mode",
+   "connection_status",
+   "defense_log_status",
+   "is_active",
+   "last_checked_at",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "reports": [
+   "id",
+   "report_id",
+   "report_type",
+   "format_version",
+   "project_id",
+   "environment_id",
+   "task_id",
+   "execution_id",
+   "title",
+   "status",
+   "content",
+   "content_hash",
+   "evidence_count",
+   "step_count",
+   "generated_by",
+   "generated_at",
+   "notes"
+  ],
+  "role_permissions": [
+   "role_id",
+   "permission_id",
+   "granted_at"
+  ],
+  "roles": [
+   "id",
+   "name",
+   "description",
+   "is_system_role",
+   "code",
+   "scope"
+  ],
+  "task_approvals": [
+   "id",
+   "approval_id",
+   "task_id",
+   "action",
+   "actor_id",
+   "comment",
+   "created_at"
+  ],
+  "task_events": [
+   "id",
+   "event_id",
+   "task_id",
+   "campaign_id",
+   "event_category",
+   "event_type",
+   "source",
+   "action",
+   "status",
+   "message",
+   "payload",
+   "evidence_ids",
+   "created_at"
+  ],
+  "task_executions": [
+   "id",
+   "execution_id",
+   "task_id",
+   "runner_key",
+   "status",
+   "attempt_number",
+   "started_at",
+   "finished_at",
+   "output_summary",
+   "output",
+   "error",
+   "created_at"
+  ],
+  "task_queue": [
+   "id",
+   "job_ref",
+   "task_id",
+   "campaign_id",
+   "requested_by",
+   "status",
+   "priority",
+   "attempt",
+   "max_attempts",
+   "available_at",
+   "lease_token",
+   "lease_expires_at",
+   "worker_pk",
+   "execution_id",
+   "cancel_requested",
+   "timeout_seconds",
+   "lease_seconds",
+   "last_error",
+   "started_at",
+   "finished_at",
+   "created_at",
+   "updated_at",
+   "generation",
+   "requirements"
+  ],
+  "task_steps": [
+   "id",
+   "step_id",
+   "task_id",
+   "execution_id",
+   "step_no",
+   "name",
+   "status",
+   "started_at",
+   "finished_at",
+   "duration_ms",
+   "log_ref",
+   "error",
+   "created_at",
+   "updated_at"
+  ],
+  "test_campaigns": [
+   "id",
+   "campaign_id",
+   "name",
+   "description",
+   "scope",
+   "status",
+   "start_date",
+   "end_date",
+   "created_by",
+   "created_at"
+  ],
+  "test_environments": [
+   "id",
+   "environment_id",
+   "name",
+   "env_type",
+   "isolation_level",
+   "project_id",
+   "status",
+   "config",
+   "network_cidr",
+   "description",
+   "created_by",
+   "created_at",
+   "updated_at",
+   "authorization_status",
+   "authorized_by",
+   "authorization_reference",
+   "authorization_expires_at",
+   "isolation_verified",
+   "last_check_status",
+   "last_check_at",
+   "isolation_evidence",
+   "isolation_verified_at",
+   "credential_ref",
+   "recognition",
+   "recognized_at"
+  ],
+  "test_tasks": [
+   "id",
+   "task_id",
+   "campaign_id",
+   "name",
+   "description",
+   "platform",
+   "scope",
+   "technique",
+   "status",
+   "ai_agent_id",
+   "approved_at",
+   "approved_by",
+   "started_at",
+   "completed_at",
+   "evidence_requirements",
+   "priority",
+   "created_at",
+   "environment_id",
+   "scenario_id",
+   "tool_id",
+   "target",
+   "created_by",
+   "updated_at",
+   "submitted_at",
+   "paused_at",
+   "reject_reason",
+   "policy_decision",
+   "laboratory_id",
+   "operation_mode",
+   "mode_policy_version"
+  ],
+  "test_tools": [
+   "id",
+   "tool_id",
+   "name",
+   "category",
+   "purpose",
+   "version",
+   "plugin_key",
+   "runtime",
+   "environment_requirements",
+   "authorization_requirement",
+   "resource_limits",
+   "timeout_seconds",
+   "execution_status",
+   "enabled",
+   "risk_level",
+   "created_at",
+   "updated_at"
+  ],
+  "tool_execution_runs": [
+   "id",
+   "run_ref",
+   "tool_pk",
+   "tool_key",
+   "tool_version",
+   "project_id",
+   "environment_id",
+   "target_id",
+   "status",
+   "state_at_start",
+   "params",
+   "command",
+   "exit_code",
+   "raw_stdout",
+   "raw_stderr",
+   "result",
+   "artifacts",
+   "error",
+   "worker_ref",
+   "requested_by",
+   "started_at",
+   "finished_at",
+   "duration_ms",
+   "created_at",
+   "budget_reservation"
+  ],
+  "tool_health_checks": [
+   "id",
+   "check_ref",
+   "tool_key",
+   "tool_source",
+   "check_type",
+   "installation_status",
+   "version",
+   "path",
+   "probe_command",
+   "adapter_status",
+   "compatible",
+   "ready",
+   "blocked_at",
+   "detail",
+   "changes",
+   "duration_ms",
+   "actor_id",
+   "actor_name",
+   "created_at"
+  ],
+  "tool_imports": [
+   "id",
+   "import_id",
+   "filename",
+   "stored_path",
+   "size_bytes",
+   "sha256",
+   "language",
+   "entrypoint",
+   "dependencies",
+   "risk_flags",
+   "capability_tags",
+   "declared_plugin_key",
+   "declared_category",
+   "status",
+   "health_check",
+   "reviewer",
+   "reviewed_at",
+   "notes",
+   "created_by",
+   "created_at"
+  ],
+  "tool_state_events": [
+   "id",
+   "event_ref",
+   "tool_pk",
+   "from_state",
+   "to_state",
+   "action",
+   "result",
+   "actor_id",
+   "actor_name",
+   "reason",
+   "error",
+   "detail",
+   "created_at"
+  ],
+  "user_roles": [
+   "user_id",
+   "role_id",
+   "assigned_at"
+  ],
+  "users": [
+   "id",
+   "username",
+   "email",
+   "password_hash",
+   "is_superuser",
+   "is_active",
+   "date_joined",
+   "last_login",
+   "role",
+   "display_name",
+   "permissions"
+  ],
+  "worker_events": [
+   "id",
+   "worker_pk",
+   "event_id",
+   "event_type",
+   "actor_id",
+   "actor_name",
+   "detail",
+   "created_at"
+  ],
+  "workers": [
+   "id",
+   "worker_ref",
+   "name",
+   "host",
+   "process_id",
+   "version",
+   "node_pk",
+   "configured_status",
+   "status",
+   "capability_tags",
+   "max_concurrency",
+   "running_tasks",
+   "started_at",
+   "last_heartbeat_at",
+   "token_hash",
+   "token_hint",
+   "token_rotated_at",
+   "notes",
+   "created_by",
+   "created_at",
+   "updated_at",
+   "os_name",
+   "arch",
+   "cpu_cores",
+   "memory_mb",
+   "declared_tools",
+   "runtime_versions",
+   "network_caps",
+   "environments"
+  ],
+  "workflow_approvals": [
+   "id",
+   "approval_ref",
+   "run_id",
+   "node_run_id",
+   "node_key",
+   "status",
+   "title",
+   "instruction",
+   "requested_by",
+   "decided_by",
+   "decision_reason",
+   "requested_at",
+   "decided_at",
+   "created_at"
+  ],
+  "workflow_definitions": [
+   "id",
+   "workflow_ref",
+   "project_id",
+   "name",
+   "description",
+   "status",
+   "current_version",
+   "enabled",
+   "created_by",
+   "created_at",
+   "updated_at"
+  ],
+  "workflow_events": [
+   "id",
+   "event_ref",
+   "run_id",
+   "node_run_ref",
+   "event_type",
+   "from_status",
+   "to_status",
+   "actor_id",
+   "actor_name",
+   "detail",
+   "created_at"
+  ],
+  "workflow_node_runs": [
+   "id",
+   "node_run_ref",
+   "run_id",
+   "node_key",
+   "node_type",
+   "title",
+   "status",
+   "attempt",
+   "depends_on",
+   "on_failure",
+   "tool_key",
+   "params",
+   "requires_approval",
+   "tool_run_ref",
+   "approval_ref",
+   "result",
+   "error",
+   "started_at",
+   "finished_at",
+   "duration_ms",
+   "created_at"
+  ],
+  "workflow_runs": [
+   "id",
+   "run_ref",
+   "definition_id",
+   "workflow_ref",
+   "version_id",
+   "version_no",
+   "project_id",
+   "environment_id",
+   "status",
+   "idempotency_key",
+   "idempotent_replay",
+   "input",
+   "output",
+   "node_total",
+   "node_succeeded",
+   "node_failed",
+   "node_skipped",
+   "error",
+   "triggered_by",
+   "started_at",
+   "finished_at",
+   "duration_ms",
+   "created_at",
+   "budget_reservation"
+  ],
+  "workflow_versions": [
+   "id",
+   "definition_id",
+   "version",
+   "status",
+   "graph",
+   "content_hash",
+   "node_count",
+   "frozen_at",
+   "frozen_by",
+   "created_by",
+   "created_at"
+  ]
+ },
+ "table_counts": {
+  "alembic_version": 1,
+  "analysis_runs": 15,
+  "api_calls": 2765,
+  "api_endpoints": 185,
+  "attack_scenarios": 8,
+  "attack_tools": 39,
+  "audit_log": 13,
+  "capability_catalog": 17,
+  "content_jobs": 3,
+  "content_matches": 10,
+  "crawl_runs": 6,
+  "credentials": 0,
+  "egress_profiles": 2,
+  "environment_checks": 8,
+  "environment_targets": 4,
+  "evidence_records": 4,
+  "execution_budget_usage": 18,
+  "execution_budgets": 18,
+  "execution_cancel_requests": 0,
+  "execution_control_events": 64,
+  "execution_node_events": 0,
+  "execution_nodes": 0,
+  "execution_processes": 7,
+  "finding_events": 0,
+  "findings": 0,
+  "info_capability_records": 0,
+  "lab_consents": 2,
+  "lab_devices": 1,
+  "lab_events": 11,
+  "lab_tasks": 2,
+  "laboratories": 1,
+  "mode_policy_versions": 2,
+  "network_evidence": 0,
+  "operation_mode_configs": 1,
+  "operation_mode_history": 2,
+  "permissions": 51,
+  "platform_limits": 1,
+  "policy_evaluations": 14,
+  "project_memberships": 0,
+  "project_profiles": 0,
+  "project_source_scans": 0,
+  "range_checks": 2,
+  "range_targets": 3,
+  "reports": 1,
+  "role_permissions": 105,
+  "roles": 4,
+  "task_approvals": 4,
+  "task_events": 29,
+  "task_executions": 2,
+  "task_queue": 0,
+  "task_steps": 8,
+  "test_campaigns": 9,
+  "test_environments": 9,
+  "test_tasks": 3,
+  "test_tools": 3,
+  "tool_execution_runs": 7,
+  "tool_health_checks": 0,
+  "tool_imports": 1,
+  "tool_state_events": 0,
+  "user_roles": 2,
+  "users": 5,
+  "worker_events": 0,
+  "workers": 0,
+  "workflow_approvals": 0,
+  "workflow_definitions": 6,
+  "workflow_events": 36,
+  "workflow_node_runs": 16,
+  "workflow_runs": 5,
+  "workflow_versions": 6
+ },
+ "table_indexes": {
+  "alembic_version": [
+   {
+    "name": "sqlite_autoindex_alembic_version_1",
+    "unique": true,
+    "origin": "pk",
+    "columns": [
+     "version_num"
+    ]
+   }
+  ],
+  "analysis_runs": [
+   {
+    "name": "ix_analysis_runs_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "api_calls": [
+   {
+    "name": "ix_api_calls_route_class",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "route_class"
+    ]
+   }
+  ],
+  "api_endpoints": [
+   {
+    "name": "ix_api_endpoints_is_active",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "is_active"
+    ]
+   }
+  ],
+  "attack_scenarios": [
+   {
+    "name": "sqlite_autoindex_attack_scenarios_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "scenario_id"
+    ]
+   }
+  ],
+  "attack_tools": [
+   {
+    "name": "ix_attack_tools_status",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "status"
+    ]
+   }
+  ],
+  "audit_log": [
+   {
+    "name": "ix_audit_log_campaign_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "campaign_id"
+    ]
+   }
+  ],
+  "capability_catalog": [
+   {
+    "name": "ix_capability_catalog_key",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "capability_key"
+    ]
+   }
+  ],
+  "content_jobs": [
+   {
+    "name": "ix_content_jobs_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "content_matches": [
+   {
+    "name": "ix_content_matches_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "crawl_runs": [
+   {
+    "name": "ix_crawl_runs_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "credentials": [
+   {
+    "name": "ix_credentials_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "egress_profiles": [
+   {
+    "name": "ix_egress_profiles_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "environment_checks": [
+   {
+    "name": "sqlite_autoindex_environment_checks_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "check_id"
+    ]
+   }
+  ],
+  "environment_targets": [
+   {
+    "name": "sqlite_autoindex_environment_targets_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "target_id"
+    ]
+   }
+  ],
+  "evidence_records": [
+   {
+    "name": "ix_evidence_records_execution_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "execution_id"
+    ]
+   }
+  ],
+  "execution_budget_usage": [
+   {
+    "name": "ix_execution_budget_usage_window_start",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "window_start"
+    ]
+   }
+  ],
+  "execution_budgets": [
+   {
+    "name": "ix_execution_budgets_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "execution_cancel_requests": [
+   {
+    "name": "ix_execution_cancel_requests_status",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "status"
+    ]
+   }
+  ],
+  "execution_control_events": [
+   {
+    "name": "ix_execution_control_events_event_type",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "event_type"
+    ]
+   }
+  ],
+  "execution_node_events": [
+   {
+    "name": "ix_execution_node_events_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "execution_nodes": [
+   {
+    "name": "ix_execution_nodes_last_heartbeat_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "last_heartbeat_at"
+    ]
+   }
+  ],
+  "execution_processes": [
+   {
+    "name": "ix_execution_processes_target_ref",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "target_ref"
+    ]
+   }
+  ],
+  "finding_events": [
+   {
+    "name": "ix_finding_events_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "findings": [
+   {
+    "name": "ix_findings_last_seen_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "last_seen_at"
+    ]
+   }
+  ],
+  "info_capability_records": [
+   {
+    "name": "ix_info_capability_records_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "lab_consents": [
+   {
+    "name": "ix_lab_consents_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "lab_devices": [
+   {
+    "name": "ix_lab_devices_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "lab_events": [
+   {
+    "name": "ix_lab_events_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "lab_tasks": [
+   {
+    "name": "ix_lab_tasks_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "laboratories": [
+   {
+    "name": "ix_laboratories_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "mode_policy_versions": [
+   {
+    "name": "ix_mode_policy_versions_mode",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "mode"
+    ]
+   }
+  ],
+  "network_evidence": [
+   {
+    "name": "sqlite_autoindex_network_evidence_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "evidence_id"
+    ]
+   }
+  ],
+  "operation_mode_configs": [
+   {
+    "name": "ix_operation_mode_configs_laboratory_id",
+    "unique": true,
+    "origin": "c",
+    "columns": [
+     "laboratory_id"
+    ]
+   }
+  ],
+  "operation_mode_history": [
+   {
+    "name": "ix_operation_mode_history_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "permissions": [
+   {
+    "name": "sqlite_autoindex_permissions_3",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "codename"
+    ]
+   }
+  ],
+  "platform_limits": [
+   {
+    "name": "sqlite_autoindex_platform_limits_1",
+    "unique": true,
+    "origin": "pk",
+    "columns": [
+     "key"
+    ]
+   }
+  ],
+  "policy_evaluations": [
+   {
+    "name": "sqlite_autoindex_policy_evaluations_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "evaluation_id"
+    ]
+   }
+  ],
+  "project_memberships": [
+   {
+    "name": "ix_project_memberships_role_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "role_id"
+    ]
+   }
+  ],
+  "project_profiles": [
+   {
+    "name": "ix_project_profiles_profile_status",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "profile_status"
+    ]
+   }
+  ],
+  "project_source_scans": [
+   {
+    "name": "ix_project_source_scans_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "range_checks": [
+   {
+    "name": "ix_range_checks_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "range_targets": [
+   {
+    "name": "ix_range_targets_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "reports": [
+   {
+    "name": "ix_reports_generated_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "generated_at"
+    ]
+   }
+  ],
+  "role_permissions": [
+   {
+    "name": "ix_role_permissions_permission_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "permission_id"
+    ]
+   }
+  ],
+  "roles": [
+   {
+    "name": "ix_roles_code",
+    "unique": true,
+    "origin": "c",
+    "columns": [
+     "code"
+    ]
+   }
+  ],
+  "task_approvals": [
+   {
+    "name": "sqlite_autoindex_task_approvals_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "approval_id"
+    ]
+   }
+  ],
+  "task_events": [
+   {
+    "name": "sqlite_autoindex_task_events_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "event_id"
+    ]
+   }
+  ],
+  "task_executions": [
+   {
+    "name": "sqlite_autoindex_task_executions_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "execution_id"
+    ]
+   }
+  ],
+  "task_queue": [
+   {
+    "name": "uq_task_queue_open_task",
+    "unique": true,
+    "origin": "c",
+    "columns": [
+     "task_id"
+    ]
+   }
+  ],
+  "task_steps": [
+   {
+    "name": "ix_task_steps_execution_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "execution_id"
+    ]
+   }
+  ],
+  "test_campaigns": [
+   {
+    "name": "sqlite_autoindex_test_campaigns_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "campaign_id"
+    ]
+   }
+  ],
+  "test_environments": [
+   {
+    "name": "sqlite_autoindex_test_environments_2",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "environment_id"
+    ]
+   }
+  ],
+  "test_tasks": [
+   {
+    "name": "ix_test_tasks_laboratory_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "laboratory_id"
+    ]
+   }
+  ],
+  "test_tools": [
+   {
+    "name": "sqlite_autoindex_test_tools_3",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "plugin_key"
+    ]
+   }
+  ],
+  "tool_execution_runs": [
+   {
+    "name": "ix_tool_execution_runs_project_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "project_id"
+    ]
+   }
+  ],
+  "tool_health_checks": [
+   {
+    "name": "ix_tool_health_checks_tool_created",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "tool_key",
+     "created_at"
+    ]
+   }
+  ],
+  "tool_imports": [
+   {
+    "name": "ix_tool_imports_import_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "import_id"
+    ]
+   }
+  ],
+  "tool_state_events": [
+   {
+    "name": "ix_tool_state_events_tool_pk",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "tool_pk"
+    ]
+   }
+  ],
+  "user_roles": [
+   {
+    "name": "sqlite_autoindex_user_roles_1",
+    "unique": true,
+    "origin": "pk",
+    "columns": [
+     "user_id",
+     "role_id"
+    ]
+   }
+  ],
+  "users": [
+   {
+    "name": "sqlite_autoindex_users_3",
+    "unique": true,
+    "origin": "u",
+    "columns": [
+     "email"
+    ]
+   }
+  ],
+  "worker_events": [
+   {
+    "name": "ix_worker_events_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "workers": [
+   {
+    "name": "ix_workers_node_pk",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "node_pk"
+    ]
+   }
+  ],
+  "workflow_approvals": [
+   {
+    "name": "ix_workflow_approvals_created_at",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "created_at"
+    ]
+   }
+  ],
+  "workflow_definitions": [
+   {
+    "name": "ix_workflow_definitions_workflow_ref",
+    "unique": true,
+    "origin": "c",
+    "columns": [
+     "workflow_ref"
+    ]
+   }
+  ],
+  "workflow_events": [
+   {
+    "name": "ix_workflow_events_event_ref",
+    "unique": true,
+    "origin": "c",
+    "columns": [
+     "event_ref"
+    ]
+   }
+  ],
+  "workflow_node_runs": [
+   {
+    "name": "ix_workflow_node_runs_status",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "status"
+    ]
+   }
+  ],
+  "workflow_runs": [
+   {
+    "name": "ix_workflow_runs_status",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "status"
+    ]
+   }
+  ],
+  "workflow_versions": [
+   {
+    "name": "ix_workflow_versions_definition_id",
+    "unique": false,
+    "origin": "c",
+    "columns": [
+     "definition_id"
+    ]
+   }
+  ]
+ },
+ "table_fks": {
+  "alembic_version": [],
+  "analysis_runs": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "api_calls": [
+   {
+    "from": "actor_id",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "endpoint_id",
+    "table": "api_endpoints",
+    "to": "id"
+   }
+  ],
+  "api_endpoints": [],
+  "attack_scenarios": [],
+  "attack_tools": [],
+  "audit_log": [
+   {
+    "from": "actor_id",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "campaign_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "capability_catalog": [],
+  "content_jobs": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "content_matches": [],
+  "crawl_runs": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "credentials": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "egress_profiles": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "environment_checks": [
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   }
+  ],
+  "environment_targets": [
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   }
+  ],
+  "evidence_records": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "execution_budget_usage": [
+   {
+    "from": "budget_id",
+    "table": "execution_budgets",
+    "to": "id"
+   }
+  ],
+  "execution_budgets": [
+   {
+    "from": "created_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "execution_cancel_requests": [
+   {
+    "from": "requested_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "execution_control_events": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "execution_node_events": [
+   {
+    "from": "node_pk",
+    "table": "execution_nodes",
+    "to": "id"
+   }
+  ],
+  "execution_nodes": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "execution_processes": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "finding_events": [
+   {
+    "from": "finding_pk",
+    "table": "findings",
+    "to": "id"
+   }
+  ],
+  "findings": [
+   {
+    "from": "assignee_id",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "info_capability_records": [],
+  "lab_consents": [
+   {
+    "from": "device_id",
+    "table": "lab_devices",
+    "to": "id"
+   }
+  ],
+  "lab_devices": [],
+  "lab_events": [
+   {
+    "from": "device_id",
+    "table": "lab_devices",
+    "to": "id"
+   }
+  ],
+  "lab_tasks": [
+   {
+    "from": "device_id",
+    "table": "lab_devices",
+    "to": "id"
+   }
+  ],
+  "laboratories": [
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "mode_policy_versions": [],
+  "network_evidence": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "operation_mode_configs": [
+   {
+    "from": "laboratory_id",
+    "table": "laboratories",
+    "to": "id"
+   }
+  ],
+  "operation_mode_history": [
+   {
+    "from": "laboratory_id",
+    "table": "laboratories",
+    "to": "id"
+   }
+  ],
+  "permissions": [],
+  "platform_limits": [],
+  "policy_evaluations": [],
+  "project_memberships": [
+   {
+    "from": "assigned_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "role_id",
+    "table": "roles",
+    "to": "id"
+   },
+   {
+    "from": "user_id",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "campaign_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "project_profiles": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "project_source_scans": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "range_checks": [],
+  "range_targets": [],
+  "reports": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   },
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "role_permissions": [
+   {
+    "from": "permission_id",
+    "table": "permissions",
+    "to": "id"
+   },
+   {
+    "from": "role_id",
+    "table": "roles",
+    "to": "id"
+   }
+  ],
+  "roles": [],
+  "task_approvals": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "task_events": [],
+  "task_executions": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "task_queue": [
+   {
+    "from": "worker_pk",
+    "table": "workers",
+    "to": "id"
+   },
+   {
+    "from": "campaign_id",
+    "table": "test_campaigns",
+    "to": "id"
+   },
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "task_steps": [
+   {
+    "from": "task_id",
+    "table": "test_tasks",
+    "to": "id"
+   }
+  ],
+  "test_campaigns": [],
+  "test_environments": [
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "test_tasks": [
+   {
+    "from": "campaign_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "test_tools": [],
+  "tool_execution_runs": [
+   {
+    "from": "requested_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   },
+   {
+    "from": "tool_pk",
+    "table": "attack_tools",
+    "to": "id"
+   }
+  ],
+  "tool_health_checks": [],
+  "tool_imports": [],
+  "tool_state_events": [
+   {
+    "from": "tool_pk",
+    "table": "attack_tools",
+    "to": "id"
+   }
+  ],
+  "user_roles": [
+   {
+    "from": "role_id",
+    "table": "roles",
+    "to": "id"
+   },
+   {
+    "from": "user_id",
+    "table": "users",
+    "to": "id"
+   }
+  ],
+  "users": [],
+  "worker_events": [
+   {
+    "from": "worker_pk",
+    "table": "workers",
+    "to": "id"
+   }
+  ],
+  "workers": [
+   {
+    "from": "node_pk",
+    "table": "execution_nodes",
+    "to": "id"
+   }
+  ],
+  "workflow_approvals": [
+   {
+    "from": "decided_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "requested_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "node_run_id",
+    "table": "workflow_node_runs",
+    "to": "id"
+   },
+   {
+    "from": "run_id",
+    "table": "workflow_runs",
+    "to": "id"
+   }
+  ],
+  "workflow_definitions": [
+   {
+    "from": "created_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   }
+  ],
+  "workflow_events": [
+   {
+    "from": "run_id",
+    "table": "workflow_runs",
+    "to": "id"
+   }
+  ],
+  "workflow_node_runs": [
+   {
+    "from": "run_id",
+    "table": "workflow_runs",
+    "to": "id"
+   }
+  ],
+  "workflow_runs": [
+   {
+    "from": "triggered_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "environment_id",
+    "table": "test_environments",
+    "to": "id"
+   },
+   {
+    "from": "project_id",
+    "table": "test_campaigns",
+    "to": "id"
+   },
+   {
+    "from": "version_id",
+    "table": "workflow_versions",
+    "to": "id"
+   },
+   {
+    "from": "definition_id",
+    "table": "workflow_definitions",
+    "to": "id"
+   }
+  ],
+  "workflow_versions": [
+   {
+    "from": "created_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "frozen_by",
+    "table": "users",
+    "to": "id"
+   },
+   {
+    "from": "definition_id",
+    "table": "workflow_definitions",
+    "to": "id"
+   }
+  ]
+ },
+ "migration_chain": {
+  "file_count": 35,
+  "heads": [
+   "0035_execution_control"
+  ],
+  "roots": [
+   "0001_baseline_core"
+  ],
+  "broken_links": [],
+  "parse_errors": [],
+  "db_revision": "0035_execution_control",
+  "db_matches_head": true,
+  "is_linear": true,
+  "chain_from_root_to_head": [
+   {
+    "revision": "0001_baseline_core",
+    "down_revision": null,
+    "file": "backend/alembic/versions/0001_baseline_core.py"
+   },
+   {
+    "revision": "0002_attack_simulation_core",
+    "down_revision": "0001_baseline_core",
+    "file": "backend/alembic/versions/0002_attack_simulation_core.py"
+   },
+   {
+    "revision": "0003_seed_registered_tools",
+    "down_revision": "0002_attack_simulation_core",
+    "file": "backend/alembic/versions/0003_seed_registered_tools.py"
+   },
+   {
+    "revision": "0004_seed_attack_scenarios",
+    "down_revision": "0003_seed_registered_tools",
+    "file": "backend/alembic/versions/0004_seed_attack_scenarios.py"
+   },
+   {
+    "revision": "0005_normalize_task_statuses",
+    "down_revision": "0004_seed_attack_scenarios",
+    "file": "backend/alembic/versions/0005_normalize_task_statuses.py"
+   },
+   {
+    "revision": "0006_isolation_evidence_link",
+    "down_revision": "0005_normalize_task_statuses",
+    "file": "backend/alembic/versions/0006_isolation_evidence_and_evidence_link.py"
+   },
+   {
+    "revision": "0007_task_steps",
+    "down_revision": "0006_isolation_evidence_link",
+    "file": "backend/alembic/versions/0007_task_steps.py"
+   },
+   {
+    "revision": "0008_credentials",
+    "down_revision": "0007_task_steps",
+    "file": "backend/alembic/versions/0008_credentials.py"
+   },
+   {
+    "revision": "0009_user_role",
+    "down_revision": "0008_credentials",
+    "file": "backend/alembic/versions/0009_user_role.py"
+   },
+   {
+    "revision": "0010_capability_registry",
+    "down_revision": "0009_user_role",
+    "file": "backend/alembic/versions/0010_capability_registry.py"
+   },
+   {
+    "revision": "0011_environment_recognition",
+    "down_revision": "0010_capability_registry",
+    "file": "backend/alembic/versions/0011_environment_recognition.py"
+   },
+   {
+    "revision": "0012_reports",
+    "down_revision": "0011_environment_recognition",
+    "file": "backend/alembic/versions/0012_reports.py"
+   },
+   {
+    "revision": "0013_operation_modes",
+    "down_revision": "0012_reports",
+    "file": "backend/alembic/versions/0013_operation_modes.py"
+   },
+   {
+    "revision": "0014_attack_tools_and_plans",
+    "down_revision": "0013_operation_modes",
+    "file": "backend/alembic/versions/0014_attack_tools_and_plans.py"
+   },
+   {
+    "revision": "0015_egress_and_content_match",
+    "down_revision": "0014_attack_tools_and_plans",
+    "file": "backend/alembic/versions/0015_egress_and_content_match.py"
+   },
+   {
+    "revision": "0016_crawler_runs",
+    "down_revision": "0015_egress_and_content_match",
+    "file": "backend/alembic/versions/0016_crawler_runs.py"
+   },
+   {
+    "revision": "0017_user_display_name",
+    "down_revision": "0016_crawler_runs",
+    "file": "backend/alembic/versions/0017_user_display_name.py"
+   },
+   {
+    "revision": "0018_redteam_lab",
+    "down_revision": "0017_user_display_name",
+    "file": "backend/alembic/versions/0018_redteam_lab.py"
+   },
+   {
+    "revision": "0019_recon_cookie_redirect",
+    "down_revision": "0018_redteam_lab",
+    "file": "backend/alembic/versions/0019_recon_cookie_redirect.py"
+   },
+   {
+    "revision": "0020_developer_center_core",
+    "down_revision": "0019_recon_cookie_redirect",
+    "file": "backend/alembic/versions/0020_developer_center_core.py"
+   },
+   {
+    "revision": "0021_developer_center_alignment",
+    "down_revision": "0020_developer_center_core",
+    "file": "backend/alembic/versions/0021_developer_center_alignment.py"
+   },
+   {
+    "revision": "0022_range_registry",
+    "down_revision": "0021_developer_center_alignment",
+    "file": "backend/alembic/versions/0022_range_registry.py"
+   },
+   {
+    "revision": "0023_info_capability",
+    "down_revision": "0022_range_registry",
+    "file": "backend/alembic/versions/0023_info_capability.py"
+   },
+   {
+    "revision": "0024_auth_rbac_project_scope",
+    "down_revision": "0023_info_capability",
+    "file": "backend/alembic/versions/0024_auth_rbac_project_scope.py"
+   },
+   {
+    "revision": "0025_project_scope_extensions",
+    "down_revision": "0024_auth_rbac_project_scope",
+    "file": "backend/alembic/versions/0025_project_scope_extensions.py"
+   },
+   {
+    "revision": "0026_project_source_profiles",
+    "down_revision": "0025_project_scope_extensions",
+    "file": "backend/alembic/versions/0026_project_source_profiles.py"
+   },
+   {
+    "revision": "0027_tool_lifecycle_seed",
+    "down_revision": "0026_project_source_profiles",
+    "file": "backend/alembic/versions/0027_tool_lifecycle_seed.py"
+   },
+   {
+    "revision": "0028_findings_and_events",
+    "down_revision": "0027_tool_lifecycle_seed",
+    "file": "backend/alembic/versions/0028_findings_and_events.py"
+   },
+   {
+    "revision": "0029_tool_health_checks",
+    "down_revision": "0028_findings_and_events",
+    "file": "backend/alembic/versions/0029_tool_health_checks.py"
+   },
+   {
+    "revision": "0030_execution_nodes",
+    "down_revision": "0029_tool_health_checks",
+    "file": "backend/alembic/versions/0030_execution_nodes.py"
+   },
+   {
+    "revision": "0031_task_queue_workers",
+    "down_revision": "0030_execution_nodes",
+    "file": "backend/alembic/versions/0031_task_queue_workers.py"
+   },
+   {
+    "revision": "0032_node_dispatch_generation",
+    "down_revision": "0031_task_queue_workers",
+    "file": "backend/alembic/versions/0032_node_dispatch_generation.py"
+   },
+   {
+    "revision": "0033_tool_state_machine_runs",
+    "down_revision": "0032_node_dispatch_generation",
+    "file": "backend/alembic/versions/0033_tool_state_machine_runs.py"
+   },
+   {
+    "revision": "0034_workflow_engine",
+    "down_revision": "0033_tool_state_machine_runs",
+    "file": "backend/alembic/versions/0034_workflow_engine.py"
+   },
+   {
+    "revision": "0035_execution_control",
+    "down_revision": "0034_workflow_engine",
+    "file": "backend/alembic/versions/0035_execution_control.py"
+   }
+  ]
+ },
+ "domain_facts": {
+  "attack_tools_by_lifecycle_state": {
+   "INSTALLED": 4,
+   "READY": 1,
+   "REGISTERED": 34
+  },
+  "attack_tools_by_status": {
+   "installed": 8,
+   "not_installed": 31
+  },
+  "capability_catalog_by_status": {
+   "available": 10,
+   "planned": 7
+  },
+  "users_count": 5,
+  "roles_count": 4,
+  "permissions_count": 51,
+  "role_permissions_count": 105,
+  "project_memberships_count": 0,
+  "workflow_and_execution_tables": {
+   "execution_budget_usage": 18,
+   "execution_budgets": 18,
+   "execution_cancel_requests": 0,
+   "execution_control_events": 64,
+   "execution_node_events": 0,
+   "execution_nodes": 0,
+   "execution_processes": 7,
+   "workflow_approvals": 0,
+   "workflow_definitions": 6,
+   "workflow_events": 36,
+   "workflow_node_runs": 16,
+   "workflow_runs": 5,
+   "workflow_versions": 6
+  }
+ },
+ "legacy_root_sql_migrations": [
+  {
+   "file": "migrations/001_wallet_test_accounts.sql",
+   "tables_declared": [
+    "wallet_test_accounts"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/002_wallet_test_chains.sql",
+   "tables_declared": [
+    "wallet_test_chains"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/003_wallet_contract_registry.sql",
+   "tables_declared": [
+    "wallet_contract_registry"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/004_wallet_test_cases.sql",
+   "tables_declared": [
+    "wallet_test_cases"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/005_permit_test_cases.sql",
+   "tables_declared": [
+    "permit_test_cases"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/006_permit2_test_cases.sql",
+   "tables_declared": [
+    "permit2_test_cases"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/007_wallet_signature_audits.sql",
+   "tables_declared": [
+    "wallet_signature_audits"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/008_tron_permission_snapshots.sql",
+   "tables_declared": [
+    "tron_permission_snapshots"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/009_tron_permission_events.sql",
+   "tables_declared": [
+    "tron_permission_events"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/010_clipboard_test_events.sql",
+   "tables_declared": [
+    "clipboard_test_events"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/011_message_integrity_events.sql",
+   "tables_declared": [
+    "message_integrity_events"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/012_wallet_security_reports.sql",
+   "tables_declared": [
+    "wallet_security_reports"
+   ],
+   "tables_present_in_db": []
+  },
+  {
+   "file": "migrations/013_wallet_allowance_snapshots.sql",
+   "tables_declared": [
+    "wallet_allowance_snapshots"
+   ],
+   "tables_present_in_db": []
+  }
+ ]
+}

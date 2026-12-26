@@ -1,0 +1,6278 @@
+{
+ "generated_at": "2026-12-26T06:20:20.131034+00:00",
+ "git_head": "73bda865",
+ "operation_count": 244,
+ "unique_path_count": 206,
+ "by_method": {
+  "DELETE": 4,
+  "GET": 135,
+  "PATCH": 7,
+  "POST": 90,
+  "PUT": 8
+ },
+ "by_auth_level_static": {
+  "admin": 5,
+  "public": 17,
+  "superuser": 16,
+  "user": 206
+ },
+ "by_db_access_static": {
+  "—": 14,
+  "写": 54,
+  "读": 176
+ },
+ "by_module_file": {
+  "backend/api/v1/admin.py": 17,
+  "backend/api/v1/analysis.py": 6,
+  "backend/api/v1/attack_tools.py": 3,
+  "backend/api/v1/auth.py": 4,
+  "backend/api/v1/capabilities.py": 4,
+  "backend/api/v1/content_match.py": 6,
+  "backend/api/v1/crawler.py": 6,
+  "backend/api/v1/credentials.py": 7,
+  "backend/api/v1/developer_center.py": 11,
+  "backend/api/v1/egress.py": 8,
+  "backend/api/v1/environments.py": 14,
+  "backend/api/v1/events.py": 2,
+  "backend/api/v1/evidence.py": 4,
+  "backend/api/v1/execution_nodes.py": 7,
+  "backend/api/v1/executions.py": 6,
+  "backend/api/v1/findings.py": 4,
+  "backend/api/v1/operation_modes.py": 6,
+  "backend/api/v1/platform.py": 4,
+  "backend/api/v1/projects.py": 13,
+  "backend/api/v1/range.py": 10,
+  "backend/api/v1/redteam.py": 16,
+  "backend/api/v1/redteam_info.py": 3,
+  "backend/api/v1/reports.py": 4,
+  "backend/api/v1/scenarios.py": 5,
+  "backend/api/v1/task_queue.py": 17,
+  "backend/api/v1/tasks.py": 20,
+  "backend/api/v1/tool_intake.py": 5,
+  "backend/api/v1/tools.py": 14,
+  "backend/api/v1/workflows.py": 15,
+  "backend/main.py": 3
+ },
+ "routes_with_frontend_caller": 199,
+ "routes_without_frontend_caller": 45,
+ "routes": [
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/dashboard",
+   "operation": "GET /api/v1/admin/dashboard",
+   "name": "admin_dashboard",
+   "file": "backend/api/v1/admin.py",
+   "line": 89,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "管理员首页聚合（观察用户也可读取，只读）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/limits",
+   "operation": "GET /api/v1/admin/limits",
+   "name": "get_limits",
+   "file": "backend/api/v1/admin.py",
+   "line": 411,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "限制清单：当前值、默认值、来源（db/default）、最后修改人。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/admin/limits",
+   "operation": "PATCH /api/v1/admin/limits",
+   "name": "update_limits",
+   "file": "backend/api/v1/admin.py",
+   "line": 432,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "LimitsUpdate",
+   "response_schema": null,
+   "summary": "设置限制：写进去立即生效（下一次请求就按新值判定）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/admin/limits/reset",
+   "operation": "POST /api/v1/admin/limits/reset",
+   "name": "reset_limits",
+   "file": "backend/api/v1/admin.py",
+   "line": 472,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "解除全部限制：删掉所有自定义值，全部回到默认（默认值本身也会限制，见文档）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/members",
+   "operation": "GET /api/v1/admin/members",
+   "name": "list_members",
+   "file": "backend/api/v1/admin.py",
+   "line": 577,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "项目成员关系清单（含已停用），可按项目过滤。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/admin/members",
+   "operation": "POST /api/v1/admin/members",
+   "name": "assign_member",
+   "file": "backend/api/v1/admin.py",
+   "line": 623,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "MemberAssignRequest",
+   "response_schema": null,
+   "summary": "给用户分配项目角色。重复分配同一角色会复用并重新启用，不产生重复行。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/admin/members/{membership_id}",
+   "operation": "DELETE /api/v1/admin/members/{membership_id}",
+   "name": "remove_member",
+   "file": "backend/api/v1/admin.py",
+   "line": 737,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "移除项目成员关系（物理删除分配记录；停用请用 PATCH）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/admin/members/{membership_id}",
+   "operation": "PATCH /api/v1/admin/members/{membership_id}",
+   "name": "update_member_status",
+   "file": "backend/api/v1/admin.py",
+   "line": 705,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "MemberStatusRequest",
+   "response_schema": null,
+   "summary": "启用 / 停用项目成员关系。停用后该用户立即失去这个项目的访问权。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/permissions",
+   "operation": "GET /api/v1/admin/permissions",
+   "name": "permission_catalog",
+   "file": "backend/api/v1/admin.py",
+   "line": 495,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "权限目录：`items` 是旧模块级权限（兼容前端），`rbac_items` 是 RBAC 真实权限码种子。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/admin/project-scope/assign",
+   "operation": "POST /api/v1/admin/project-scope/assign",
+   "name": "assign_scope_owner",
+   "file": "backend/api/v1/admin.py",
+   "line": 887,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ScopeAssignRequest",
+   "response_schema": null,
+   "summary": "把一条待归属记录显式归属到某个项目（全局管理员操作，写审计）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/project-scope/handover",
+   "operation": "GET /api/v1/admin/project-scope/handover",
+   "name": "project_scope_handover",
+   "file": "backend/api/v1/admin.py",
+   "line": 945,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "项目成员授权初始化清单（**只输出清单，不做任何分配**）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/project-scope/unassigned",
+   "operation": "GET /api/v1/admin/project-scope/unassigned",
+   "name": "list_unassigned_scope",
+   "file": "backend/api/v1/admin.py",
+   "line": 835,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "待归属数据清单（`project_id IS NULL`）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/roles",
+   "operation": "GET /api/v1/admin/roles",
+   "name": "list_roles",
+   "file": "backend/api/v1/admin.py",
+   "line": 559,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "SUPERUSER"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "角色清单 + 角色权限矩阵（数据来自 roles / role_permissions / permissions 三张真实表）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/system",
+   "operation": "GET /api/v1/admin/system",
+   "name": "admin_system",
+   "file": "backend/api/v1/admin.py",
+   "line": 184,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "系统概况：真实表计数 + 观察/管理员人数，供控制台顶部条使用。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/admin/users",
+   "operation": "GET /api/v1/admin/users",
+   "name": "list_admin_users",
+   "file": "backend/api/v1/admin.py",
+   "line": 288,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "账号清单（含显示名 / 角色 / 是否启用），供管理员核对\"谁能看、谁能改\"。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/admin/users",
+   "operation": "POST /api/v1/admin/users",
+   "name": "create_admin_user",
+   "file": "backend/api/v1/admin.py",
+   "line": 303,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "AdminUserCreate",
+   "response_schema": null,
+   "summary": "创建账号：username 用于登录，display_name 用于界面展示；密码只存哈希。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/admin/users/{username}",
+   "operation": "PATCH /api/v1/admin/users/{username}",
+   "name": "update_admin_user",
+   "file": "backend/api/v1/admin.py",
+   "line": 350,
+   "tags": [
+    "admin"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "AdminUserUpdate",
+   "response_schema": null,
+   "summary": "改显示名 / 角色 / 启停 / 重置密码；不允许把自己降级或停用（防止把自己锁出门外）。",
+   "frontend_callers": [
+    "frontend/src/services/admin.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analysis/inputs",
+   "operation": "GET /api/v1/analysis/inputs",
+   "name": "supported_inputs",
+   "file": "backend/api/v1/analysis.py",
+   "line": 73,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": "array[object]",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/analysis/plans",
+   "operation": "POST /api/v1/analysis/plans",
+   "name": "create_plan",
+   "file": "backend/api/v1/analysis.py",
+   "line": 78,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "PlanRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analysis/runs",
+   "operation": "GET /api/v1/analysis/runs",
+   "name": "list_runs",
+   "file": "backend/api/v1/analysis.py",
+   "line": 131,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "array[object]",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/analysis/runs",
+   "operation": "POST /api/v1/analysis/runs",
+   "name": "create_run",
+   "file": "backend/api/v1/analysis.py",
+   "line": 99,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__analysis__RunRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analysis/runs/{run_ref}",
+   "operation": "GET /api/v1/analysis/runs/{run_ref}",
+   "name": "get_run",
+   "file": "backend/api/v1/analysis.py",
+   "line": 148,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/analysis/runs/{run_ref}/interpretation",
+   "operation": "GET /api/v1/analysis/runs/{run_ref}/interpretation",
+   "name": "interpret_run",
+   "file": "backend/api/v1/analysis.py",
+   "line": 158,
+   "tags": [
+    "analysis"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "把这次执行的证据翻译成「拿到了什么 / 能用来做什么 / 还差什么」。",
+   "frontend_callers": [
+    "frontend/src/services/analysis.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/attack-tools",
+   "operation": "GET /api/v1/attack-tools",
+   "name": "list_attack_tools",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 24,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "array[object]",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/attackTools.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/attack-tools/detect",
+   "operation": "POST /api/v1/attack-tools/detect",
+   "name": "detect_attack_tools",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 43,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth_level_static": "admin",
+   "permission_codes_static": [
+    "ADMIN"
+   ],
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "真实刷新：逐个 `shutil.which` + 版本命令，写回 installed / not_installed。",
+   "frontend_callers": [
+    "frontend/src/services/attackTools.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/attack-tools/summary",
+   "operation": "GET /api/v1/attack-tools/summary",
+   "name": "attack_tools_summary",
+   "file": "backend/api/v1/attack_tools.py",
+   "line": 35,
+   "tags": [
+    "attack-tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/attackTools.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/auth/change-password",
+   "operation": "POST /api/v1/auth/change-password",
+   "name": "change_password",
+   "file": "backend/api/v1/auth.py",
+   "line": 160,
+   "tags": [
+    "auth"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ChangePasswordRequest",
+   "response_schema": null,
+   "summary": "修改当前用户密码（首次登录后应立即调用）",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/auth/login",
+   "operation": "POST /api/v1/auth/login",
+   "name": "login",
+   "file": "backend/api/v1/auth.py",
+   "line": 79,
+   "tags": [
+    "auth"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "LoginRequest",
+   "response_schema": null,
+   "summary": "用户登录：校验用户名/密码，返回 JWT access token",
+   "frontend_callers": [
+    "frontend/src/services/auth.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/auth/me",
+   "operation": "GET /api/v1/auth/me",
+   "name": "read_current_user",
+   "file": "backend/api/v1/auth.py",
+   "line": 111,
+   "tags": [
+    "auth"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": "UserResponse",
+   "summary": "获取当前登录用户身份与角色（需要有效 Bearer token）",
+   "frontend_callers": [
+    "frontend/src/services/auth.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/auth/register",
+   "operation": "POST /api/v1/auth/register",
+   "name": "register",
+   "file": "backend/api/v1/auth.py",
+   "line": 117,
+   "tags": [
+    "auth"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "RegisterRequest",
+   "response_schema": "UserResponse",
+   "summary": "注册新用户 —— 仅超级管理员可调用（避免开放注册）",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/capabilities",
+   "operation": "GET /api/v1/capabilities",
+   "name": "list_capabilities",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 41,
+   "tags": [
+    "capabilities"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/capabilities/inventory",
+   "operation": "GET /api/v1/capabilities/inventory",
+   "name": "capability_inventory",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 52,
+   "tags": [
+    "capabilities"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "能力盘点：available / planned 分开计数，并暴露\"声明可用但没有 runner\"的配置错误。",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/capabilities/{capability_key}",
+   "operation": "GET /api/v1/capabilities/{capability_key}",
+   "name": "get_capability",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 61,
+   "tags": [
+    "capabilities"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/capabilities/{capability_key}/invoke",
+   "operation": "POST /api/v1/capabilities/{capability_key}/invoke",
+   "name": "invoke_capability",
+   "file": "backend/api/v1/capabilities.py",
+   "line": 73,
+   "tags": [
+    "capabilities"
+   ],
+   "auth_level_static": "admin",
+   "permission_codes_static": [
+    "ADMIN"
+   ],
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "CapabilityInvokeRequest",
+   "response_schema": null,
+   "summary": "统一调用入口。",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/content/jobs",
+   "operation": "GET /api/v1/content/jobs",
+   "name": "list_jobs",
+   "file": "backend/api/v1/content_match.py",
+   "line": 225,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "array[object]",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/content/jobs",
+   "operation": "POST /api/v1/content/jobs",
+   "name": "create_job",
+   "file": "backend/api/v1/content_match.py",
+   "line": 163,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "JobRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/content/jobs/{ref}",
+   "operation": "GET /api/v1/content/jobs/{ref}",
+   "name": "get_job",
+   "file": "backend/api/v1/content_match.py",
+   "line": 251,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/content/jobs/{ref}/interpretation",
+   "operation": "GET /api/v1/content/jobs/{ref}/interpretation",
+   "name": "interpret_job",
+   "file": "backend/api/v1/content_match.py",
+   "line": 280,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/content/modes",
+   "operation": "GET /api/v1/content/modes",
+   "name": "list_modes",
+   "file": "backend/api/v1/content_match.py",
+   "line": 107,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/content/preview",
+   "operation": "POST /api/v1/content/preview",
+   "name": "preview",
+   "file": "backend/api/v1/content_match.py",
+   "line": 122,
+   "tags": [
+    "content-match"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__content_match__PreviewRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/contentMatch.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/crawler/guide",
+   "operation": "GET /api/v1/crawler/guide",
+   "name": "guide",
+   "file": "backend/api/v1/crawler.py",
+   "line": 99,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/crawler/preview",
+   "operation": "POST /api/v1/crawler/preview",
+   "name": "preview",
+   "file": "backend/api/v1/crawler.py",
+   "line": 116,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__crawler__PreviewRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/crawler/runs",
+   "operation": "GET /api/v1/crawler/runs",
+   "name": "list_runs",
+   "file": "backend/api/v1/crawler.py",
+   "line": 228,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "array[object]",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/crawler/runs",
+   "operation": "POST /api/v1/crawler/runs",
+   "name": "create_run",
+   "file": "backend/api/v1/crawler.py",
+   "line": 177,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "backend__api__v1__crawler__RunRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/crawler/runs/{ref}",
+   "operation": "GET /api/v1/crawler/runs/{ref}",
+   "name": "get_run",
+   "file": "backend/api/v1/crawler.py",
+   "line": 252,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/crawler/runs/{ref}/interpretation",
+   "operation": "GET /api/v1/crawler/runs/{ref}/interpretation",
+   "name": "interpret_run_endpoint",
+   "file": "backend/api/v1/crawler.py",
+   "line": 262,
+   "tags": [
+    "crawler"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/crawler.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/credentials",
+   "operation": "GET /api/v1/credentials",
+   "name": "list_credentials",
+   "file": "backend/api/v1/credentials.py",
+   "line": 105,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "credential.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "列出凭据引用（按有效项目成员关系在 SQL 阶段过滤；未归属项目的只对全局管理员可见）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/credentials",
+   "operation": "POST /api/v1/credentials",
+   "name": "create_credential",
+   "file": "backend/api/v1/credentials.py",
+   "line": 131,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "credential.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "CredentialCreate",
+   "response_schema": null,
+   "summary": "登记一条凭据引用。这里只存\"去哪里取秘密\"，不存秘密。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/credentials/{cred_ref}",
+   "operation": "GET /api/v1/credentials/{cred_ref}",
+   "name": "get_credential_detail",
+   "file": "backend/api/v1/credentials.py",
+   "line": 179,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/credentials/{cred_ref}/availability",
+   "operation": "GET /api/v1/credentials/{cred_ref}/availability",
+   "name": "credential_availability",
+   "file": "backend/api/v1/credentials.py",
+   "line": 263,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "只回答引用是否可用（环境变量是否设置 / 文件是否存在），不读取秘密内容。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/credentials/{cred_ref}/disable",
+   "operation": "POST /api/v1/credentials/{cred_ref}/disable",
+   "name": "disable_credential",
+   "file": "backend/api/v1/credentials.py",
+   "line": 229,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/credentials/{cred_ref}/enable",
+   "operation": "POST /api/v1/credentials/{cred_ref}/enable",
+   "name": "enable_credential",
+   "file": "backend/api/v1/credentials.py",
+   "line": 246,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/credentials/{cred_ref}/rotate",
+   "operation": "POST /api/v1/credentials/{cred_ref}/rotate",
+   "name": "rotate_credential",
+   "file": "backend/api/v1/credentials.py",
+   "line": 192,
+   "tags": [
+    "credentials"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "CredentialRotate",
+   "response_schema": null,
+   "summary": "轮换引用：更新指向位置与指纹，记录 rotated_at；不接收新秘密。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/audit",
+   "operation": "GET /api/v1/developer-center/audit",
+   "name": "list_audit",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 582,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "审计记录。",
+   "frontend_callers": [
+    "frontend/src/pages/ProjectMembersPage.tsx",
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/calls",
+   "operation": "GET /api/v1/developer-center/calls",
+   "name": "list_calls",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 520,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/endpoints",
+   "operation": "GET /api/v1/developer-center/endpoints",
+   "name": "list_endpoints",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 330,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/developer-center/endpoints/scan",
+   "operation": "POST /api/v1/developer-center/endpoints/scan",
+   "name": "scan_endpoints",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 436,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "手动重新扫描（需全局系统监控权限）。只重新发现路由并写快照，不执行业务动作。",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/endpoints/{endpoint_identity:path}",
+   "operation": "GET /api/v1/developer-center/endpoints/{endpoint_identity:path}",
+   "name": "get_endpoint",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 476,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/modules",
+   "operation": "GET /api/v1/developer-center/modules",
+   "name": "list_modules",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 384,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "按模块统计（模块 = 处理函数所在的 Python 模块，如 backend.api.v1.tasks）。",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/overview",
+   "operation": "GET /api/v1/developer-center/overview",
+   "name": "get_overview",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 148,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "控制中心总览：全部数字来自数据库真实记录（全局系统监控）。",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/project/activity",
+   "operation": "GET /api/v1/developer-center/project/activity",
+   "name": "project_activity",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 799,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "项目最近活动：事件、执行、审计三类，各自按时间倒序，全部限定在该项目。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/project/logs",
+   "operation": "GET /api/v1/developer-center/project/logs",
+   "name": "project_logs",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 879,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "项目级运行/错误日志。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/project/overview",
+   "operation": "GET /api/v1/developer-center/project/overview",
+   "name": "project_overview",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 706,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "单个项目的业务监控总览（只统计该项目真实存在的记录）。",
+   "frontend_callers": [
+    "frontend/src/services/developerCenter.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/developer-center/project/statistics",
+   "operation": "GET /api/v1/developer-center/project/statistics",
+   "name": "project_statistics",
+   "file": "backend/api/v1/developer_center.py",
+   "line": 937,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "项目任务统计：状态分布、执行结果分布、事件分类分布与按天趋势（只算本项目）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/egress/exit-ip",
+   "operation": "GET /api/v1/egress/exit-ip",
+   "name": "exit_ip",
+   "file": "backend/api/v1/egress.py",
+   "line": 256,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/egress/profiles",
+   "operation": "GET /api/v1/egress/profiles",
+   "name": "list_profiles",
+   "file": "backend/api/v1/egress.py",
+   "line": 96,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/egress/profiles",
+   "operation": "POST /api/v1/egress/profiles",
+   "name": "create_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 126,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProfileCreate",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/egress/profiles/{ref}",
+   "operation": "DELETE /api/v1/egress/profiles/{ref}",
+   "name": "delete_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 243,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/egress/profiles/{ref}",
+   "operation": "PATCH /api/v1/egress/profiles/{ref}",
+   "name": "update_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 169,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProfileUpdate",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/egress/profiles/{ref}/activate",
+   "operation": "POST /api/v1/egress/profiles/{ref}/activate",
+   "name": "activate_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 194,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/egress/profiles/{ref}/deactivate",
+   "operation": "POST /api/v1/egress/profiles/{ref}/deactivate",
+   "name": "deactivate_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 217,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/egress/profiles/{ref}/test",
+   "operation": "POST /api/v1/egress/profiles/{ref}/test",
+   "name": "test_profile",
+   "file": "backend/api/v1/egress.py",
+   "line": 231,
+   "tags": [
+    "egress"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "TestRequest",
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/egress.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/environments",
+   "operation": "GET /api/v1/environments",
+   "name": "list_environments",
+   "file": "backend/api/v1/environments.py",
+   "line": 305,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "environment.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "查询测试环境列表（按有效项目成员关系在 SQL 阶段过滤；全局管理员看全部）",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments",
+   "operation": "POST /api/v1/environments",
+   "name": "create_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 330,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "EnvironmentCreate",
+   "response_schema": null,
+   "summary": "登记测试环境（创建后状态为 pending_check，必须通过环境检查才算已隔离）",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/environments/{env_id}",
+   "operation": "GET /api/v1/environments/{env_id}",
+   "name": "get_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 386,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/environments/{env_id}",
+   "operation": "PUT /api/v1/environments/{env_id}",
+   "name": "update_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 397,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "EnvironmentUpdate",
+   "response_schema": null,
+   "summary": "编辑测试环境；修改隔离级别 / 网段 / 配置后自动重置为未验证状态",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/check",
+   "operation": "POST /api/v1/environments/{env_id}/check",
+   "name": "check_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 496,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "执行真实环境检查（隔离级别 / 网段 / 授权 / 目标连通性），全部通过才置为 active",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/environments/{env_id}/checks",
+   "operation": "GET /api/v1/environments/{env_id}/checks",
+   "name": "list_environment_checks",
+   "file": "backend/api/v1/environments.py",
+   "line": 514,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/connect-test",
+   "operation": "POST /api/v1/environments/{env_id}/connect-test",
+   "name": "connect_test",
+   "file": "backend/api/v1/environments.py",
+   "line": 623,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ConnectTestRequest",
+   "response_schema": null,
+   "summary": "真实 TCP 可达性测试（不读取凭据，不做认证）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/environments/{env_id}/credential",
+   "operation": "DELETE /api/v1/environments/{env_id}/credential",
+   "name": "unbind_environment_credential",
+   "file": "backend/api/v1/environments.py",
+   "line": 607,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "解除环境凭据绑定（需要 environment.manage）。环境随即重置为未验证。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/credential",
+   "operation": "POST /api/v1/environments/{env_id}/credential",
+   "name": "bind_environment_credential",
+   "file": "backend/api/v1/environments.py",
+   "line": 580,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "CredentialBind",
+   "response_schema": null,
+   "summary": "给环境绑定凭据引用（需要 environment.manage）。绑定/更换后环境重置为未验证，需重新执行环境检查。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/disable",
+   "operation": "POST /api/v1/environments/{env_id}/disable",
+   "name": "disable_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 465,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/enable",
+   "operation": "POST /api/v1/environments/{env_id}/enable",
+   "name": "enable_environment",
+   "file": "backend/api/v1/environments.py",
+   "line": 480,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "重新启用已停用环境（仍需重新执行环境检查才能变为 active）",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/recognize",
+   "operation": "POST /api/v1/environments/{env_id}/recognize",
+   "name": "recognize_environment_endpoint",
+   "file": "backend/api/v1/environments.py",
+   "line": 530,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "环境识别（A2）：被动识别系统/服务指纹、依赖状态与当前环境可用能力。",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/environments/{env_id}/targets",
+   "operation": "POST /api/v1/environments/{env_id}/targets",
+   "name": "register_target",
+   "file": "backend/api/v1/environments.py",
+   "line": 722,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TargetCreate",
+   "response_schema": null,
+   "summary": "登记测试目标（地址必须在环境允许的私有/回环网段内，登记后环境需重新检查）",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/environments/{env_id}/targets/{target_id}",
+   "operation": "PUT /api/v1/environments/{env_id}/targets/{target_id}",
+   "name": "update_target",
+   "file": "backend/api/v1/environments.py",
+   "line": 759,
+   "tags": [
+    "environments"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TargetUpdate",
+   "response_schema": null,
+   "summary": "编辑 / 启停测试目标；任何变更都会重置环境验证状态",
+   "frontend_callers": [
+    "frontend/src/services/environments.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/events",
+   "operation": "GET /api/v1/events",
+   "name": "list_events",
+   "file": "backend/api/v1/events.py",
+   "line": 40,
+   "tags": [
+    "events"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "查询统一事件列表（按时间倒序；项目范围在 SQL 阶段过滤）",
+   "frontend_callers": [
+    "frontend/src/services/events.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/events/{event_ref}",
+   "operation": "GET /api/v1/events/{event_ref}",
+   "name": "get_event",
+   "file": "backend/api/v1/events.py",
+   "line": 79,
+   "tags": [
+    "events"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "获取单条事件详情（按 id 或 event_id；越权统一 404）",
+   "frontend_callers": [
+    "frontend/src/services/events.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/evidence",
+   "operation": "GET /api/v1/evidence",
+   "name": "list_evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 65,
+   "tags": [
+    "evidence"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "evidence.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "查询原始证据元数据列表（按采集时间倒序；项目范围在 SQL 阶段过滤）",
+   "frontend_callers": [
+    "frontend/src/services/evidence.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/evidence/{evidence_ref}",
+   "operation": "GET /api/v1/evidence/{evidence_ref}",
+   "name": "get_evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 111,
+   "tags": [
+    "evidence"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "获取单条证据元数据",
+   "frontend_callers": [
+    "frontend/src/services/evidence.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/evidence/{evidence_ref}/download",
+   "operation": "GET /api/v1/evidence/{evidence_ref}/download",
+   "name": "download_evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 142,
+   "tags": [
+    "evidence"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "下载原始证据文件字节（只读，不修改证据）",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/evidence/{evidence_ref}/verify",
+   "operation": "GET /api/v1/evidence/{evidence_ref}/verify",
+   "name": "verify_evidence",
+   "file": "backend/api/v1/evidence.py",
+   "line": 122,
+   "tags": [
+    "evidence"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "只读校验：重新计算文件 SHA-256 并与采集时哈希比对（不修改任何记录）",
+   "frontend_callers": [
+    "frontend/src/services/evidence.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/execution-nodes",
+   "operation": "GET /api/v1/execution-nodes",
+   "name": "list_execution_nodes",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 75,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "节点列表 + 真实汇总（全部来自节点表，不补默认值）。",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/execution-nodes",
+   "operation": "POST /api/v1/execution-nodes",
+   "name": "create_execution_node",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 110,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "NodeCreate",
+   "response_schema": null,
+   "summary": "注册节点。响应里的 `token` 是**唯一一次**可见的明文。",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/execution-nodes/{node_ref}",
+   "operation": "GET /api/v1/execution-nodes/{node_ref}",
+   "name": "get_execution_node",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 219,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/execution-nodes/{node_ref}/events",
+   "operation": "GET /api/v1/execution-nodes/{node_ref}/events",
+   "name": "node_events",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 206,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "节点历史：注册 / 恢复在线 / 状态变更 / 令牌轮换（不含令牌明文）。",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/execution-nodes/{node_ref}/heartbeat",
+   "operation": "POST /api/v1/execution-nodes/{node_ref}/heartbeat",
+   "name": "node_heartbeat",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 167,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "NodeHeartbeat",
+   "response_schema": null,
+   "summary": "节点心跳（令牌认证，不需要用户 JWT；不执行任何指令）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/execution-nodes/{node_ref}/rotate-token",
+   "operation": "POST /api/v1/execution-nodes/{node_ref}/rotate-token",
+   "name": "rotate_node_token",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 270,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "轮换节点令牌：旧令牌立即失效，新明文只在本响应出现一次。",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/execution-nodes/{node_ref}/status",
+   "operation": "POST /api/v1/execution-nodes/{node_ref}/status",
+   "name": "update_node_status",
+   "file": "backend/api/v1/execution_nodes.py",
+   "line": 232,
+   "tags": [
+    "execution-nodes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "NodeStatusUpdate",
+   "response_schema": null,
+   "summary": "人工停用 / 排空 / 解除停用。不能把节点人工设为在线（在线只能由心跳产生）。",
+   "frontend_callers": [
+    "frontend/src/services/executionNodes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/executions/budgets",
+   "operation": "GET /api/v1/executions/budgets",
+   "name": "list_budgets",
+   "file": "backend/api/v1/executions.py",
+   "line": 188,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/executions/budgets",
+   "operation": "PUT /api/v1/executions/budgets",
+   "name": "upsert_budget",
+   "file": "backend/api/v1/executions.py",
+   "line": 206,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.manage"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "BudgetUpsert",
+   "response_schema": null,
+   "summary": "预算配置（全局管理员）。超硬顶的配置会被夹到硬顶并留痕，不会静默放大。",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/executions/cancel",
+   "operation": "POST /api/v1/executions/cancel",
+   "name": "cancel_target",
+   "file": "backend/api/v1/executions.py",
+   "line": 71,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__executions__CancelRequest",
+   "response_schema": null,
+   "summary": "取消任务 / 工具运行 / 工作流运行（真终止受监督进程，重复请求幂等）。",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/executions/cancel-requests",
+   "operation": "GET /api/v1/executions/cancel-requests",
+   "name": "list_cancel_requests",
+   "file": "backend/api/v1/executions.py",
+   "line": 130,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/executions/events",
+   "operation": "GET /api/v1/executions/events",
+   "name": "list_events",
+   "file": "backend/api/v1/executions.py",
+   "line": 153,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/executions/processes",
+   "operation": "GET /api/v1/executions/processes",
+   "name": "list_processes",
+   "file": "backend/api/v1/executions.py",
+   "line": 169,
+   "tags": [
+    "executions"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/executionControl.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/findings",
+   "operation": "GET /api/v1/findings",
+   "name": "list_findings",
+   "file": "backend/api/v1/findings.py",
+   "line": 78,
+   "tags": [
+    "findings"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "finding.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "项目范围内的发现项列表 + 真实汇总（空集合就是 0，不补默认值）。",
+   "frontend_callers": [
+    "frontend/src/services/findings.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/findings/{finding_ref}",
+   "operation": "GET /api/v1/findings/{finding_ref}",
+   "name": "get_finding",
+   "file": "backend/api/v1/findings.py",
+   "line": 149,
+   "tags": [
+    "findings"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "发现项详情（含证据引用与完整历史）。",
+   "frontend_callers": [
+    "frontend/src/services/findings.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/findings/{finding_ref}",
+   "operation": "PATCH /api/v1/findings/{finding_ref}",
+   "name": "update_finding",
+   "file": "backend/api/v1/findings.py",
+   "line": 168,
+   "tags": [
+    "findings"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "FindingUpdate",
+   "response_schema": null,
+   "summary": "处置发现项：状态流转 / 严重级别校正 / 分配处理人。",
+   "frontend_callers": [
+    "frontend/src/services/findings.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/findings/{finding_ref}/events",
+   "operation": "GET /api/v1/findings/{finding_ref}/events",
+   "name": "list_finding_events",
+   "file": "backend/api/v1/findings.py",
+   "line": 132,
+   "tags": [
+    "findings"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "发现项历史（只追加）：创建、复现、状态变化、分配、证据关联。",
+   "frontend_callers": [
+    "frontend/src/services/findings.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/health",
+   "operation": "GET /api/v1/health",
+   "name": "api_health_check",
+   "file": "backend/main.py",
+   "line": 423,
+   "tags": [],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "健康检查（前端 checkBackend() 实际请求路径）",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/laboratories",
+   "operation": "GET /api/v1/laboratories",
+   "name": "list_laboratories",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 195,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "实验室列表（TASK-AUTH-002：项目级隔离）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/laboratories",
+   "operation": "POST /api/v1/laboratories",
+   "name": "create_laboratory",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 223,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "LaboratoryCreate",
+   "response_schema": null,
+   "summary": "登记实验室：必须在该环境所属项目里具备 `range.manage`。",
+   "frontend_callers": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/laboratories/{lab_ref}/restore-test",
+   "operation": "POST /api/v1/laboratories/{lab_ref}/restore-test",
+   "name": "restore_test",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 293,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "真实恢复验证：只有在登记了 docker/vm 后端且宿主机后端可用时才通过。",
+   "frontend_callers": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/operation-modes",
+   "operation": "GET /api/v1/operation-modes",
+   "name": "list_operation_modes",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 112,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/operation-modes/history",
+   "operation": "GET /api/v1/operation-modes/history",
+   "name": "list_mode_history",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 159,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/operation-modes/switch",
+   "operation": "POST /api/v1/operation-modes/switch",
+   "name": "switch_operation_mode",
+   "file": "backend/api/v1/operation_modes.py",
+   "line": 140,
+   "tags": [
+    "operation-modes"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ModeSwitchRequest",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/operationModes.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/platform/api-matrix",
+   "operation": "GET /api/v1/platform/api-matrix",
+   "name": "get_api_matrix",
+   "file": "backend/api/v1/platform.py",
+   "line": 38,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/platform.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/platform/approval-policy",
+   "operation": "GET /api/v1/platform/approval-policy",
+   "name": "get_approval_policy",
+   "file": "backend/api/v1/platform.py",
+   "line": 46,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "策略说明书：规则、敏感类别、优先级与边界。",
+   "frontend_callers": [
+    "frontend/src/services/redteamLedger.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/platform/approval-policy/preview",
+   "operation": "POST /api/v1/platform/approval-policy/preview",
+   "name": "preview_approval",
+   "file": "backend/api/v1/platform.py",
+   "line": 62,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ApprovalPreviewRequest",
+   "response_schema": "object",
+   "summary": "评估一次申请：自动批准 / 人工审核 / 拒绝，并给出逐条理由与真实依据。",
+   "frontend_callers": [
+    "frontend/src/services/redteamLedger.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/platform/catalog",
+   "operation": "GET /api/v1/platform/catalog",
+   "name": "get_catalog",
+   "file": "backend/api/v1/platform.py",
+   "line": 26,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": "object",
+   "summary": "平台结构目录：全局静态结构，登录即可读；全库行数只对全局管理员展示。",
+   "frontend_callers": [
+    "frontend/src/services/platform.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects",
+   "operation": "GET /api/v1/projects",
+   "name": "list_projects",
+   "file": "backend/api/v1/projects.py",
+   "line": 156,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "project.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "查询项目列表（全局管理员看全部，其他用户只看自己是有效成员的项目）",
+   "frontend_callers": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/projects",
+   "operation": "POST /api/v1/projects",
+   "name": "create_project",
+   "file": "backend/api/v1/projects.py",
+   "line": 125,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProjectCreate",
+   "response_schema": null,
+   "summary": "创建测试项目（仅超级管理员）",
+   "frontend_callers": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "method": "DELETE",
+   "path": "/api/v1/projects/{project_id}",
+   "operation": "DELETE /api/v1/projects/{project_id}",
+   "name": "delete_project",
+   "file": "backend/api/v1/projects.py",
+   "line": 216,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "删除项目（仅超级管理员）；若有关联任务则转为归档",
+   "frontend_callers": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects/{project_id}",
+   "operation": "GET /api/v1/projects/{project_id}",
+   "name": "get_project",
+   "file": "backend/api/v1/projects.py",
+   "line": 172,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "获取单个项目详情（越权统一 404）",
+   "frontend_callers": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/projects/{project_id}",
+   "operation": "PUT /api/v1/projects/{project_id}",
+   "name": "update_project",
+   "file": "backend/api/v1/projects.py",
+   "line": 184,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProjectUpdate",
+   "response_schema": null,
+   "summary": "编辑项目（需要该项目上的 project.update 权限）",
+   "frontend_callers": [
+    "frontend/src/services/projects.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects/{project_id}/authorization",
+   "operation": "GET /api/v1/projects/{project_id}/authorization",
+   "name": "get_project_authorization",
+   "file": "backend/api/v1/projects.py",
+   "line": 243,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "读取项目授权登记信息（未登记时返回 status=missing）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/projects/{project_id}/authorization",
+   "operation": "POST /api/v1/projects/{project_id}/authorization",
+   "name": "register_project_authorization",
+   "file": "backend/api/v1/projects.py",
+   "line": 258,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProjectAuthorizationRegister",
+   "response_schema": null,
+   "summary": "登记项目授权信息，写入 scope.authorization（保留 scope 内其它键）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/projects/{project_id}/authorization/revoke",
+   "operation": "POST /api/v1/projects/{project_id}/authorization/revoke",
+   "name": "revoke_project_authorization",
+   "file": "backend/api/v1/projects.py",
+   "line": 298,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ProjectAuthorizationRevoke",
+   "response_schema": null,
+   "summary": "撤销项目授权：状态置 revoked 后，创建任务会被策略立即拒绝。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects/{project_id}/profile",
+   "operation": "GET /api/v1/projects/{project_id}/profile",
+   "name": "get_project_profile",
+   "file": "backend/api/v1/projects.py",
+   "line": 397,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "读取项目源码档案（未建立档案时 exists=false，不伪造字段）。",
+   "frontend_callers": [
+    "frontend/src/services/projectProfile.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/projects/{project_id}/profile",
+   "operation": "PUT /api/v1/projects/{project_id}/profile",
+   "name": "upsert_project_profile",
+   "file": "backend/api/v1/projects.py",
+   "line": 412,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ProjectProfileUpsert",
+   "response_schema": null,
+   "summary": "建立/更新项目源码档案（需要该项目上的 developer.center.project.manage）。",
+   "frontend_callers": [
+    "frontend/src/services/projectProfile.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects/{project_id}/source-scans",
+   "operation": "GET /api/v1/projects/{project_id}/source-scans",
+   "name": "list_project_source_scans",
+   "file": "backend/api/v1/projects.py",
+   "line": 482,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "扫描历史（列表不含明细，避免列表响应过大）。",
+   "frontend_callers": [
+    "frontend/src/services/projectProfile.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/projects/{project_id}/source-scans",
+   "operation": "POST /api/v1/projects/{project_id}/source-scans",
+   "name": "create_project_source_scan",
+   "file": "backend/api/v1/projects.py",
+   "line": 451,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ProjectScanRequest|null",
+   "response_schema": null,
+   "summary": "对项目源码执行一次**静态**扫描（只读文件，不执行任何仓库代码）。",
+   "frontend_callers": [
+    "frontend/src/services/projectProfile.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/projects/{project_id}/source-scans/{scan_ref}",
+   "operation": "GET /api/v1/projects/{project_id}/source-scans/{scan_ref}",
+   "name": "get_project_source_scan",
+   "file": "backend/api/v1/projects.py",
+   "line": 496,
+   "tags": [
+    "projects"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "扫描明细（跨项目或不存在统一 404）。",
+   "frontend_callers": [
+    "frontend/src/services/projectProfile.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/range/observer-summary",
+   "operation": "GET /api/v1/range/observer-summary",
+   "name": "observer_summary",
+   "file": "backend/api/v1/range.py",
+   "line": 247,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "range.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/range/overview",
+   "operation": "GET /api/v1/range/overview",
+   "name": "range_overview",
+   "file": "backend/api/v1/range.py",
+   "line": 61,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "range.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "靶场总览：统计口径与列表同源，都按当前用户的有效项目成员关系过滤。",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/range/targets",
+   "operation": "GET /api/v1/range/targets",
+   "name": "list_targets",
+   "file": "backend/api/v1/range.py",
+   "line": 69,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "range.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/range/targets",
+   "operation": "POST /api/v1/range/targets",
+   "name": "create_target",
+   "file": "backend/api/v1/range.py",
+   "line": 96,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RangeTargetCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/range/targets/{target_ref}",
+   "operation": "GET /api/v1/range/targets/{target_ref}",
+   "name": "get_target",
+   "file": "backend/api/v1/range.py",
+   "line": 131,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/range/targets/{target_ref}",
+   "operation": "PATCH /api/v1/range/targets/{target_ref}",
+   "name": "update_target",
+   "file": "backend/api/v1/range.py",
+   "line": 139,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RangeTargetUpdate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/range/targets/{target_ref}/activate",
+   "operation": "POST /api/v1/range/targets/{target_ref}/activate",
+   "name": "activate_target",
+   "file": "backend/api/v1/range.py",
+   "line": 165,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/range/targets/{target_ref}/authorize",
+   "operation": "POST /api/v1/range/targets/{target_ref}/authorize",
+   "name": "authorize_target",
+   "file": "backend/api/v1/range.py",
+   "line": 232,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RangeAuthorizeRequest|null",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/range/targets/{target_ref}/check",
+   "operation": "POST /api/v1/range/targets/{target_ref}/check",
+   "name": "check_target",
+   "file": "backend/api/v1/range.py",
+   "line": 190,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "真实连通检查：DNS / TCP / TLS / HTTP，结果写入 range_checks 并更新目标状态。",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/range/targets/{target_ref}/checks",
+   "operation": "GET /api/v1/range/targets/{target_ref}/checks",
+   "name": "list_target_checks",
+   "file": "backend/api/v1/range.py",
+   "line": 216,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/range.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/activity-ledger",
+   "operation": "GET /api/v1/redteam/activity-ledger",
+   "name": "activity_ledger",
+   "file": "backend/api/v1/redteam.py",
+   "line": 353,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "execution.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "红方测试活动全链路台账：手段 / 设备 / 设备影响 / 状态 / 产出数据 / 留存 / 授权依据。",
+   "frontend_callers": [
+    "frontend/src/services/redteamLedger.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/devices",
+   "operation": "GET /api/v1/redteam/devices",
+   "name": "list_devices",
+   "file": "backend/api/v1/redteam.py",
+   "line": 185,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "device.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices",
+   "operation": "POST /api/v1/redteam/devices",
+   "name": "create_device",
+   "file": "backend/api/v1/redteam.py",
+   "line": 148,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "device.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "DeviceCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/devices/{ref}",
+   "operation": "GET /api/v1/redteam/devices/{ref}",
+   "name": "device_detail",
+   "file": "backend/api/v1/redteam.py",
+   "line": 206,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/consents",
+   "operation": "POST /api/v1/redteam/devices/{ref}/consents",
+   "name": "set_consent",
+   "file": "backend/api/v1/redteam.py",
+   "line": 232,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ConsentRequest",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/consents/revoke-all",
+   "operation": "POST /api/v1/redteam/devices/{ref}/consents/revoke-all",
+   "name": "revoke_all_consents",
+   "file": "backend/api/v1/redteam.py",
+   "line": 253,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/heartbeat",
+   "operation": "POST /api/v1/redteam/devices/{ref}/heartbeat",
+   "name": "device_heartbeat",
+   "file": "backend/api/v1/redteam.py",
+   "line": 221,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "HeartbeatRequest",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/devices/{ref}/tasks",
+   "operation": "GET /api/v1/redteam/devices/{ref}/tasks",
+   "name": "list_tasks",
+   "file": "backend/api/v1/redteam.py",
+   "line": 286,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/tasks",
+   "operation": "POST /api/v1/redteam/devices/{ref}/tasks",
+   "name": "create_task",
+   "file": "backend/api/v1/redteam.py",
+   "line": 263,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__redteam__TaskCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/tasks/pull",
+   "operation": "POST /api/v1/redteam/devices/{ref}/tasks/pull",
+   "name": "pull_tasks",
+   "file": "backend/api/v1/redteam.py",
+   "line": 300,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete",
+   "operation": "POST /api/v1/redteam/devices/{ref}/tasks/{task_ref}/complete",
+   "name": "complete_task",
+   "file": "backend/api/v1/redteam.py",
+   "line": 311,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "TaskComplete",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/events",
+   "operation": "GET /api/v1/redteam/events",
+   "name": "recent_events",
+   "file": "backend/api/v1/redteam.py",
+   "line": 330,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "execution.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/guide",
+   "operation": "GET /api/v1/redteam/guide",
+   "name": "guide",
+   "file": "backend/api/v1/redteam.py",
+   "line": 123,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/info/capabilities",
+   "operation": "GET /api/v1/redteam/info/capabilities",
+   "name": "info_capabilities_overview",
+   "file": "backend/api/v1/redteam_info.py",
+   "line": 30,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "info_record.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "12 类信息能力总览：能力状态、字段数、声明的数据来源与真实记录数（按项目过滤）。",
+   "frontend_callers": [
+    "frontend/src/services/infoCapability.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/info/capabilities/{category_key}",
+   "operation": "GET /api/v1/redteam/info/capabilities/{category_key}",
+   "name": "info_capability_detail",
+   "file": "backend/api/v1/redteam_info.py",
+   "line": 41,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "info_record.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "单个信息类别：统一字段结构、来源探测、结果记录与管理字段清单。",
+   "frontend_callers": [
+    "frontend/src/services/infoCapability.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/info/records",
+   "operation": "GET /api/v1/redteam/info/records",
+   "name": "info_capability_records",
+   "file": "backend/api/v1/redteam_info.py",
+   "line": 59,
+   "tags": [],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "info_record.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "统一结果记录清单（当前为空：采集能力尚未实现）。",
+   "frontend_callers": [
+    "frontend/src/services/infoCapability.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/portal/catalog",
+   "operation": "GET /api/v1/redteam/portal/catalog",
+   "name": "portal_catalog",
+   "file": "backend/api/v1/redteam.py",
+   "line": 135,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/redteam.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/portal/detect",
+   "operation": "GET /api/v1/redteam/portal/detect",
+   "name": "portal_detect",
+   "file": "backend/api/v1/redteam.py",
+   "line": 128,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/redteam/portal/download/{os_family}",
+   "operation": "GET /api/v1/redteam/portal/download/{os_family}",
+   "name": "portal_download",
+   "file": "backend/api/v1/redteam.py",
+   "line": 140,
+   "tags": [
+    "redteam"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/reports",
+   "operation": "GET /api/v1/reports",
+   "name": "list_reports",
+   "file": "backend/api/v1/reports.py",
+   "line": 58,
+   "tags": [
+    "reports"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "report.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/reports.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/reports/{report_ref}",
+   "operation": "GET /api/v1/reports/{report_ref}",
+   "name": "get_report",
+   "file": "backend/api/v1/reports.py",
+   "line": 90,
+   "tags": [
+    "reports"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/reports.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/reports/{report_ref}/download",
+   "operation": "GET /api/v1/reports/{report_ref}/download",
+   "name": "download_report",
+   "file": "backend/api/v1/reports.py",
+   "line": 101,
+   "tags": [
+    "reports"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/scenarios",
+   "operation": "GET /api/v1/scenarios",
+   "name": "list_scenarios",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 121,
+   "tags": [
+    "scenarios"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/scenarios",
+   "operation": "POST /api/v1/scenarios",
+   "name": "create_scenario",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 181,
+   "tags": [
+    "scenarios"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ScenarioCreate",
+   "response_schema": null,
+   "summary": "新增场景（仅超级管理员）；允许工具必须是已登记工具",
+   "frontend_callers": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/scenarios/categories",
+   "operation": "GET /api/v1/scenarios/categories",
+   "name": "scenario_category_summary",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 149,
+   "tags": [
+    "scenarios"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "场景分类汇总（每个分类的场景数量与状态统计）",
+   "frontend_callers": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/scenarios/{scenario_ref}",
+   "operation": "GET /api/v1/scenarios/{scenario_ref}",
+   "name": "get_scenario",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 169,
+   "tags": [
+    "scenarios"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/scenarios/{scenario_ref}",
+   "operation": "PUT /api/v1/scenarios/{scenario_ref}",
+   "name": "update_scenario",
+   "file": "backend/api/v1/scenarios.py",
+   "line": 217,
+   "tags": [
+    "scenarios"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ScenarioUpdate",
+   "response_schema": null,
+   "summary": "编辑场景（仅超级管理员）",
+   "frontend_callers": [
+    "frontend/src/services/scenarios.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/status",
+   "operation": "GET /api/v1/status",
+   "name": "api_status",
+   "file": "backend/main.py",
+   "line": 432,
+   "tags": [],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "API 状态 —— 反映真实已注册的服务（不硬编码占位）",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/task-queue/jobs",
+   "operation": "GET /api/v1/task-queue/jobs",
+   "name": "list_queue_jobs",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 143,
+   "tags": [
+    "task-queue"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/task-queue/jobs/{job_ref}",
+   "operation": "GET /api/v1/task-queue/jobs/{job_ref}",
+   "name": "get_queue_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 175,
+   "tags": [
+    "task-queue"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/task-queue/jobs/{job_ref}/cancel",
+   "operation": "POST /api/v1/task-queue/jobs/{job_ref}/cancel",
+   "name": "cancel_queue_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 196,
+   "tags": [
+    "task-queue"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "backend__api__v1__task_queue__CancelRequest",
+   "response_schema": null,
+   "summary": "取消：排队中立即生效；执行中只登记请求（响应里 `effective` 说明真实结果）。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/task-queue/jobs/{job_ref}/retry",
+   "operation": "POST /api/v1/task-queue/jobs/{job_ref}/retry",
+   "name": "retry_queue_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 229,
+   "tags": [
+    "task-queue"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RetryRequest",
+   "response_schema": null,
+   "summary": "把失败 / 超时 / 已取消 / 死信条目重新入队（保留 attempt 历史）。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/task-queue/summary",
+   "operation": "GET /api/v1/task-queue/summary",
+   "name": "queue_summary",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 126,
+   "tags": [
+    "task-queue"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "队列汇总：全部来自 `task_queue` / `workers` 真实行，不补默认值。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks",
+   "operation": "GET /api/v1/tasks",
+   "name": "list_tasks",
+   "file": "backend/api/v1/tasks.py",
+   "line": 205,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks",
+   "operation": "POST /api/v1/tasks",
+   "name": "create_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 248,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "backend__api__v1__tasks__TaskCreate",
+   "response_schema": null,
+   "summary": "创建测试任务（强制通过 Policy Engine create 阶段检查）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}",
+   "operation": "GET /api/v1/tasks/{task_ref}",
+   "name": "get_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 344,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/tasks/{task_ref}",
+   "operation": "PUT /api/v1/tasks/{task_ref}",
+   "name": "update_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 354,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskUpdate",
+   "response_schema": null,
+   "summary": "编辑待执行任务（仅 PLANNED 状态）；修改绑定后重新执行 Policy Engine 检查",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/approvals",
+   "operation": "GET /api/v1/tasks/{task_ref}/approvals",
+   "name": "list_task_approvals",
+   "file": "backend/api/v1/tasks.py",
+   "line": 887,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务审批记录（提交 / 批准 / 拒绝）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/approve",
+   "operation": "POST /api/v1/tasks/{task_ref}/approve",
+   "name": "approve_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 498,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "批准任务（SUBMITTED → APPROVED，仅超级管理员，走 Policy Engine approve 阶段）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/cancel",
+   "operation": "POST /api/v1/tasks/{task_ref}/cancel",
+   "name": "cancel_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 756,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "取消未完成任务（PLANNED/SUBMITTED/APPROVED/PAUSED/REJECTED → CANCELLED）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/events",
+   "operation": "GET /api/v1/tasks/{task_ref}/events",
+   "name": "list_task_events",
+   "file": "backend/api/v1/tasks.py",
+   "line": 824,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务统一事件列表（计划 / 审批 / 尝试 / 执行 / 拦截 / 失败，按时间升序）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/evidence",
+   "operation": "GET /api/v1/tasks/{task_ref}/evidence",
+   "name": "list_task_evidence",
+   "file": "backend/api/v1/tasks.py",
+   "line": 846,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务原始证据列表（只读元数据，不含文件内容）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/execute",
+   "operation": "POST /api/v1/tasks/{task_ref}/execute",
+   "name": "execute_task_endpoint",
+   "file": "backend/api/v1/tasks.py",
+   "line": 593,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "执行已批准任务：调用受限执行器，强制 Policy Engine execute 阶段检查",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/execute-async",
+   "operation": "POST /api/v1/tasks/{task_ref}/execute-async",
+   "name": "execute_task_async",
+   "file": "backend/api/v1/tasks.py",
+   "line": 614,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "QueueDispatchRequest|null",
+   "response_schema": null,
+   "summary": "后台执行已批准任务：立即返回 202，执行过程通过步骤/执行记录轮询",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/executions",
+   "operation": "GET /api/v1/tasks/{task_ref}/executions",
+   "name": "list_task_executions",
+   "file": "backend/api/v1/tasks.py",
+   "line": 835,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务实际执行历史（按尝试次数倒序）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/pause",
+   "operation": "POST /api/v1/tasks/{task_ref}/pause",
+   "name": "pause_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 690,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "暂停已批准任务（APPROVED → PAUSED）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/policy-evaluations",
+   "operation": "GET /api/v1/tasks/{task_ref}/policy-evaluations",
+   "name": "list_task_policy_evaluations",
+   "file": "backend/api/v1/tasks.py",
+   "line": 857,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务 Policy Engine 检查记录（按时间倒序）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/reject",
+   "operation": "POST /api/v1/tasks/{task_ref}/reject",
+   "name": "reject_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 549,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "拒绝任务（SUBMITTED → REJECTED，仅超级管理员）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/reports",
+   "operation": "POST /api/v1/tasks/{task_ref}/reports",
+   "name": "create_task_report",
+   "file": "backend/api/v1/reports.py",
+   "line": 43,
+   "tags": [
+    "reports"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/reports.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/result",
+   "operation": "GET /api/v1/tasks/{task_ref}/result",
+   "name": "get_task_result",
+   "file": "backend/api/v1/tasks.py",
+   "line": 937,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务执行结果汇总（不虚构：未执行时明确返回 executed=false）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/resume",
+   "operation": "POST /api/v1/tasks/{task_ref}/resume",
+   "name": "resume_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 723,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "恢复已暂停任务（PAUSED → APPROVED）",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/status",
+   "operation": "GET /api/v1/tasks/{task_ref}/status",
+   "name": "get_task_status",
+   "file": "backend/api/v1/tasks.py",
+   "line": 912,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "任务执行状态与时间线",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tasks/{task_ref}/steps",
+   "operation": "GET /api/v1/tasks/{task_ref}/steps",
+   "name": "list_task_steps",
+   "file": "backend/api/v1/tasks.py",
+   "line": 672,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "查询任务执行步骤（Phase 1.4：步骤级状态、耗时与错误）",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tasks/{task_ref}/submit",
+   "operation": "POST /api/v1/tasks/{task_ref}/submit",
+   "name": "submit_task",
+   "file": "backend/api/v1/tasks.py",
+   "line": 443,
+   "tags": [
+    "tasks"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "TaskActionRequest",
+   "response_schema": null,
+   "summary": "提交审批（PLANNED → SUBMITTED），强制通过 Policy Engine submit 阶段检查",
+   "frontend_callers": [
+    "frontend/src/services/tasks.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools",
+   "operation": "GET /api/v1/tools",
+   "name": "list_tools",
+   "file": "backend/api/v1/tools.py",
+   "line": 72,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/tools.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/health-checks",
+   "operation": "GET /api/v1/tools/health-checks",
+   "name": "list_tool_health_checks",
+   "file": "backend/api/v1/tools.py",
+   "line": 212,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "健康检查历史（只读，需 ``tool.read``）+ 每工具最近状态与告警。",
+   "frontend_callers": [
+    "frontend/src/services/toolLifecycle.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/health-checks",
+   "operation": "POST /api/v1/tools/health-checks",
+   "name": "run_tool_health_check",
+   "file": "backend/api/v1/tools.py",
+   "line": 168,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.manage"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "HealthCheckRequest",
+   "response_schema": null,
+   "summary": "触发一次真实工具健康检查并落库（需 ``tool.manage``，仅全局角色具备）。",
+   "frontend_callers": [
+    "frontend/src/services/toolLifecycle.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/imports",
+   "operation": "GET /api/v1/tools/imports",
+   "name": "list_imports",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 114,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/imports",
+   "operation": "POST /api/v1/tools/imports",
+   "name": "create_import",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 72,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth_level_static": "admin",
+   "permission_codes_static": [
+    "ADMIN"
+   ],
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ToolImportCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/imports/{import_ref}",
+   "operation": "GET /api/v1/tools/imports/{import_ref}",
+   "name": "get_import",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 126,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/imports/{import_ref}/health-check",
+   "operation": "POST /api/v1/tools/imports/{import_ref}/health-check",
+   "name": "run_health_check",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 138,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth_level_static": "admin",
+   "permission_codes_static": [
+    "ADMIN"
+   ],
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/imports/{import_ref}/review",
+   "operation": "POST /api/v1/tools/imports/{import_ref}/review",
+   "name": "review_import",
+   "file": "backend/api/v1/tool_intake.py",
+   "line": 155,
+   "tags": [
+    "tool-intake"
+   ],
+   "auth_level_static": "admin",
+   "permission_codes_static": [
+    "ADMIN"
+   ],
+   "deps": [
+    "get_current_admin_user",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ToolImportReview",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/capabilities.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/lifecycle",
+   "operation": "GET /api/v1/tools/lifecycle",
+   "name": "tool_lifecycle_list",
+   "file": "backend/api/v1/tools.py",
+   "line": 106,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "全部工具的六阶段生命周期评估（TASK-TOOL-001）。",
+   "frontend_callers": [
+    "frontend/src/services/toolLifecycle.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/lifecycle/{tool_key}",
+   "operation": "GET /api/v1/tools/lifecycle/{tool_key}",
+   "name": "tool_lifecycle_detail",
+   "file": "backend/api/v1/tools.py",
+   "line": 119,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "project.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "单个工具的六阶段评估；可带环境 / 目标上下文评估阶段 4/5。",
+   "frontend_callers": [
+    "frontend/src/services/toolLifecycle.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/runners",
+   "operation": "GET /api/v1/tools/runners",
+   "name": "registered_runners",
+   "file": "backend/api/v1/tools.py",
+   "line": 87,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "后端代码中已注册的受限执行器插件（真实注册表，不含未实现插件）",
+   "frontend_callers": [
+    "frontend/src/services/tools.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/runs",
+   "operation": "GET /api/v1/tools/runs",
+   "name": "list_tool_runs",
+   "file": "backend/api/v1/tools.py",
+   "line": 252,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "工具真实执行记录（需 ``tool.read``），按项目作用域收口。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/runs/{run_ref}",
+   "operation": "GET /api/v1/tools/runs/{run_ref}",
+   "name": "get_tool_run",
+   "file": "backend/api/v1/tools.py",
+   "line": 271,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "单次工具执行详情 + 产物哈希复算结果（需 ``tool.read``，跨项目 404）。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/state-machine",
+   "operation": "GET /api/v1/tools/state-machine",
+   "name": "tool_state_machine",
+   "file": "backend/api/v1/tools.py",
+   "line": 244,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "15 态状态机定义（状态清单 + 合法迁移边），只读参考。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/{tool_key}/runs",
+   "operation": "POST /api/v1/tools/{tool_key}/runs",
+   "name": "create_tool_run",
+   "file": "backend/api/v1/tools.py",
+   "line": 349,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.manage"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ToolRunRequest",
+   "response_schema": null,
+   "summary": "通过统一执行引擎发起一次真实工具调用（需 ``tool.manage`` + 环境写权限）。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/{tool_key}/state",
+   "operation": "GET /api/v1/tools/{tool_key}/state",
+   "name": "get_tool_state",
+   "file": "backend/api/v1/tools.py",
+   "line": 289,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "工具 15 态状态 + 迁移账本 + 当前合法动作（需 ``tool.read``）。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/tools/{tool_key}/state",
+   "operation": "POST /api/v1/tools/{tool_key}/state",
+   "name": "post_tool_state",
+   "file": "backend/api/v1/tools.py",
+   "line": 307,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "tool.manage"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ToolStateActionRequest",
+   "response_schema": null,
+   "summary": "推进一次状态迁移（需 ``tool.manage``）。",
+   "frontend_callers": [
+    "frontend/src/services/toolState.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/tools/{tool_ref}",
+   "operation": "GET /api/v1/tools/{tool_ref}",
+   "name": "get_tool",
+   "file": "backend/api/v1/tools.py",
+   "line": 417,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/tools.ts"
+   ]
+  },
+  {
+   "method": "PUT",
+   "path": "/api/v1/tools/{tool_ref}",
+   "operation": "PUT /api/v1/tools/{tool_ref}",
+   "name": "update_tool",
+   "file": "backend/api/v1/tools.py",
+   "line": 429,
+   "tags": [
+    "tools"
+   ],
+   "auth_level_static": "superuser",
+   "permission_codes_static": [
+    "AUTHENTICATED"
+   ],
+   "deps": [
+    "get_current_active_superuser",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "ToolUpdate",
+   "response_schema": null,
+   "summary": "启停 / 调整已登记工具（仅超级管理员）；不能新增未在代码中注册的执行器",
+   "frontend_callers": [
+    "frontend/src/services/tools.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workers",
+   "operation": "GET /api/v1/workers",
+   "name": "list_workers",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 274,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers",
+   "operation": "POST /api/v1/workers",
+   "name": "register_worker",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 305,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerRegister",
+   "response_schema": null,
+   "summary": "注册 Worker。响应里的 `token` 是**唯一一次**可见明文。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workers/summary",
+   "operation": "GET /api/v1/workers/summary",
+   "name": "workers_summary",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 263,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workers/{worker_ref}",
+   "operation": "GET /api/v1/workers/{worker_ref}",
+   "name": "get_worker",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 571,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/capabilities",
+   "operation": "POST /api/v1/workers/{worker_ref}/capabilities",
+   "name": "report_worker_capabilities",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 353,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerCapabilitiesBody",
+   "response_schema": null,
+   "summary": "Worker 上报本机检测到的能力（令牌认证）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workers/{worker_ref}/events",
+   "operation": "GET /api/v1/workers/{worker_ref}/events",
+   "name": "worker_events",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 556,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.read"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/heartbeat",
+   "operation": "POST /api/v1/workers/{worker_ref}/heartbeat",
+   "name": "worker_heartbeat",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 517,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerHeartbeatBody",
+   "response_schema": null,
+   "summary": "Worker 心跳（令牌认证，不需要用户 JWT；心跳体不含任何指令）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/jobs/claim",
+   "operation": "POST /api/v1/workers/{worker_ref}/jobs/claim",
+   "name": "worker_claim_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 397,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "Worker 拉取一条可执行条目（令牌认证）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/jobs/{job_ref}/finish",
+   "operation": "POST /api/v1/workers/{worker_ref}/jobs/{job_ref}/finish",
+   "name": "worker_finish_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 470,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerJobFinishBody",
+   "response_schema": null,
+   "summary": "Worker 回写结果；**必须带当前代次**，旧代次结果被拒绝（fencing）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/jobs/{job_ref}/start",
+   "operation": "POST /api/v1/workers/{worker_ref}/jobs/{job_ref}/start",
+   "name": "worker_start_job",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 441,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerJobStartBody",
+   "response_schema": null,
+   "summary": "Worker 宣告开始执行；代次不匹配 → 409（旧执行者不能启动新一代执行）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/rotate-token",
+   "operation": "POST /api/v1/workers/{worker_ref}/rotate-token",
+   "name": "rotate_worker_token",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 634,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "轮换 Worker 令牌：旧令牌立即失效，新明文只在本响应出现一次。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workers/{worker_ref}/status",
+   "operation": "POST /api/v1/workers/{worker_ref}/status",
+   "name": "update_worker_status",
+   "file": "backend/api/v1/task_queue.py",
+   "line": 600,
+   "tags": [
+    "workers"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "node.manage"
+   ],
+   "deps": [
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkerStatusUpdate",
+   "response_schema": null,
+   "summary": "人工停用 / 排空 / 解除停用。**不能**把 Worker 人工设为在线（在线只能由心跳产生）。",
+   "frontend_callers": [
+    "frontend/src/services/taskQueue.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows",
+   "operation": "GET /api/v1/workflows",
+   "name": "list_workflows",
+   "file": "backend/api/v1/workflows.py",
+   "line": 96,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows",
+   "operation": "POST /api/v1/workflows",
+   "name": "create_workflow",
+   "file": "backend/api/v1/workflows.py",
+   "line": 108,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "AUTHZ_CONTEXT"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "WorkflowCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/node-types",
+   "operation": "GET /api/v1/workflows/node-types",
+   "name": "node_types",
+   "file": "backend/api/v1/workflows.py",
+   "line": 78,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "节点类型参考（只读，不需要项目上下文）。",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/runs",
+   "operation": "GET /api/v1/workflows/runs",
+   "name": "list_runs",
+   "file": "backend/api/v1/workflows.py",
+   "line": 143,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/runs/{run_ref}",
+   "operation": "GET /api/v1/workflows/runs/{run_ref}",
+   "name": "get_run",
+   "file": "backend/api/v1/workflows.py",
+   "line": 159,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/runs/{run_ref}/approvals/{approval_ref}",
+   "operation": "POST /api/v1/workflows/runs/{run_ref}/approvals/{approval_ref}",
+   "name": "decide_approval",
+   "file": "backend/api/v1/workflows.py",
+   "line": 244,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.approve"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "ApprovalDecision",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/runs/{run_ref}/budget",
+   "operation": "GET /api/v1/workflows/runs/{run_ref}/budget",
+   "name": "run_budget",
+   "file": "backend/api/v1/workflows.py",
+   "line": 222,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "运行的预算与用量（三级预算里的运行级 + 各节点级）。",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/runs/{run_ref}/cancel",
+   "operation": "POST /api/v1/workflows/runs/{run_ref}/cancel",
+   "name": "cancel_run",
+   "file": "backend/api/v1/workflows.py",
+   "line": 168,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RunCancel|null",
+   "response_schema": null,
+   "summary": "取消一次运行（TASK-EXECUTION-004）：真终止子进程，重复请求幂等。",
+   "frontend_callers": []
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/{workflow_ref}",
+   "operation": "GET /api/v1/workflows/{workflow_ref}",
+   "name": "get_workflow",
+   "file": "backend/api/v1/workflows.py",
+   "line": 283,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "PATCH",
+   "path": "/api/v1/workflows/{workflow_ref}",
+   "operation": "PATCH /api/v1/workflows/{workflow_ref}",
+   "name": "update_workflow",
+   "file": "backend/api/v1/workflows.py",
+   "line": 297,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read",
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "写",
+   "request_schema": "WorkflowUpdate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/{workflow_ref}/publish",
+   "operation": "POST /api/v1/workflows/{workflow_ref}/publish",
+   "name": "publish_workflow",
+   "file": "backend/api/v1/workflows.py",
+   "line": 413,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read",
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/{workflow_ref}/runs",
+   "operation": "POST /api/v1/workflows/{workflow_ref}/runs",
+   "name": "create_run",
+   "file": "backend/api/v1/workflows.py",
+   "line": 451,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read",
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "RunCreate",
+   "response_schema": null,
+   "summary": "发起一次真实运行（202 + run_ref）。幂等键命中返回同一条运行（`idempotent_replay=true`）。",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/{workflow_ref}/versions",
+   "operation": "POST /api/v1/workflows/{workflow_ref}/versions",
+   "name": "create_version",
+   "file": "backend/api/v1/workflows.py",
+   "line": 336,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read",
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": "VersionCreate",
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/api/v1/workflows/{workflow_ref}/versions/{version_no}",
+   "operation": "GET /api/v1/workflows/{workflow_ref}/versions/{version_no}",
+   "name": "get_version",
+   "file": "backend/api/v1/workflows.py",
+   "line": 364,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "",
+   "frontend_callers": []
+  },
+  {
+   "method": "POST",
+   "path": "/api/v1/workflows/{workflow_ref}/versions/{version_no}/freeze",
+   "operation": "POST /api/v1/workflows/{workflow_ref}/versions/{version_no}/freeze",
+   "name": "freeze_version",
+   "file": "backend/api/v1/workflows.py",
+   "line": 379,
+   "tags": [
+    "workflows"
+   ],
+   "auth_level_static": "user",
+   "permission_codes_static": [
+    "task.read",
+    "task.update"
+   ],
+   "deps": [
+    "get_authz",
+    "get_current_user",
+    "get_db"
+   ],
+   "db_access_static": "读",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "冻结版本（幂等：已冻结再调直接 409，不静默成功）。",
+   "frontend_callers": [
+    "frontend/src/services/workflowEngine.ts"
+   ]
+  },
+  {
+   "method": "GET",
+   "path": "/health",
+   "operation": "GET /health",
+   "name": "health_check",
+   "file": "backend/main.py",
+   "line": 414,
+   "tags": [],
+   "auth_level_static": "public",
+   "permission_codes_static": [],
+   "deps": [],
+   "db_access_static": "—",
+   "request_schema": null,
+   "response_schema": null,
+   "summary": "健康检查（根路径）—— 真实探测数据库连接",
+   "frontend_callers": []
+  }
+ ],
+ "openapi_operation_count": 244,
+ "openapi_path_count": 206
+}

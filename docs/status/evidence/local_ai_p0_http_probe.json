@@ -1,0 +1,457 @@
+{
+ "generated_at": "2026-12-26T06:21:41.242246+00:00",
+ "base": "in-process TestClient(backend.main:app) on temporary sqlite copy",
+ "actor_tokens_persisted": false,
+ "steps": [
+  {
+   "name": "health_no_auth",
+   "method": "GET",
+   "path": "/health",
+   "role": "anonymous",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "database",
+     "schema_revision",
+     "status"
+    ]
+   },
+   "response_code": null,
+   "schema_revision": "0035_execution_control",
+   "database": "ok"
+  },
+  {
+   "name": "api_status_no_auth",
+   "method": "GET",
+   "path": "/api/v1/status",
+   "role": "anonymous",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "api_version",
+     "database",
+     "environment",
+     "services"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "openapi_schema",
+   "method": "GET",
+   "path": "/openapi.json",
+   "role": "anonymous",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "components",
+     "info",
+     "openapi",
+     "paths"
+    ]
+   },
+   "response_code": null,
+   "openapi_paths": 206,
+   "openapi_operations": 244
+  },
+  {
+   "name": "auth_me_anonymous_401",
+   "method": "GET",
+   "path": "/api/v1/auth/me",
+   "role": "anonymous",
+   "status_code": 401,
+   "expected_status_in": [
+    401
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "detail"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "tools_anonymous_401",
+   "method": "GET",
+   "path": "/api/v1/tools",
+   "role": "anonymous",
+   "status_code": 401,
+   "expected_status_in": [
+    401
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "detail"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "login_wrong_password_401",
+   "method": "POST",
+   "path": "/api/v1/auth/login",
+   "role": "anonymous",
+   "status_code": 401,
+   "expected_status_in": [
+    401,
+    422
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "detail"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "auth_me_superuser",
+   "method": "GET",
+   "path": "/api/v1/auth/me",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "display_name",
+     "email",
+     "id",
+     "is_active",
+     "is_superuser",
+     "permissions",
+     "role",
+     "roles",
+     "username"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "workflows_list_read",
+   "method": "GET",
+   "path": "/api/v1/workflows",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "items",
+     "total"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "workflow_node_types_read",
+   "method": "GET",
+   "path": "/api/v1/workflows/node-types",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "failure_policies",
+     "node_types",
+     "run_statuses"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "tools_list_read",
+   "method": "GET",
+   "path": "/api/v1/tools",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "array",
+    "length": 3
+   },
+   "response_code": null
+  },
+  {
+   "name": "capabilities_inventory_read",
+   "method": "GET",
+   "path": "/api/v1/capabilities/inventory",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "available",
+     "by_category",
+     "misconfigured_available_capabilities",
+     "planned",
+     "probes_registered",
+     "runners_registered",
+     "total"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "findings_list_read",
+   "method": "GET",
+   "path": "/api/v1/findings",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "counts",
+     "items",
+     "total"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "task_queue_jobs_read",
+   "method": "GET",
+   "path": "/api/v1/task-queue/jobs",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "items",
+     "summary",
+     "total"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "developer_center_overview_read",
+   "method": "GET",
+   "path": "/api/v1/developer-center/overview",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "audit",
+     "calls",
+     "capabilities",
+     "generated_at",
+     "observability",
+     "registry"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "admin_permissions_read",
+   "method": "GET",
+   "path": "/api/v1/admin/permissions",
+   "role": "superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "items",
+     "note",
+     "rbac_items",
+     "rbac_total"
+    ]
+   },
+   "response_code": null,
+   "node_types": [
+    {
+     "type": "start",
+     "description": "起点，不做任何动作",
+     "required_fields": [
+      "key",
+      "type"
+     ]
+    },
+    {
+     "type": "tool",
+     "description": "调用已登记工具，走统一执行引擎（真实执行，失败原因原样落库）",
+     "required_fields": [
+      "key",
+      "type",
+      "tool_key"
+     ],
+     "optional_fields": [
+      "params",
+      "timeout_seconds",
+      "on_failure",
+      "budget"
+     ]
+    },
+    {
+     "type": "approval",
+     "description": "暂停整条运行，等 task.approve 的人决定",
+     "required_fields": [
+      "key",
+      "type"
+     ],
+     "optional_fields": [
+      "title",
+      "instruction"
+     ]
+    },
+    {
+     "type": "end",
+     "description": "终点",
+     "required_fields": [
+      "key",
+      "type"
+     ]
+    }
+   ],
+   "node_type_keys": [
+    "approval",
+    "end",
+    "start",
+    "tool"
+   ],
+   "total": 6
+  },
+  {
+   "name": "auth_me_non_superuser",
+   "method": "GET",
+   "path": "/api/v1/auth/me",
+   "role": "non_superuser",
+   "status_code": 200,
+   "expected_status_in": [
+    200
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "display_name",
+     "email",
+     "id",
+     "is_active",
+     "is_superuser",
+     "permissions",
+     "role",
+     "roles",
+     "username"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "admin_permissions_non_superuser_forbidden",
+   "method": "GET",
+   "path": "/api/v1/admin/permissions",
+   "role": "non_superuser",
+   "status_code": 403,
+   "expected_status_in": [
+    403
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "detail"
+    ]
+   },
+   "response_code": null
+  },
+  {
+   "name": "developer_center_non_superuser_guard",
+   "method": "GET",
+   "path": "/api/v1/developer-center/overview",
+   "role": "non_superuser",
+   "status_code": 403,
+   "expected_status_in": [
+    200,
+    403
+   ],
+   "pass": true,
+   "response_shape": {
+    "type": "object",
+    "keys": [
+     "detail"
+    ]
+   },
+   "response_code": null
+  }
+ ],
+ "checks": {
+  "health_no_auth": true,
+  "health_reports_revision_0035": true,
+  "api_status_no_auth": true,
+  "openapi_schema": true,
+  "openapi_has_routes": true,
+  "auth_me_anonymous_401": true,
+  "tools_anonymous_401": true,
+  "login_wrong_password_401": true,
+  "auth_me_superuser": true,
+  "workflows_list_read": true,
+  "workflow_node_types_read": true,
+  "tools_list_read": true,
+  "capabilities_inventory_read": true,
+  "findings_list_read": true,
+  "task_queue_jobs_read": true,
+  "developer_center_overview_read": true,
+  "admin_permissions_read": true,
+  "workflow_node_types_only_base_four": true,
+  "auth_me_non_superuser": true,
+  "admin_permissions_non_superuser_forbidden": true,
+  "developer_center_non_superuser_guard": true
+ },
+ "failed_checks": [],
+ "result": "PASS"
+}
