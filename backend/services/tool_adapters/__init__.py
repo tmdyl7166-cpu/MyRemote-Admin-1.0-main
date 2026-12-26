@@ -38,6 +38,7 @@ from backend.services.tool_adapters.grype import GrypeAdapter, validate_sbom_pat
 from backend.services.tool_adapters.host_audit import HostAuditAdapter
 from backend.services.tool_adapters.http_probe import HttpProbeAdapter
 from backend.services.tool_adapters.nmap import NmapAdapter, validate_host, validate_port_spec
+from backend.services.tool_adapters.proc_probe import ProcProbeAdapter
 from backend.services.tool_adapters.syft import SyftAdapter
 from backend.services.tool_adapters.tls_probe import TlsProbeAdapter
 from backend.services.tool_adapters.zap import ZapAdapter
@@ -51,6 +52,7 @@ ADAPTER_CLASSES = (
     DnsProbeAdapter,
     TlsProbeAdapter,
     HostAuditAdapter,
+    ProcProbeAdapter,
 )
 
 _ADAPTERS: Dict[str, ToolAdapter] = {cls.tool_key: cls() for cls in ADAPTER_CLASSES}

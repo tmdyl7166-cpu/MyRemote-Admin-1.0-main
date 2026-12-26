@@ -26,6 +26,7 @@ from backend.core.authz import (
 from backend.db.base import get_db
 from backend.db.models import WorkflowApprovals
 from backend.developer_center.security import audit as audit_service
+from backend.services import execution_control
 from backend.services import workflow_engine as engine
 
 router = APIRouter(prefix="/workflows", tags=["workflows"])
@@ -60,6 +61,10 @@ class RunCreate(BaseModel):
 class ApprovalDecision(BaseModel):
     decision: str = Field(..., description="approve 或 reject")
     reason: Optional[str] = Field(default=None, max_length=1000)
+
+
+class RunCancel(BaseModel):
+    reason: Optional[str] = Field(default=None, max_length=1000, description="取消原因（写审计）")
 
 
 def _definition_or_404(db: Session, workflow_ref: str, authz: AuthzContext):
@@ -157,6 +162,82 @@ async def get_run(run_ref: str, db: Session = Depends(get_db), authz: AuthzConte
     if run is None or not authz.can_access_campaign(run.project_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
     return engine.run_to_dict(db, run)
+
+
+@router.post("/runs/{run_ref}/cancel")
+async def cancel_run(
+    run_ref: str,
+    http_request: Request,
+    payload: Optional[RunCancel] = None,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """取消一次运行（TASK-EXECUTION-004）：真终止子进程，重复请求幂等。"""
+    run = engine.get_run(db, run_ref)
+    if run is None or not authz.can_access_campaign(run.project_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    authz.require("task.update", run.project_id)
+    reason = (payload.reason if payload else None) or "用户请求取消运行"
+    try:
+        result = execution_control.request_cancel(
+            db,
+            target_kind="workflow_run",
+            target_ref=run.run_ref,
+            actor=authz.user,
+            reason=reason,
+            project_id=run.project_id,
+        )
+    except execution_control.TargetNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    except execution_control.TargetNotCancellable as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    audit_service.write_audit(
+        action="workflow.run.cancel",
+        target_type="workflow_run",
+        target_ref=run.run_ref,
+        actor=authz.user,
+        after={
+            "request_ref": result["request"].request_ref,
+            "effective": result["effective"],
+            "status": result["status"],
+        },
+        risk="high",
+        request=http_request,
+        campaign_id=run.project_id,
+    )
+    return {
+        "run_ref": run.run_ref,
+        "target_kind": "workflow_run",
+        "request_ref": result["request"].request_ref,
+        "request_status": result["request"].status,
+        "status": result["status"],
+        "effective": result["effective"],
+        "replay": result["replay"],
+        "detail": result["detail"],
+        "run": engine.run_to_dict(db, engine.get_run(db, run.run_ref)),
+    }
+
+
+@router.get("/runs/{run_ref}/budget")
+async def run_budget(
+    run_ref: str,
+    db: Session = Depends(get_db),
+    authz: AuthzContext = Depends(get_authz),
+):
+    """运行的预算与用量（三级预算里的运行级 + 各节点级）。"""
+    authz.require("task.read")
+    run = engine.get_run(db, run_ref)
+    if run is None or not authz.can_access_campaign(run.project_id):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=NOT_FOUND_DETAIL)
+    overview = execution_control.budget_overview(db, project_id=run.project_id, run_ref=run.run_ref)
+    return {
+        "run_ref": run.run_ref,
+        "status": run.status,
+        "remaining": execution_control.remaining_budget(
+            db, run_ref=run.run_ref, project_id=run.project_id
+        ),
+        **overview,
+    }
 
 
 @router.post("/runs/{run_ref}/approvals/{approval_ref}")

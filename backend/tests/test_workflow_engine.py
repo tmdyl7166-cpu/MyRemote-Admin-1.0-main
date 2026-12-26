@@ -163,7 +163,8 @@ def test_migration_0034_roundtrip(tmp_path):
     db_path = tmp_path / "workflow0034.db"
     url = f"sqlite:///{db_path}"
     assert run_migrations(url, backup=False) == HEAD
-    assert HEAD == "0034_workflow_engine"
+    # 只要求"0034 之后的迁移链都在"，不锁死具体 head（后续批次还会加迁移）
+    assert int(HEAD.split("_")[0]) >= 34, f"0034 工作流迁移不应从链上消失：{HEAD}"
 
     con = sqlite3.connect(db_path)
     try:

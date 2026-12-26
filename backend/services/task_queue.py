@@ -487,7 +487,12 @@ def request_cancel(
     reason: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
-    """取消：排队中立即生效；执行中只登记请求（并如实返回"未终止"）。"""
+    """取消：排队中立即生效；执行中先尝试真实终止受监督进程，再如实返回结果。
+
+    TASK-EXECUTION-004：执行中的任务不再只是"登记请求"——若执行走了受监督子进程，
+    这里会真的终止整棵进程树并等它退出；如果执行是进程内 Python 调用（没有子进程可杀），
+    仍然如实返回 `effective=False`，绝不谎报已中断。
+    """
     now = now or utcnow()
     task = db.get(TestTasks, job.task_id)
     if job.status in TERMINAL_STATUSES:
@@ -545,19 +550,39 @@ def request_cancel(
     )
     db.commit()
     db.refresh(job)
+
+    # 先看有没有真实的受监督进程：有的就真杀，没有就如实说只能协作式取消
+    from backend.services import process_control as pc
+
+    kill = pc.request_cancel("task", task.task_id if task is not None else job.job_ref,
+                             reason=pc.KILL_CANCEL, note=reason)
+    if kill.get("supervised"):
+        alive = [item for item in kill["terminated"] if item.get("pid_alive")]
+        effective = not alive
+        detail = (
+            "已终止受监督进程并确认退出"
+            if effective
+            else f"已发出终止，但仍有 {len(alive)} 个进程存活（未报告取消成功）"
+        )
+    else:
+        effective = False
+        detail = "已在执行：当前执行没有受监督子进程（进程内调用），只能协作式取消，请求已登记"
+
     _record_job_event(
         db,
         job,
         task,
         event_type="job_cancel_requested",
         status=job.status,
-        message=f"{job.job_ref} 已登记取消请求（执行中的调用无法中断，将在结束后按请求处理）",
-        payload={"actor": _actor_name(actor), "effective": False},
+        message=f"{job.job_ref} 取消请求：{detail}" + (f"（{reason}）" if reason else ""),
+        payload={"actor": _actor_name(actor), "effective": effective, "process_control": kill},
     )
     return {
         "job": job,
-        "effective": False,
-        "detail": "已在执行：仅登记取消请求，无法中断正在运行的调用",
+        "effective": effective,
+        "supervised": bool(kill.get("supervised")),
+        "processes": kill.get("terminated") or [],
+        "detail": detail,
     }
 
 

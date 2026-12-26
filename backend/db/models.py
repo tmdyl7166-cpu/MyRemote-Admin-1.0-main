@@ -13,6 +13,7 @@ from sqlalchemy import (
     Text,
     Boolean,
     Integer,
+    BigInteger,
     DateTime,
     Float,
     JSON,
@@ -660,6 +661,8 @@ class ToolExecutionRuns(Base):
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
     duration_ms = Column(Integer, nullable=True)
+    # TASK-EXECUTION-004：在途预算预留（跨线程/重启结算，结算后清空）
+    budget_reservation = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
 
 
@@ -1756,6 +1759,8 @@ class WorkflowRuns(Base):
     started_at = Column(DateTime, nullable=True)
     finished_at = Column(DateTime, nullable=True)
     duration_ms = Column(Integer, nullable=True)
+    # TASK-EXECUTION-004：本次运行的预算预留（结算后清空；取消/超时也走这里归还）
+    budget_reservation = Column(JSON, nullable=True)
     created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
 
 
@@ -1822,6 +1827,137 @@ class WorkflowEvents(Base):
     event_type = Column(String(40), nullable=False, index=True)
     from_status = Column(String(20), nullable=True)
     to_status = Column(String(20), nullable=True)
+    actor_id = Column(String, nullable=True)
+    actor_name = Column(String(120), nullable=True)
+    detail = Column(JSON, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+
+
+# ---------------------------------------------------------------------------
+# TASK-EXECUTION-004 / 0035：执行控制（硬取消 / 超时 / 三级预算）
+# ---------------------------------------------------------------------------
+
+
+class ExecutionBudgets(Base):
+    """预算配置。三级：node（单节点）/ run（单次运行）/ project（项目级，按窗口统计）。
+
+    `limits` 只允许收紧：最终生效值 = min(本级配置, 上级配置, 模式硬顶)。
+    节点预算不能突破所属运行的预算，运行预算不能突破项目预算。
+    """
+
+    __tablename__ = "execution_budgets"
+    __table_args__ = (UniqueConstraint("scope_kind", "scope_ref", name="uq_execution_budget_scope"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    budget_ref = Column(String(48), unique=True, nullable=False, index=True)
+    scope_kind = Column(String(16), nullable=False, index=True)  # node / run / project
+    scope_ref = Column(String(120), nullable=False, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    limits = Column(JSON, nullable=True)
+    window_seconds = Column(Integer, nullable=False, default=86400)
+    enabled = Column(Boolean, nullable=False, default=True)
+    note = Column(Text, nullable=True)
+    created_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class ExecutionBudgetUsage(Base):
+    """额度账本：每个（预算 × 窗口）一行；扣减用条件 UPDATE，数据库保证不超额。"""
+
+    __tablename__ = "execution_budget_usage"
+    __table_args__ = (UniqueConstraint("budget_id", "window_start", name="uq_execution_budget_window"),)
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    budget_id = Column(
+        String, ForeignKey("execution_budgets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    window_start = Column(DateTime, nullable=False, index=True)
+    used_runtime_ms = Column(BigInteger, nullable=False, default=0)
+    used_output_bytes = Column(BigInteger, nullable=False, default=0)
+    used_operations = Column(BigInteger, nullable=False, default=0)
+    reserved_runtime_ms = Column(BigInteger, nullable=False, default=0)
+    reserved_output_bytes = Column(BigInteger, nullable=False, default=0)
+    reserved_operations = Column(BigInteger, nullable=False, default=0)
+    runs_started = Column(Integer, nullable=False, default=0)
+    active_runs = Column(Integer, nullable=False, default=0)
+    exhausted_at = Column(DateTime, nullable=True)
+    exhausted_reason = Column(Text, nullable=True)
+    created_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime, nullable=True)
+
+
+class ExecutionProcesses(Base):
+    """真实子进程生命周期（PID / 进程组 / Job / 退出码 / 终止原因全部留痕）。"""
+
+    __tablename__ = "execution_processes"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    process_ref = Column(String(48), unique=True, nullable=False, index=True)
+    target_kind = Column(String(20), nullable=False, index=True)  # tool_run / task / workflow_node
+    target_ref = Column(String(80), nullable=False, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    pid = Column(Integer, nullable=True)
+    parent_pid = Column(Integer, nullable=True)
+    process_group = Column(String(64), nullable=True)
+    job_name = Column(String(120), nullable=True)
+    command_key = Column(String(48), nullable=False)
+    argv = Column(JSON, nullable=True)
+    state = Column(String(20), nullable=False, index=True)
+    kill_reason = Column(String(20), nullable=True)
+    tree_killed = Column(Boolean, nullable=False, default=False)
+    child_pids = Column(JSON, nullable=True)
+    exit_code = Column(Integer, nullable=True)
+    stdout_bytes = Column(Integer, nullable=True)
+    stderr_bytes = Column(Integer, nullable=True)
+    started_at = Column(DateTime, nullable=False, index=True)
+    deadline_at = Column(DateTime, nullable=True)
+    exited_at = Column(DateTime, nullable=True)
+    elapsed_ms = Column(Integer, nullable=True)
+    detail = Column(JSON, nullable=True)
+
+
+class ExecutionCancelRequests(Base):
+    """取消请求台账：请求与结果分别留痕；同一目标重复请求幂等。"""
+
+    __tablename__ = "execution_cancel_requests"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    request_ref = Column(String(48), unique=True, nullable=False, index=True)
+    target_kind = Column(String(20), nullable=False, index=True)  # task / tool_run / workflow_run
+    target_ref = Column(String(80), nullable=False, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    status = Column(String(20), nullable=False, index=True)  # PENDING / APPLIED / FAILED / IGNORED
+    reason = Column(Text, nullable=True)
+    requested_by = Column(String, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_name = Column(String(120), nullable=True)
+    requested_at = Column(DateTime, default=_utcnow, nullable=False, index=True)
+    applied_at = Column(DateTime, nullable=True)
+    effective = Column(Boolean, nullable=False, default=False)
+    detail = Column(JSON, nullable=True)
+
+
+class ExecutionControlEvents(Base):
+    """执行控制事件账本（只追加）：取消 / 超时 / 进程终止 / 预算消耗与耗尽。"""
+
+    __tablename__ = "execution_control_events"
+
+    id = Column(String, primary_key=True, default=_new_uuid)
+    event_ref = Column(String(48), unique=True, nullable=False, index=True)
+    event_type = Column(String(48), nullable=False, index=True)
+    project_id = Column(
+        String, ForeignKey("test_campaigns.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    workflow_ref = Column(String(40), nullable=True, index=True)
+    run_ref = Column(String(80), nullable=True, index=True)
+    node_ref = Column(String(80), nullable=True)
+    execution_ref = Column(String(80), nullable=True, index=True)
     actor_id = Column(String, nullable=True)
     actor_name = Column(String(120), nullable=True)
     detail = Column(JSON, nullable=True)

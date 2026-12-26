@@ -42,6 +42,7 @@ from backend.api.v1.admin import router as admin_router
 from backend.api.v1.capabilities import router as capabilities_router
 from backend.api.v1.tool_intake import router as tool_intake_router
 from backend.api.v1.workflows import router as workflows_router
+from backend.api.v1.executions import router as executions_router
 from backend.api.v1.reports import router as reports_router
 from backend.api.v1.operation_modes import lab_router as laboratories_router, router as operation_modes_router
 from backend.api.v1.attack_tools import router as attack_tools_router
@@ -97,6 +98,25 @@ async def lifespan(app: FastAPI):
             )
     except Exception as exc:  # noqa: BLE001 - 收敛失败不阻塞启动
         print(f"[startup] queue reconcile skipped: {exc.__class__.__name__}: {exc}")
+    # TASK-EXECUTION-004：重启后把"还在 RUNNING"的执行收敛成 FAILED 并归还预算预留，
+    # 不留下永久占额度的僵尸记录（受监督子进程在重启后必然已不存在）。
+    if settings.ENVIRONMENT.lower() not in ("test",):
+        try:
+            from backend.services import execution_control as execution_control_service
+
+            db = SessionLocal()
+            try:
+                recovered = execution_control_service.recover_interrupted(db)
+            finally:
+                db.close()
+            if any(recovered.values()):
+                print(
+                    "[startup] execution recover: "
+                    f"tool_runs={recovered['tool_runs']} workflow_runs={recovered['workflow_runs']} "
+                    f"released={recovered['released']}"
+                )
+        except Exception as exc:  # noqa: BLE001 - 收敛失败不阻塞启动
+            print(f"[startup] execution recover skipped: {exc.__class__.__name__}: {exc}")
     # 本地 Worker：test 环境不自动起（避免测试进程内后台线程干扰），可用 LOCAL_WORKER_ENABLED 显式开关
     if settings.LOCAL_WORKER_ENABLED and settings.ENVIRONMENT.lower() not in ("test",):
         runtime = worker_runtime.start_local_worker(concurrency=settings.LOCAL_WORKER_CONCURRENCY)
@@ -225,6 +245,8 @@ RBAC_WRITE_PREFIXES = (
     # Worker 心跳走 Worker 令牌（无 Bearer，不经过本闸门）。
     "/api/v1/task-queue",
     "/api/v1/workers",
+    # TASK-EXECUTION-004：执行控制（取消走 task.update 项目作用域，预算配置走 tool.manage）
+    "/api/v1/executions",
 )
 
 
@@ -431,6 +453,7 @@ app.include_router(scenarios_router, prefix="/api/v1")
 app.include_router(tool_intake_router, prefix="/api/v1")
 app.include_router(tools_router, prefix="/api/v1")
 app.include_router(workflows_router, prefix="/api/v1")
+app.include_router(executions_router, prefix="/api/v1")
 app.include_router(tasks_router, prefix="/api/v1")
 app.include_router(reports_router, prefix="/api/v1")
 app.include_router(operation_modes_router, prefix="/api/v1")

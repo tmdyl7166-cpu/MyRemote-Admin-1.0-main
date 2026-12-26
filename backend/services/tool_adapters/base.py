@@ -39,6 +39,13 @@ class AdapterContext:
     max_output_bytes: int = DEFAULT_MAX_OUTPUT_BYTES
     # TASK-TOOL-001：内置 Python 适配器（http / dns / tls / host_audit）的入参
     params: Dict[str, Any] = field(default_factory=dict)
+    # TASK-EXECUTION-004：受监督子进程钩子（由 `services/tool_run.py` 注入），
+    # 只有拿到钩子的适配器才能启动真实进程；没有钩子必须如实拒绝，不许退回 run_subprocess。
+    process_hook: Optional[Any] = None
+    # 本次执行的真实剩余时限（秒，由预算/超时取最小值算出）
+    deadline_seconds: Optional[float] = None
+    # 入队前的预检上下文：此时还没有注入进程钩子，适配器不能用"没有钩子"自我拦截
+    precheck: bool = False
 
 
 @dataclass
