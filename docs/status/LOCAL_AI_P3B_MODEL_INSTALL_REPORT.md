@@ -1,66 +1,45 @@
-# LOCAL_AI P3-B 模型选择与资源评估报告 (P3B-03)
+# LOCAL_AI P3-B 模型安装与校验报告 (P3B-05)
 
-- 任务：P3-B 阶段（P3B-03 真实模型选择和资源评估）
-- 审计日期：2026-12-26（UTC+8）
-- 执行环境：GitHub Codespaces (CPU-only，无 GPU)
-- 机器证据：`docs/status/LOCAL_AI_P3B_ENVIRONMENT_REPORT.md`
+- 任务：P3-B 阶段（P3B-05 真实 GGUF 模型安装）
+- 日期：2026-12-26（UTC+8）
+- 执行环境：GitHub Codespaces (Linux, x86_64, CPU-only)
 
-## 1. 环境资源约束（引用 P3B-02）
+## 1. 存储位置（仓库外）
 
-| 资源 | 实测值 | 对模型选型的影响 |
-|---|---|---|
-| GPU | 不可用（无 NVIDIA/CUDA） | **仅 CPU 模式**，不得虚报 GPU 推理 |
-| 内存总量 | 15 Gi | 可承载小型量化 GGUF（1–3B 参数） |
-| 内存可用 | 10 Gi | 模型权重 + KV Cache 峰值需控制在 10 Gi 以内 |
-| 交换分区 | 0 B | 无 Swap 兜底，OOM 风险需控制 |
-| 磁盘可用 | 14 Gi | 足够下载 1–2 个小型 GGUF（<2 Gi） |
-| 网络 | Hugging Face / GitHub 均可达 (HTTP 200) | 可从公开源下载 GGUF |
-| 编译条件 | cmake 3.16.3 + g++ 9.4.0 + make 4.2.1 | 具备从源码编译 llama.cpp 的条件 |
+- 模型存储根：`/workspaces/model-storage`（仓库 `/workspaces/MyRemote-Admin-1.0-main` 之外，`_assert_root_outside_repo` 校验通过）
+- GGUF 目录：`/workspaces/model-storage/gguf/`
+- 清单目录：`/workspaces/model-storage/manifests/`
+- 缓存目录：`/workspaces/model-storage/cache/`
+- 日志目录：`/workspaces/model-storage/logs/`
 
-## 2. 候选模型评估
-
-| 候选模型 | 参数量 | 量化 | 预估文件大小 | 权重加载内存 | KV Cache(2048 ctx) | 推理峰值内存 | 许可证 | 适合 CPU | 选择 |
-|---|---|---|---|---|---|---|---|---|---|
-| TinyLlama-1.1B-Chat-v1.0 | 1.1B | Q4_0 | ~700 MB | ~750 MB | ~50–100 MB | ~900 MB–1.2 Gi | llama-2 类宽松 | 是（小、快） | **首选** |
-| Qwen2.5-0.5B-Instruct | 0.5B | Q4_K_M | ~380 MB | ~420 MB | ~30–60 MB | ~500 MB–800 MB | qwen | 是 | 备选 |
-| Phi-3-mini-4k-instruct | 3.8B | Q4_K_M | ~2.2 Gi | ~2.4 Gi | ~100–200 MB | ~2.6–3.0 Gi | MIT | 可 | 备选（较重） |
-| Llama-3.2-3B-Instruct | 3B | Q4_K_M | ~1.9 Gi | ~2.0 Gi | ~90–180 MB | ~2.2–2.8 Gi | llama-3.2 | 可 | 备选 |
-
-**不选大模型理由**：7B+ 量化模型文件 >3.5 Gi，加载后与 KV Cache 峰值可能超过 10 Gi 可用内存（无 Swap），OOM 风险高，不满足 P3B-03“资源不足不强行下载大型模型”原则。
-
-## 3. 选定模型
+## 2. 已安装模型（实测）
 
 | 项 | 值 |
 |---|---|
-| 模型来源 | Hugging Face (`TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF`) |
 | 模型名称 | `tinyllama-1.1b-chat-v1.0.Q4_0.gguf` |
-| 量化方式 | Q4_0 (4-bit 量化) |
-| 预估文件大小 | ~700 MB |
-| 上下文长度 | 2048 (TinyLlama 默认) |
-| 许可证 | llama-2 类宽松许可（允许研究/商业使用，需遵守 Meta llama-2 社区许可） |
-| 格式 | GGUF v2，与 llama.cpp 兼容 |
-| 存储目录 | `/workspaces/model-storage/gguf/`（仓库外） |
+| 来源 | Hugging Face `TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF` |
 | 下载 URL | `https://huggingface.co/TheBloke/TinyLlama-1.1B-Chat-v1.0-GGUF/resolve/main/tinyllama-1.1b-chat-v1.0.Q4_0.gguf` |
+| 量化方式 | Q4_0 (4-bit) |
+| 参数量 | 1.1B |
+| 上下文长度 | 2048 |
+| 许可证 | llama-2 community license |
+| 格式 | GGUF v3（魔数 `GGUF`，201 tensors，23 metadata） |
+| llama.cpp 兼容 | 是（实测加载与推理成功） |
+| 文件大小 | 637,699,456 bytes (608 MiB) |
+| SHA-256 | `da3087fb14aede55fde6eb81a0e55e886810e43509ec82ecdc7aa5d62a03b556` |
+| SHA-256 校验 | PASS（与清单一致） |
+| GGUF 头校验 | PASS（魔数/版本/长度） |
+| 入 Git | 否（`.gitignore` 含 `*.gguf`，`git ls-files` 0 个 GGUF） |
 
-## 4. 资源评估结论（选定模型）
+## 3. 持久化方案
 
-| 指标 | 预估值 | 环境可承受 | 结论 |
-|---|---|---|---|
-| 模型文件大小 | ~700 MB | 14 Gi 可用磁盘 | ✅ 充足 |
-| 权重加载内存 | ~750 MB–1 Gi | 10 Gi 可用 | ✅ 充足 |
-| KV Cache(2048 ctx) | ~50–100 MB | 10 Gi 可用 | ✅ 充足 |
-| 推理峰值内存 | ~900 MB–1.2 Gi | 10 Gi 可用 | ✅ 充足 |
-| 下载所需磁盘 | ~700 MB | 14 Gi 可用 | ✅ 充足 |
-| 临时/缓存空间 | ~1 Gi | 14 Gi 可用 | ✅ 充足 |
+- Codespaces 工作空间重建会丢失 `/workspaces/model-storage/` 下的模型文件。
+- 不将模型文件提交到 GitHub。
+- 重建后按 `model_manifest.json` 中的下载 URL 与 SHA-256 重新下载并校验。
+- 长期持久化应使用用户私有对象存储或 Hugging Face 私有仓库（本阶段未执行）。
 
-**P3B-03 结论：选定 TinyLlama-1.1B-Chat-v1.0 Q4_0 GGUF，资源充足，未阻塞（非 BLOCKED_RESOURCE）。模型文件将存放于仓库外 `/workspaces/model-storage/gguf/`，不入 Git。**
+## 4. 结论
 
-## 5. 模型持久化方案
-
-Codespaces 工作空间重建会导致 `/workspaces/model-storage/` 模型文件丢失。持久化方案：
-- 模型文件不入 Git，不提交到 GitHub。
-- 重建后需从 Hugging Face 重新下载（网络可达，可复跑）。
-- 下载 URL、SHA256、量化方式记录于 `model_manifest.json`，用于重建后快速复现。
-- 如需长期持久化，应上传至用户私有对象存储或 Hugging Face 私有仓库，此处不执行。
+模型真实安装完成，SHA-256 校验通过，格式与 llama.cpp 兼容，存储于仓库外，未误提交。
 
 （完）

@@ -1,0 +1,10 @@
+{
+  "continuous_inference": "20/20 SUCCEEDED",
+  "concurrent_requests": "4/4 SUCCEEDED",
+  "crash_detection": "PASS (health unreachable, state synced to FAILED after backend restart)",
+  "backend_restart_sync": "PASS (checked=1, changed=1)",
+  "port_conflict_handling": "PASS (auto-allocate next port)",
+  "corrupt_model_file": "PASS (PROCESS_EXITED_EARLY / cleanup)",
+  "missing_model_file": "PASS (MODEL_FILE_NOT_FOUND)",
+  "resource_release": "PASS"
+}

@@ -1,0 +1,28 @@
+{
+  "simple_inference": {
+    "status": "SUCCEEDED",
+    "reply": "\"Hey!\"",
+    "prompt_tokens": 25,
+    "completion_tokens": 5,
+    "latency_ms": 452,
+    "tokens_per_second": 11.062
+  },
+  "multiturn_context": {
+    "status": "SUCCEEDED",
+    "reply": "Assistant: 5.",
+    "completion_tokens": 7
+  },
+  "concurrent_requests": {
+    "total": 4,
+    "success": 4
+  },
+  "continuous_inference": {
+    "total": 20,
+    "success": 20
+  },
+  "error_params": "all returned HTTP 422",
+  "stop_then_request": "HTTP 409 MODEL_INSTANCE_NOT_READY",
+  "reload": "SUCCEEDED",
+  "streaming_ttft_s": 0.455,
+  "streaming_total_s": 2.178
+}

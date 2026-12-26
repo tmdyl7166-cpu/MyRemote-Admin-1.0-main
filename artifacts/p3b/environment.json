@@ -1,0 +1,17 @@
+{
+  "os": "Ubuntu 20.04.6 LTS",
+  "arch": "x86_64",
+  "cpu": "AMD EPYC 7763 64-Core Processor (4 vCPU)",
+  "memory_total_gb": 15,
+  "memory_available_gb": 10,
+  "swap_gb": 0,
+  "gpu_available": false,
+  "cuda_available": false,
+  "disk_available_gb": 13,
+  "network_reachable": true,
+  "python": "3.12.1",
+  "cmake": "3.16.3 (system) / 4.5.1 (build)",
+  "compiler": "g++ 9.4.0",
+  "llama_cpp_installed": true,
+  "inference_mode": "CPU-only"
+}

@@ -1,0 +1,16 @@
+{
+  "llama_cpp_commit": "9835ebd03",
+  "llama_cpp_version": "1.2.0-dev (build 13721, commit 9835ebd03)",
+  "executable_path": "/workspaces/llama.cpp/install/bin/llama-server",
+  "build_type": "Release",
+  "cuda": false,
+  "health_check": "PASS (HTTP 200, {\"status\":\"ok\"})",
+  "manual_inference": "PASS",
+  "adapter_start": "PASS",
+  "load_time_s": 1.5,
+  "pid_recorded": true,
+  "port": 18080,
+  "identity_token_recorded": true,
+  "stop": "PASS",
+  "backend_restart_sync": "PASS"
+}

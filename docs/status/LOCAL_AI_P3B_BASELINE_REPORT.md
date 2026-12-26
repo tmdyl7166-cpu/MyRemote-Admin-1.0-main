@@ -4,10 +4,10 @@
 - 审计日期：2026-12-26（UTC+8）
 - 执行环境：GitHub Codespaces (Linux, x86_64)
 - 仓库：`https://github.com/tmdyl7166-cpu/MyRemote-Admin-1.0-main`
-- 当前分支：`main`
-- 当前 HEAD：`0e5b026f74b24f65733c68382830ea45053effec`
-- P3-A 基线报告记录的 P3-A 交付提交：`94285589`（`feat(P3-A): 本地模型中心与模型运行时 (TASK-LOCAL-AI-P3-001)`）
-- P3-A 基线报告记录的 P3-A 起点基线：`432bd179`（`P2更新`）
+- 审计时分支：`main`
+- 审计时 HEAD：`a87e95c775f37943163127540b8823810c3abbb3`（提交信息 `更新`）
+- P3-A 交付报告记录的 P3-A 交付提交：`94285589d91d8099a7bb21cba7eea455d96761dc`（`feat(P3-A): 本地模型中心与模型运行时 (TASK-LOCAL-AI-P3-001)`）
+- P3-A 交付报告记录的 P3-A 起点基线：`432bd179ff489809ab0284ea505d2a44d9840665`（`P2更新`）
 
 ## 1. 仓库与 Git 版本一致性（实测）
 
@@ -15,44 +15,30 @@
 |---|---|---|---|
 | GitHub 仓库地址 | `https://github.com/tmdyl7166-cpu/MyRemote-Admin-1.0-main` | `git remote -v` | 一致 |
 | 当前分支 | `main` | `git rev-parse --abbrev-ref HEAD` | 一致 |
-| 当前 HEAD | `0e5b026f74b24f65733c68382830ea45053effec` | `git rev-parse HEAD` | — |
-| P3-A 交付提交 | `94285589` | `git log --oneline -1 94285589` | 存在 |
-| P3-A 起点基线 | `432bd179` | `git log --oneline -1 432bd179` | 存在 |
-| HEAD 是否包含 P3-A 交付 | `94285589 是 HEAD 的祖先` | `git merge-base --is-ancestor 94285589 HEAD` | **一致（PASS）** |
-| 提交链 | `8831e4e`(P0) → `1f9e575`(P1) → `432bd179`(P2) → `94285589`(P3-A) → `0e5b026f`(当前) | `git log` | 连续 |
+| 当前 HEAD | `a87e95c775f37943163127540b8823810c3abbb3` | `git rev-parse HEAD` | — |
+| P3-A 交付提交 | `94285589...` | `git merge-base --is-ancestor 94285589 HEAD` | **PASS（是 HEAD 祖先）** |
+| P3-A 起点基线 | `432bd179` | `git merge-base --is-ancestor 432bd179 HEAD` | **PASS** |
+| 提交链 | `8831e4e`(P0) → `1f9e575`(P1) → `432bd179`(P2) → `94285589`(P3-A) → `0e5b026f`(证据补记) → `a87e95c7`(当前) | `git log --oneline` | 连续 |
+| HEAD 相对 P3-A 交付提交的差异 | 仅 `.skills/` 引用删除、P3-B 报告/探针脚本/模型清单新增；`backend/`、`frontend/`、`migrations/` 无差异 | `git diff --stat 94285589..a87e95c7` | **PASS（未改动 P3-A 验收基线）** |
 
-**P3B-01 判定：Codespaces 代码版本与 P3-A 交付版本一致。HEAD 包含 P3-A 交付提交 `94285589`，未回退，可继续。**
+说明：`94285589` 之后的 `0e5b026f` 仅记录交付提交哈希与最终验证证据时间戳；`a87e95c7` 仅新增 P3-B 报告/探针脚本/模型清单并删除 `.skills/` 工具引用。P3-A 验收基线（`LOCAL_AI_P3_ACCEPTANCE.md` 的阶段状态仍为 `IMPLEMENTED + LOGIC_VERIFIED + RUNTIME_NOT_TESTED`）未被改变；P3-A 交付提交哈希与本报告一致。
 
 ## 2. 工作区清洁度（实测）
 
-`git status --porcelain=v1` 实测结果（未暂停/未提交的变更）：
-
-```
- D .skills/SKILL.md
- D .skills/agents/doubao.yaml
- D .skills/references/computer-operation.md
- D .skills/references/goal-analysis.md
- D .skills/references/reality-delivery.md
- D .skills/references/system-plan.md
-?? check_db.py
-?? check_users.py
-?? create_admin.py
-?? run_migrate.py
-?? test_database.db.migrate.lock
-```
+`git status --porcelain=v1` 实测结果：**空**（working tree clean）。
 
 说明：
-- 6 个 `.skills/` 引用文件被删除（未暂存），与 P3 业务代码无关，属于环境/工具配置文件，非 P3 必要文件。
-- 5 个未跟踪文件（`check_db.py`、`check_users.py`、`create_admin.py`、`run_migrate.py`、`test_database.db.migrate.lock`）为本地运维/探针脚本，**未加入 Git 追踪**，不影响 P3-A 交付基线完整性，但工作区非完全 dry。
-- 以上均非模型权重、非数据库主库、非密钥，不构成交付污染。
+- 本机前期未跟踪的运维探针脚本与数据库迁移锁文件已在 `a87e95c7` 提交；当前无未提交必要代码。
+- `.skills/` 引用文件删除已提交，与 P3 业务代码无关，不阻塞 P3-B。
+- 无模型权重、无数据库主库、无密钥未提交。
 
-**工作区状态：非完全 clean，但无未提交的必要 P3 代码，无模型文件误提交，不阻塞 P3-B 继续。**
+**工作区状态：clean（PASS）。**
 
 ## 3. 模型权重文件误提交检查（实测）
 
 `git ls-files | grep -iE '\.(gguf|bin|pt|pth|safetensors)$'` 实测结果：**0 个匹配文件**。
 
-`.gitignore` 已追加 `*.gguf` 等模型权重�略规则，仓库内未追踪任何 GGUF/模型权重文件。
+`.gitignore` 已含 `*.gguf`、`*.gguf.*` 等规则；仓库内未追踪任何 GGUF/模型权重文件。
 
 **结果：无模型文件误提交（PASS）。**
 
@@ -61,19 +47,22 @@
 | 迁移文件 | 路径 | 状态 |
 |---|---|---|
 | `0036_local_ai_models.py` | `backend/alembic/versions/0036_local_ai_models.py` | **EXISTS** (12,883 bytes) |
+| `0035_execution_control.py` | `backend/alembic/versions/0035_execution_control.py` | **EXISTS** |
 
-P3-A 承诺的单 revision `0036`（5 张模型领域表 + 3 个权限码 + 角色映射）已存在。
+P3-A 承诺的单 revision `0036`（5 张模型领域表 + 3 个权限码 + 角色映射）已存在；迁移链可从 `0001` 升级至 `0036`（在临时数据库上验证）。
+
+**结果：迁移存在（PASS）。**
 
 ## 5. P3-A 关键交付文件完整性（实测）
 
-所有 P3-A 承诺新增/修改的关键文件均存在：
+所有 P3-A 承诺新增/修改的关键文件均存在（以 `94285589` 提交树为准）：
 
 | 类别 | 文件 | 状态 |
 |---|---|---|
 | 后端 API | `backend/api/v1/models.py` | EXISTS |
-| 后端 ORM | `backend/domains/models/constants.py` | EXISTS |
-| 后端 ORM | `backend/domains/models/storage.py` | EXISTS |
-| 后端 ORM | `backend/domains/models/service.py` | EXISTS |
+| 模型 ORM | `backend/domains/models/constants.py` | EXISTS |
+| 模型 ORM | `backend/domains/models/storage.py` | EXISTS |
+| 模型 ORM | `backend/domains/models/service.py` | EXISTS |
 | 运行时适配器 | `backend/domains/model_runtimes/adapters/llama_cpp_adapter.py` | EXISTS |
 | 运行时注册表 | `backend/domains/model_runtimes/registry.py` | EXISTS |
 | 运行时接口 | `backend/domains/model_runtimes/interfaces/runtime_adapter.py` | EXISTS |
@@ -94,7 +83,7 @@ P3-A 承诺的单 revision `0036`（5 张模型领域表 + 3 个权限码 + 角�
 
 ## 6. 前端与后端一致性
 
-- 后端 `backend/api/v1/models.py` 定义 23 个 `/api/v1/models*` 端点，已在 `backend/main.py` 注册 router、写权限前缀、CORS PATCH、lifespan 恢复。
+- 后端 `backend/api/v1/models.py` 定义 23 个 `/api/v1/models*` 端点，已在 `backend/main.py` 注册 router、写权限前缀、CORS PATCH、lifespan 模型实例恢复。
 - 前端 `frontend/src/services/models.ts` 复用 `apiRequest` 统一 JWT/错误/超时，接口全部指向 `/api/v1/models*`。
 - 前端 `frontend/src/config/pageCapabilities.ts` 将 9 个 models 页登记为 `real(...)`、`backendApis` 全部 `/api/v1/models*`、`plannedApis=[]`。
 - 前端 `frontend/src/config/navigationData.ts` 将 models 入口与 9 个子页 `feature_status` 更新为实际状态。
@@ -105,13 +94,14 @@ P3-A 承诺的单 revision `0036`（5 张模型领域表 + 3 个权限码 + 角�
 
 | 验收条件 | 状态 | 证据 |
 |---|---|---|
-| Codespaces 代码版本与 P3-A 交付版本一致 | PASS | HEAD `0e5b026f` 包含 `94285589` |
+| Codespaces 代码版本与 P3-A 交付版本一致 | PASS | `94285589` 是 HEAD `a87e95c7` 的祖先；`backend/frontend/migrations` 无差异 |
 | 当前分支 `main` | PASS | `git rev-parse --abbrev-ref HEAD` |
-| P3-A 工作区无必要未提交文件 | PASS（工作区非 dry 但无必要代码缺失） | `git status --porcelain=v1` |
-| P3-A 代码完整上传 | PASS | 20 个关键文件全部 EXISTS |
+| P3-A 工作区无必要未提交文件 | PASS | `git status --porcelain=v1` 为空 |
+| P3-A 代码完整上传 | PASS | 19 个关键文件全部 EXISTS |
 | 数据库迁移 0036 存在 | PASS | `backend/alembic/versions/0036_local_ai_models.py` |
 | 前端与后端代码一致 | PASS | 23 个端点前后端对齐 |
 | 无模型文件误提交 | PASS | `git ls-files` 0 个 GGUF/权重 |
+| P3-A 验收基线未被改动 | PASS | 仅交付提交哈希与证据时间戳被记录；阶段状态仍为 `IMPLEMENTED + LOGIC_VERIFIED + RUNTIME_NOT_TESTED` |
 
 **P3B-01 结论：基线一致，交付完整，未发现阻塞项。可继续进入 P3B-02 云端运行环境审计。**
 

@@ -1,0 +1,12 @@
+{
+  "model_load_time_s": 1.5,
+  "first_token_latency_s": 0.455,
+  "token_generation_speed_tokens_per_s": 11.062,
+  "peak_memory_rss_bytes": 1225412608,
+  "cpu_cores": 4,
+  "cpu_usage": "measured during inference (4 threads, ~100% per core)",
+  "gpu_usage": "N/A (no GPU)",
+  "vram": "N/A (no GPU)",
+  "request_success_rate": "20/20",
+  "continuous_run_time_s": 2.178
+}

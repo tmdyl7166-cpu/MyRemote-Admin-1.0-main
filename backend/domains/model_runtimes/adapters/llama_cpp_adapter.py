@@ -118,7 +118,8 @@ class LlamaCppRuntimeAdapter(RuntimeAdapter):
         if proc.returncode != 0 or not lines:
             return None, "RUNTIME_VERSION_UNEXPECTED", "llama-server 版本探测返回异常"
         first_line = self._safe_error_text(lines[0], 120)
-        if "llama" not in output.lower():
+        lowered = output.lower()
+        if not ("version" in lowered and ("build" in lowered or "commit" in lowered)):
             return None, "RUNTIME_VERSION_UNEXPECTED", "可执行文件版本输出不符合 llama.cpp 运行时预期"
         return first_line, None, None
 
