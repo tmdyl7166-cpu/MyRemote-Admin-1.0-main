@@ -133,6 +133,13 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    conn = op.get_bind()
+    for code in ("provider.read", "provider.manage"):
+        row = conn.execute(sa.text("SELECT id FROM permissions WHERE codename = :code"), {"code": code}).first()
+        if row:
+            pid = row[0]
+            conn.execute(sa.text("DELETE FROM role_permissions WHERE permission_id = :p"), {"p": pid})
+            conn.execute(sa.text("DELETE FROM permissions WHERE id = :p"), {"p": pid})
     for t in ("provider_requests", "provider_health_checks", "provider_model_bindings", "provider_configurations", "provider_definitions"):
         if _has_table(t):
             op.drop_table(t)
