@@ -1,129 +1,249 @@
-# 文档目录索引
+# 文档目录索引（docs/README）
 
-本目录存放 MyRemote-Admin-1.0 的全部项目文档。仓库根目录只保留入口 `README.md` 与代码、配置目录。
+本目录存放 **Local AI Development & Research Platform（本地 AI 开发与专业研究平台）** 的全部项目文档。仓库根目录仅保留入口 [`README.md`](../README.md) 作为 Markdown 入口；所有新文档按类别落位到 `docs/`，并先在本索引登记。
 
-> 归档说明（2026-12-24）：以下文档原散落在仓库根目录，本次按类别归入 `docs/` 子目录，**文件名保持不变**。归档前的原件备份：`D:\D\docs-root-backup-20261224.zip`。
+- 文档索引版本：2.0（2026-12-26，`TASK-LOCAL-AI-P1-001` P1-03 重建）
+- 当前状态唯一事实来源：[`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md)
+- 产品定位：**Local AI Development & Research Platform / 本地 AI 开发与专业研究平台**
+- 状态口径：能力/页面用 `REAL_IMPLEMENTED` / `PARTIAL` / `INTERFACE_ONLY` / `PREVIEW` / `PLANNED` / `UNAVAILABLE`；阶段用 `NOT_STARTED` / `IN_PROGRESS` / `BLOCKED` / `IMPLEMENTED` / `VERIFIED`（仅 P11 可用 `INTEGRATED`）。
 
-## 目录结构
+---
+
+## 0. 推荐阅读顺序
+
+1. **所有角色先读**：根 [`README.md`](../README.md) → [`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md)（当前状态唯一事实来源）→ [`planning/NEXT_DEVELOPMENT_ROADMAP.md`](planning/NEXT_DEVELOPMENT_ROADMAP.md)（P0–P12 路线）→ [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md)（总计划/WBS/门禁）。
+2. **了解产品与架构**：当前架构 [`architecture/PROJECT_ARCHITECTURE.md`](architecture/PROJECT_ARCHITECTURE.md) → 产品说明 [`architecture/PROJECT_DESCRIPTION.md`](architecture/PROJECT_DESCRIPTION.md) → 目标架构 [`architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md`](architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md) → 领域模型 [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md)。
+3. **开发新能力前必读**：数据库 [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md)、事件 [`architecture/LOCAL_AI_EVENT_CONTRACT.md`](architecture/LOCAL_AI_EVENT_CONTRACT.md)、权限 [`architecture/LOCAL_AI_PERMISSION_MATRIX.md`](architecture/LOCAL_AI_PERMISSION_MATRIX.md)、API [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md)、前端 IA [`architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`](architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md)、决策 [`status/LOCAL_AI_P1_DECISION_LOG.md`](status/LOCAL_AI_P1_DECISION_LOG.md)。
+4. **追踪阶段/验收**：[`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) → P0 文档 [`status/LOCAL_AI_P0_REPOSITORY_AUDIT.md`](status/LOCAL_AI_P0_REPOSITORY_AUDIT.md)（+ 能力盘点/映射/缺口/验收）→ P1 基线 [`status/LOCAL_AI_P1_BASELINE.md`](status/LOCAL_AI_P1_BASELINE.md) → P1 验收 [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md)。
+5. **安全/清理操作**：[`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md)（方案与待确认手册；P1 未执行）。
+6. **历史资料**：`reports/phases/`（9 份旧阶段报告，只读存档，数字已过期）；`_archive/`（只读）；旧路线/旧阶段状态文件保留但不再作为当前主路线/状态依据。
+
+---
+
+## 1. 目录结构
 
 ```text
 docs/
-├── README.md               本文档（索引）
-├── frontend/               前端信息架构（唯一正式说明）
-├── api/                    API 架构 / 目录 / 页面映射 / 数据模型 / 时序 / 差距 / 验收（01–07）
-├── status/                 当前状态、验收、审计、差距（"现在到哪了"；含 `status/evidence/` 机器可读证据）
-├── planning/               路线、能力定义、部署核心（"接下来做什么"）
-├── architecture/           架构、数据库、项目描述（"系统是什么"）
-├── reports/phases/         历史阶段报告（只读存档）
-└── acceptance/             验收截图
+├── README.md                    本文档（索引与阅读顺序）
+├── architecture/                产品、系统架构、数据库、事件、权限、API、前端目标 IA、旧专题
+├── frontend/                    当前前端旧 IA 现状兼容说明（目标 IA 在 architecture/）
+├── api/                         现有 API 文档体系 01–07 + 旧快照（部分数字过期，见各文档提示）
+├── status/                      当前状态、P0/P1 状态与验收、决策、台账、安全手册、历史阶段状态
+│   └── evidence/                脱敏机器可读证据（P0 10 个 + P1 架构检查 JSON，脚本生成不手改）
+├── planning/                    P0–P12 路线、转型总计划、旧专业/部署规划（历史）
+├── reports/phases/              旧红蓝阶段历史报告（只读存档）
+├── acceptance/                  历史验收截图（旧阶段）
+└── _archive/                    只读归档（旧前端设计稿；后续待确认归档的遗留文件）
 ```
 
-## frontend/ — 前端信息架构
+---
 
-| 文档 | 用途 | 维护要求 |
+## 2. 产品说明（Product）
+
+| 文档 | 状态 | 用途/维护 |
 |---|---|---|
-| `FRONTEND_INFORMATION_ARCHITECTURE.md` | **前端页面层级 / 导航归属 / 页面状态 / 预览边界唯一权威文档**：五个工作区 + 观察方、四身份视图、12 类信息、测试载体中心、蓝方 8 区域、靶场分组、公共组件、目录与 FRONT-01–10 阶段 | 页面层级或归属变化时更新；禁止再新建第二份"最终前端规划" |
+| [`../README.md`](../README.md) | 生效（P1 重写） | 产品入口：统一产品名称/定位/核心组成/当前真实状态/架构概览/技术栈/目录/路线/文档入口 |
+| [`architecture/PROJECT_DESCRIPTION.md`](architecture/PROJECT_DESCRIPTION.md) | 生效（P1 重写） | 产品定义、产品边界、核心组成、统一架构原则、非功能需求、P1 不做范围 |
+| [`architecture/PROJECT_ARCHITECTURE.md`](architecture/PROJECT_ARCHITECTURE.md) | 生效（P1 重写，As-Is + To-Be 总览） | 当前真实架构（组件/基础设施/API/存储/旧专业边界）+ 目标架构映射 + 红线 |
+| [`architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md`](architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md) | 生效（P1 新增，目标架构合同） | 产品定位、总体分层架构、11 领域依赖、运行时链路 I/O/失败/ID、后端目标目录、新旧映射、阶段状态 |
+| [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md) | 生效（P1 新增） | 11 领域实体职责/生命周期/依赖、`project_ref` 兼容映射、新旧实体映射、领域红线 |
 
-> 归档说明（2026-12-25）：原仓库根目录的 `项目前端界面描述完整说明`、`红方实时内容呈现系统md`、`项目最终效果全说明.md` 已收敛到上述文档，原件移入 `_archive/frontend-legacy-20261225/`（只读）。仓库根目录现在只保留 `README.md`。
+> 旧“夜灵 AI 全球攻防”产品介绍已由本组文档替代；原文保留在 Git 历史，不再作为产品主定位。
 
-## api/ — 接口文档体系
+---
 
-| 文档 | 用途 | 维护方式 |
+## 3. 系统架构（System Architecture）
+
+| 文档 | 状态 | 用途/维护 |
 |---|---|---|
-| `api/01_API_ARCHITECTURE.md` | 分层、模块前缀、认证与权限闸门、观测体系 | 手写 |
-| `api/02_API_INTERFACE_CATALOG.md` | 168 个已注册操作 / 142 路径完整目录 | **脚本生成，禁止手改** |
-| `api/03_PAGE_API_MAPPING.md` | 页面 ↔ 接口映射与一致性核对 | **脚本生成，禁止手改** |
-| `api/04_DATA_MODEL_AND_FIELD_DICTIONARY.md` | 44 张表、核心对象、状态枚举、12 类信息字段 | 迁移时更新 |
-| `api/05_BUSINESS_FLOWS_AND_SEQUENCES.md` | 项目/任务/设备/载体/红蓝关联的时序 | 流程变更时更新 |
-| `api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md` | 状态分级、预留接口登记、已知缺陷 GAP-01～06 | 每批次更新 |
-| `api/07_API_ACCEPTANCE_AND_INTEGRATION.md` | 可复跑验收命令、权限矩阵、联调顺序 | 验收口径变更时更新 |
-| `api/api_inventory_snapshot.json` | 生成 02/03 的原始快照 | 脚本覆盖 |
+| [`architecture/PROJECT_ARCHITECTURE.md`](architecture/PROJECT_ARCHITECTURE.md) | 生效 | 当前系统架构总览 + 目标架构映射 |
+| [`architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md`](architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md) | 生效（P1） | 目标平台总体架构、领域划分、运行时链路、模块边界、新旧关系 |
+| [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md) | 生效（P1） | 领域对象、实体关系、生命周期、跨领域依赖、旧实体映射 |
+| `architecture/LOCAL_AI_BACKEND_DOMAIN_ARCHITECTURE.md` | `PLANNED`（规划文档，尚未创建） | 各领域服务/仓库/接口内部设计，将在 P3–P10 各领域实施前按需补充（不得伪装为已有）；当前领域边界以 `LOCAL_AI_PLATFORM_ARCHITECTURE.md` §7–§8 为准 |
+| `architecture/LOCAL_AI_PROVIDER_ARCHITECTURE.md` | `PLANNED`（规划，P4 前补充） | Provider 适配器/路由设计（ADR-008/009 已定原则；当前未实现） |
+| `architecture/LOCAL_AI_AGENT_ARCHITECTURE.md` | `PLANNED`（规划，P5 前补充） | Agent Orchestrator/规划/绑定/记忆设计（当前未实现） |
+| `architecture/LOCAL_AI_KNOWLEDGE_ARCHITECTURE.md` | `PLANNED`（规划，P8 前补充） | 知识库/Embedding/向量存储设计（P8 前选型 POC + ADR；当前未实现） |
+| `architecture/LOCAL_AI_OBSERVABILITY_ARCHITECTURE.md` | `PLANNED`（规划，P10 前补充） | 统一事件接入/存储/查询/评估设计（合同见 `LOCAL_AI_EVENT_CONTRACT.md`；当前未实现） |
 
-## status/ — 状态与验收
+> 说明：上表 `PLANNED` 文档仅登记为规划占位，**当前不存在对应文件**；不提供假链接。P3–P10 实现前补充并通过 ADR/评审后在本索引更新状态。
 
-| 文档 | 用途 | 维护要求 |
+---
+
+## 4. 数据库架构（Database Architecture）
+
+| 文档 | 状态 | 用途/维护 |
 |---|---|---|
-| `CURRENT_PROJECT_STATE.md` | 当前状态唯一事实来源：可运行性、已实现能力、路由/表/测试基线、阻塞项 | 每批次更新 |
-| `FINAL_DECLARATION_COMPLIANCE.md` | **项目分析 vs 最终落地声明对照**：九条定位逐条判定、A1–A11 状态、端到端十步实测、风险与解锁顺序 | 阶段验收或定位变化时更新 |
-| `FEATURE_ACCEPTANCE_MATRIX.md` | 功能验收矩阵，完成度唯一数据源（监控与差距分析都依赖它） | 每批次更新；`development-monitor` 直接解析此文件 |
-| `DEVELOPMENT_GAP_ANALYSIS.md` | 目标 vs 实际差距分析，含十条完成标准复核 | 每批次追加 |
-| `DEVELOPER_CENTER_IMPLEMENTATION.md` | **开发与运维功能控制中心唯一实施进度文档**：P0 全仓审计（143 端点/119 路径/38 表/27 页面/68 调用）、12 中心架构基线、新增表提案、调用网关契约、P0–P12 阶段状态与验收口径 | 每个阶段都在此追加/更新，禁止另起进度文档 |
-| `FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md` | **四身份平台结构 / 控制中心内部架构 / 红方活动台账 / 预先授权自动批准 / 远程靶场（RANGE-01～03）/ 红方信息获取能力**唯一进度文档：59 模块目录、七维台账口径、六态、R1–R7 策略、靶场目标与连通检查口径、12 类信息能力与九态口径、真机数字与未做项 | 本轮相关能力只在此追加 |
-| `DEV_INFRA_AUDIT.md` | 开发基础设施审计、工具与监控能力清单、测试基线 | 基线变化时更新 |
-| `FULL_REPOSITORY_AUDIT.md` | 全仓库审计快照：目录、代码规模、路由、数据层、缺陷清单 | 大版本或结构大变时更新 |
-| `LOCAL_AI_P0_REPOSITORY_AUDIT.md` | **LOCAL_AI P0 全仓只读审计**（任务 `TASK-LOCAL-AI-P0-001`）：后端 244 操作/206 路径、前端 68 路由/61 页面/200 调用、DB 迁移链 0001→0035 与 69 表 vs 67 ORM、真实 HTTP 探测、仓库卫生/凭据风险、只读保证与已知限制 | 只读审计基线；P1 起以新证据更新，不沿用旧数字 |
-| `LOCAL_AI_P0_MODULE_INVENTORY.md` | **LOCAL_AI P0 能力盘点（41 项）**：每项按 REAL_IMPLEMENTED / INTERFACE_ONLY / PARTIAL / MOCK / UNUSED / BROKEN / NOT_EXIST 分类并附代码/接口/表/测试证据 | 每阶段能力变化时更新并重跑校验 |
-| `LOCAL_AI_P0_MIGRATION_MATRIX.md` | **LOCAL_AI P0 新旧模块映射（36 项）**：KEEP/EXTEND/MIGRATE/MERGE/RETIRE/ISOLATE 六类 + 5 项 NEW 新建能力，含目标平台区域、阶段与受影响文件/表 | 模块迁移或退役决策变化时更新 |
-| `LOCAL_AI_P0_GAP_LIST.md` | **LOCAL_AI P0 缺口清单（20 项）**：P0 6 / P1 10 / P2 4，按 P1–P12 阶段映射，含证据、影响与建议 | 每个阶段闭合缺口时更新状态 |
-| `LOCAL_AI_P0_ACCEPTANCE.md` | **LOCAL_AI P0 验收报告**：验收标准逐条核对、交付物清单、证据清单、复跑命令、状态分级与待确认事项 | P0 验收基线；确认后才进入 P1 |
-| `status/evidence/local_ai_p0_*.json` | P0 机器可读证据（10 个）：后端/前端/数据库/卫生/代码规模/HTTP 探测/能力盘点/迁移矩阵/缺口/汇总；由 `scripts/audit/local_ai_p0_*.py` 可重复生成 | 脚本覆盖，不手改 |
-| `MILESTONE_PROGRESS.md` | 里程碑跟踪 | 里程碑变化时更新 |
-| `VERSION_HISTORY.md` | 版本迭代历史 | 发版时追加 |
-| `FINAL_STATE_DOCUMENT.md` | 早期最终状态声明（历史依据） | 只读 |
+| [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md) | 生效（P1 新增） | 当前 69 表归属、各领域 PLANNED 表/存储类型/项目隔离/版本管理、两张 ER 图、迁移策略（P1 零迁移）、`network_evidence` 决策、13 个裸 SQL 逐文件清单、风险 |
+| [`architecture/DATABASE_SCHEMA.md`](architecture/DATABASE_SCHEMA.md) | 旧版现状资料（顶部有基线提示） | 旧版逐表/列说明与迁移手册；旧 64 表等数字已过期，当前数字以 `CURRENT_PROJECT_STATE.md` + 证据 JSON 为准；待后续按真实表刷新，不作为新领域表设计依据 |
+| [`status/evidence/local_ai_p0_database_inventory.json`](status/evidence/local_ai_p0_database_inventory.json) | 生效（P0 机器证据） | 69 表/67 ORM/迁移链/行数/项目隔离等只读盘点原始数据 |
 
-## planning/ — 路线与定义
+---
 
-| 文档 | 用途 |
-|---|---|
-| `NEXT_DEVELOPMENT_ROADMAP.md` | **唯一执行基线**：阶段划分、A1–A11 攻方能力映射、批次记录、风险与下一批任务 |
-| `攻方最终落地能力说明.md` | 攻方能力体系的产品级定义（能力清单、边界） |
-| `项目部署核心.md` | 平台定位、核心功能、扩展性说明 |
-| `AI_RED_TEAM_DEPLOYMENT_PLAN.md` | 部署与发布计划（环境、依赖、启动步骤） |
-| `ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md` | **攻防模式与工具链设计定稿**：L1/L2/L3 参数差异、切换与执行闸门、防御事件契约、五组工具与安装验证顺序、真机盘点 | 只增不改（变更写新章节） |
+## 5. 前端架构（Frontend Architecture）
 
-## architecture/ — 架构与数据
+| 文档 | 状态 | 用途/维护 |
+|---|---|---|
+| [`architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md`](architecture/LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md) | 生效（P1 新增，**目标 IA To-Be，P2 实施依据**） | 11 个一级导航、二级页面职责、依赖 API、后端领域、数据来源、权限、当前状态、计划阶段；页面状态 6 值；旧→新映射；P2 重构约束 |
+| [`frontend/FRONTEND_INFORMATION_ARCHITECTURE.md`](frontend/FRONTEND_INFORMATION_ARCHITECTURE.md) | 现状兼容说明（P1 修订） | 当前代码仍在运行的旧“五工作区 + 观察方”现状（As-Is）、旧页面细节/预览边界/四身份；目标见上篇；P2 后转为现状归档 |
+| [`api/03_PAGE_API_MAPPING.md`](api/03_PAGE_API_MAPPING.md) | 旧快照（脚本生成，禁止手改） | 旧页面↔接口映射；P2 后按新前端/API 重新生成；当前页面/路由数以 `CURRENT_PROJECT_STATE.md` 为准 |
+| [`api/07_API_ACCEPTANCE_AND_INTEGRATION.md`](api/07_API_ACCEPTANCE_AND_INTEGRATION.md) | 旧验收文档（部分有效） | 历史权限矩阵/联调/验收命令；当前验证以 P1 验收报告为准 |
 
-| 文档 | 用途 |
-|---|---|
-| `PROJECT_ARCHITECTURE.md` | 系统架构、模块交互、数据流、技术栈 |
-| `DATABASE_SCHEMA.md` | 实际表结构与列、迁移手册、变更纪律、结构与代码不一致项 |
-| `PROJECT_DESCRIPTION.md` | 项目功能与非功能需求描述 |
+---
 
-## reports/phases/ — 历史阶段报告
+## 6. 后端架构（Backend Architecture）
 
-`PHASE_1_*` 至 `PHASE_2_*` 共 9 份，记录各阶段实施与测试过程。**属存档，不作为当前状态依据**；其中的数字（如路由数、测试通过数）已被 `status/` 下文档取代。
+| 文档 | 状态 | 用途/维护 |
+|---|---|---|
+| [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md) | 生效（P1 新增，API 合同） | 请求/响应/分页/错误码/权限/审计/trace/状态枚举/版本兼容；9 个逻辑资源入口现状 vs 规划；P3–P11 逻辑端点总表；P1 不实现假接口 |
+| [`architecture/EXECUTION_CONTROL_ARCHITECTURE.md`](architecture/EXECUTION_CONTROL_ARCHITECTURE.md) | 现状专题（有效） | 0035 执行控制（预算/进程/取消/事件/超时），P1 未改 |
+| [`architecture/WORKER_DISTRIBUTED_ARCHITECTURE.md`](architecture/WORKER_DISTRIBUTED_ARCHITECTURE.md) | 现状专题（有效） | Worker/执行节点分布式协议，P1 未改 |
+| [`architecture/TOOL_ADAPTER_ARCHITECTURE.md`](architecture/TOOL_ADAPTER_ARCHITECTURE.md) | 现状专题（有效） | 工具适配器/统一执行/15 态生命周期，P1 未改 |
+| [`api/README.md`](api/README.md) | 生效（现有 API 文档体系入口） | 01–07 体系与生成快照说明；部分旧数字/旧快照待 P2 后刷新；新 API 规范以上方 `LOCAL_AI_API_CONTRACT.md` 为准 |
+| [`api/01_API_ARCHITECTURE.md`](api/01_API_ARCHITECTURE.md) | 现有（部分现状有效） | 旧 API 分层/模块前缀/认证/权限/观测体系；新领域 API 规范以 API 合同为准 |
+| [`api/02_API_INTERFACE_CATALOG.md`](api/02_API_INTERFACE_CATALOG.md) | 脚本生成（旧快照，禁止手改） | 旧 168 操作/142 路径快照；当前 244 操作/206 路径以 P0 证据与 OpenAPI 为准，待重生成 |
+| [`api/04_DATA_MODEL_AND_FIELD_DICTIONARY.md`](api/04_DATA_MODEL_AND_FIELD_DICTIONARY.md) | 旧版（部分字段定义有效） | 旧表/字段/状态枚举/12 类信息字段字典；新领域表以 LOCAL_AI_DATABASE_DESIGN 为准 |
+| [`api/05_BUSINESS_FLOWS_AND_SEQUENCES.md`](api/05_BUSINESS_FLOWS_AND_SEQUENCES.md) | 旧版 | 旧项目/任务/设备/载体/红蓝时序 |
+| [`api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md`](api/06_API_IMPLEMENTATION_STATUS_AND_GAPS.md) | 旧版 | 旧 API 状态分级/预留接口/GAP 登记（历史参考） |
+| [`api/api_inventory_snapshot.json`](api/api_inventory_snapshot.json) | 旧快照 | 生成 02/03 的原始快照（历史） |
 
-## acceptance/ — 验收截图
+**后端分层与模块边界（P1 合同）**：路由层（`backend/api/v1/`，薄）→ 领域/服务层（`backend/domains/<domain>/` 目标 + 既有 `backend/services/` 复用）→ 集成层（`backend/integrations/` 目标）→ `backend/core/`（`config.py`、`authz.py`、`rbac_catalog.py`）→ `backend/db/`；目标结构是规划，P1 不做大规模文件移动，现状保留。详见 `LOCAL_AI_PLATFORM_ARCHITECTURE.md` §7–§8 与 `LOCAL_AI_API_CONTRACT.md`。
 
-| 文件 | 内容 |
-|---|---|
-| `admin-console-20261224.png` | 管理员控制台聚合面板（dev-admin 真实登录） |
-| `observer-readonly-20261224.png` | 观察者只读界面（dev-observer 真实登录） |
-| `reports-center-20261224.png` | 报告中心列表 + 报告详情完整性自检 |
-| `environment-recognition-20261224.png` | 环境识别抽屉（依赖 3/3、目标可达、能力可执行性） |
-| `operation-modes-20261224.png` | 攻防模式控制台（L1/L2 可切、L3 blockers、切换历史） |
-| `capability-center-tools-20261224.png` | 攻方能力中心「工具台账」页签（32 条工具 + 本机真实安装状态） |
-| `target-analysis-20261224.png` | 目标分析与执行页「第二步：系统给出的方案」（能做什么 / 能拿到什么 / 现在能跑吗） |
-| `target-analysis-run-20261224.png` | 同一页面「第三步：执行结果」`RUN-8692F70617`（3/3 步、结果指纹、逐步证据） |
-| `egress-profiles-20261224.png` | 攻击方出口与证书页（当前出口 127.0.0.1 / 代理 8899 测试通过 / 配置列表 2 条 / 豁免记录说明） |
-| `content-match-keyword-20261224.png` | 图片相似 / 名称匹配页：名称「ACME」在本机 8031 真实抓取 2 页命中 4 处 + 第四步自然语言解读（`CJ-1F4016518F`） |
-| `content-match-image-20261224.png` | 同一页面图片模式结果 `CJ-93318F4CAB`：3 图比对、`base.png` 100.00% / `near.png` 92.59%，含来源 URL 与解读 |
-| `crawler-run-20261224.png` | 爬虫采集页四步实测：`CR-0901DE7221` 抓 3 页 / 3 图 / 4 链接 / 「ACME」命中 7 处，robots 拦下 `/private`，下方为自然语言解读与历史采集（含 1 条如实 ERROR） |
-| `login-brand-promo-20261224.png` | 登录页左侧品牌区底部开发者广告位（口号「夜深孤人罪，灵归万重楼」+ 三类业务 + `t.me/lygg666`） |
-| `superadmin-yeling-20261224.png` | 超级管理员「夜灵」（账号 `yeling`）真实登录后的控制台：顶栏展示名、侧栏底部广告位 |
-| `readonly-account-20261224.png` | 只读账号「只读访客」（账号 `yeling-view`）登录后：只读横幅、无新建入口、管理员接口 403 |
-| `redteam-devices-20261224.png` | 红方设备测试中心 `/redteam`：真机设备 `LD-C0600CBA` 心跳在线、photo/contact 两范围、客户端下载（iOS/Android 如实标注未构建）、事件流 13 条 |
-| `access-control-20261224.png` | 访问控制页 `/access-control`：5 组平台限制（只读维护 / 要求在线 / 排队上限 / 爬虫页数 / 密码长度）+ 账号表（含普通测试用户） |
-| `operator-account-20261224.png` | 普通用户 `yeling-user`（operator + `permissions=["redteam"]`）登录后可见设备登记与台账 |
-| `readonly-no-permission-20261224.png` | 只读账号打开 `/access-control`：显示「当前账号没有权限」，与 operator 形成能力对比 |
-| `control-overview-20261225.png` | 01 开发与运维控制中心总览（登录后默认落地页 `/control/overview`） |
-| `redteam-overview-20261225.png` | 02 红方工作台总览 |
-| `redteam-info-directory-20261225.png` | 信息获取能力总览：12 类 / **77 字段位** / 九态表 |
-| `info-capability-application-20261225.png` | I09 应用信息详情：10 字段位 + 三平台档案（Android/iOS/Windows 均「未构建」） |
-| `redteam-software-library-20261225.png` | 跨平台软件档案页（APK/AAB、IPA、EXE/DLL/MSI/MSIX 共用一套档案） |
-| `carrier-center-wizard-20261225.png` | 测试载体生成中心五步向导（第 1 步，项目/靶场为真实数据，靶场目标 UNREACHABLE） |
-| `carrier-html-preview-20261225.png` | HTML 载体预览：12 类授权项 + 六态授权口径 + 逐项授权结果 |
-| `carrier-records-20261225.png` | 载体记录：14 字段 / 四组状态（不合并成单一状态） |
-| `carrier-sessions-20261225.png` | 测试会话监控五环节（无数据一律「未回传」） |
-| `blueteam-alerts-20261225.png` | 03 蓝方告警中心窗口（统计位「—」，业务表未建） |
-| `blueteam-verification-20261225.png` | 蓝方防御验证报告（接入真实台账总数，结论「不可判定」） |
-| `observer-five-tabs-20261225.png` | 观察方工作台五页签总览（跨工作区只读） |
-| `observer-blue-tab-20261225.png` | 观察方「蓝方」页签：无任何可观察数据 + 不可判定 |
-| `observer-correlation-tab-20261225.png` | 观察方「红蓝关联」页签：缺蓝方数据时结论一律不可判定 |
+---
 
-## 阅读顺序建议
+## 7. 模型与 Provider（Model & Provider，规划领域）
 
-1. 新接手：`../README.md` → `status/CURRENT_PROJECT_STATE.md` → `planning/NEXT_DEVELOPMENT_ROADMAP.md`
-2. 判完成度：`status/FEATURE_ACCEPTANCE_MATRIX.md`（唯一数据源）+ `status/DEVELOPMENT_GAP_ANALYSIS.md` + `status/FINAL_DECLARATION_COMPLIANCE.md`（对最终声明的逐条判定）
-3. 改数据结构：`architecture/DATABASE_SCHEMA.md` §4 迁移手册与 §5 变更纪律
-4. 查历史：`reports/phases/`，注意其结论可能已过期
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| `architecture/LOCAL_AI_MODEL_ARCHITECTURE.md` | `PLANNED`（P3 前补充，当前不存在） | 本地 GGUF 模型仓库、llama.cpp 运行时、测试设计；原则见 `LOCAL_AI_DOMAIN_MODEL.md` §3 D02 与 `LOCAL_AI_DATABASE_DESIGN.md` §3.2 |
+| `architecture/LOCAL_AI_PROVIDER_ARCHITECTURE.md` | `PLANNED`（P4 前补充，当前不存在） | Provider 配置/健康/模型映射/路由/请求；原则见 D03 + ADR-008 |
+| [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md) §7 | 生效（合同） | `/api/v1/models`、`/api/v1/providers` 现状（不存在）与规划端点；P1 不注册假接口 |
+
+> 当前真实状态：本地模型中心、Provider 调用层 **NOT_EXIST / PLANNED**（P3/P4 实施）；`capability_catalog` 只有旧攻方能力目录（17 行）。
+
+---
+
+## 8. Agent（规划领域）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| `architecture/LOCAL_AI_AGENT_ARCHITECTURE.md` | `PLANNED`（P5 前补充，当前不存在） | Agent 定义/版本/模型/工具/知识库/能力绑定、Orchestrator、记忆；原则见 `LOCAL_AI_DOMAIN_MODEL.md` D04 |
+| [`architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md`](architecture/LOCAL_AI_PLATFORM_ARCHITECTURE.md) §4 | 生效（运行时合同） | Orchestrator 在运行链路中的位置、输入/输出/失败/关联 ID |
+| [`architecture/LOCAL_AI_PERMISSION_MATRIX.md`](architecture/LOCAL_AI_PERMISSION_MATRIX.md) | 生效（权限合同） | Agent 权限公式（发起者权限 ∩ 绑定 ∩ 项目范围 ∩ 能力权限）、Agent 不得绕过工具注册/二次检查 |
+
+> 当前真实状态：Agent 引擎/表/服务/API/页面 **NOT_EXIST / PLANNED**（P5 实施）。
+
+---
+
+## 9. DAG 工作流（Workflow）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [`architecture/WORKFLOW_ENGINE_ARCHITECTURE.md`](architecture/WORKFLOW_ENGINE_ARCHITECTURE.md) | 现状专题（有效） | 现有 `workflow_engine.py` 与 `workflow_*` 表：4 节点（`start`/`tool`/`approval`/`end`）、拓扑/环检测、版本冻结发布、运行/节点运行、审批、取消/超时、幂等、事件；P1 未改 |
+| [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md) D08 | 生效（P1 合同） | 未来扩展边界（条件/并行/循环/子工作流/Agent/模型节点），保留旧 4 节点行为；ADR-005 |
+| [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md) P6 | 生效（计划） | P6 扩展范围、验收条件 |
+| `architecture/LOCAL_AI_WORKFLOW_DAG_ARCHITECTURE.md` | `PLANNED`（P6 前补充，当前不存在） | 新节点/调度/可视化设计，P6 实施前创建 |
+
+> 当前真实状态：现有 4 节点工作流引擎 `PARTIAL`（真实运行 5 条）；条件/并行/循环/子工作流/Agent/模型节点 **PLANNED**（P6）。
+
+---
+
+## 10. 工具与能力（Tools & Capabilities）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [`architecture/TOOL_ADAPTER_ARCHITECTURE.md`](architecture/TOOL_ADAPTER_ARCHITECTURE.md) | 现状专题（有效） | 工具适配器/统一工具执行/15 态生命周期/P1 保留 |
+| [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md) D05/D06 | 生效（P1 合同） | ToolDefinition 复用 `attack_tools` 扩展；统一 CapabilityProfile 为唯一能力来源；旧 `capability_catalog` 为 legacy 来源（ADR-004/006） |
+| [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md) §3.4–§3.5 | 生效（P1 设计） | `tool_versions`/`tool_dependencies`、`capability_*` PLANNED 表与迁移映射；P1 不建表 |
+| [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md) §7 | 生效（合同） | 现有 `/api/v1/tools*`、`/api/v1/capabilities*` 保留并扩展；现状与规划区分；P1 不注册假接口 |
+
+> 当前真实状态：工具注册/15 态生命周期/统一执行 `REAL_IMPLEMENTED`；旧 `capability_catalog` 17 行，统一能力档案 **PLANNED**（P7）。
+
+---
+
+## 11. 知识库（Knowledge，规划领域）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| `architecture/LOCAL_AI_KNOWLEDGE_ARCHITECTURE.md` | `PLANNED`（P8 前补充，当前不存在） | 知识库/文档/分块/Embedding/向量存储/检索设计（P8 选型 POC + ADR 后创建） |
+| [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md) §3.7 | 生效（P1 设计） | `knowledge_bases`/`knowledge_documents`/`knowledge_document_versions`/`knowledge_chunks`/`knowledge_indexes`/`knowledge_retrievals`/`embedding_model_bindings` PLANNED；向量/索引文件不入 Git（ADR-009） |
+| [`architecture/LOCAL_AI_API_CONTRACT.md`](architecture/LOCAL_AI_API_CONTRACT.md) §7 | 生效（合同） | `/api/v1/knowledge-bases` 现状不存在，P8 规划 |
+
+> 当前真实状态：知识库/Embedding/向量索引 **NOT_EXIST / PLANNED**（P8）。
+
+---
+
+## 12. 执行与监控（Execution / Observability / Evaluation）
+
+| 文档 | 状态 | 说明 |
+|---|---|---|
+| [`architecture/EXECUTION_CONTROL_ARCHITECTURE.md`](architecture/EXECUTION_CONTROL_ARCHITECTURE.md) | 现状专题（有效） | 0035 执行控制（预算/进程/取消/事件/超时） |
+| [`architecture/WORKER_DISTRIBUTED_ARCHITECTURE.md`](architecture/WORKER_DISTRIBUTED_ARCHITECTURE.md) | 现状专题（有效） | Worker/执行节点协议 |
+| [`architecture/LOCAL_AI_EVENT_CONTRACT.md`](architecture/LOCAL_AI_EVENT_CONTRACT.md) | 生效（P1 新增，事件合同） | 22 字段 Event Envelope、21 类事件、trace/span 规则、旧 8 张事件表兼容、脱敏、`development-monitor` 定位、P1 未实现声明 |
+| [`architecture/LOCAL_AI_DOMAIN_MODEL.md`](architecture/LOCAL_AI_DOMAIN_MODEL.md) D09–D11 | 生效（P1 合同） | 执行/观测/评估领域边界、实体、依赖 |
+| [`architecture/LOCAL_AI_DATABASE_DESIGN.md`](architecture/LOCAL_AI_DATABASE_DESIGN.md) §3.9–§3.11 | 生效（P1 设计） | 评估表 `evaluation_*`、`observability_events`/`ai_execution_links` PLANNED；旧事件表保留 |
+| `architecture/LOCAL_AI_OBSERVABILITY_ARCHITECTURE.md` | `PLANNED`（P10 前补充，当前不存在） | 统一事件接入/查询/实时前端/评估中心详细设计 |
+| [`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md) | 生效（P1 只读方案） | 卫生风险报告、`.gitignore` 规则检查、凭据轮换手册、Git 索引清理手册、待确认事项 |
+
+> 当前真实状态：队列/Worker/执行控制 `PARTIAL`/`REAL_IMPLEMENTED`（主库空）；统一事件/trace **PLANNED**（P10 实现）；隔离执行/浏览器自动化 **UNAVAILABLE**（未验证，P10）；评估中心 **PLANNED**（P10/P11）；`development-monitor` 为开发期辅助工具（ADR-010）。
+
+---
+
+## 13. 阶段计划（Planning）
+
+| 文档 | 状态 | 用途 |
+|---|---|---|
+| [`planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md`](planning/LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md) | 生效（P1 新增） | P0–P12 转型总计划：原则、阶段总览、各阶段 WBS、阶段门禁、P1 验收标准、风险与假设、文档/证据规范 |
+| [`planning/NEXT_DEVELOPMENT_ROADMAP.md`](planning/NEXT_DEVELOPMENT_ROADMAP.md) | 生效（P1 重写） | P0–P12 路线：每阶段目标/主要模块/前置依赖/交付物/验收条件/当前状态；缺口→阶段映射；下一阶段门禁 |
+| [`status/LOCAL_AI_EXECUTION_TRACKER.md`](status/LOCAL_AI_EXECUTION_TRACKER.md) | 生效（P1 新增） | 阶段总状态表 + P1 步骤台账（P1-01～P1-18/验收）+ 待确认事项 + 后续记录规则 |
+| [`planning/AI_RED_TEAM_DEPLOYMENT_PLAN.md`](planning/AI_RED_TEAM_DEPLOYMENT_PLAN.md) | 历史参考（旧定位） | 旧红蓝部署计划；新部署（Windows 安装/升级/恢复）在 P12 设计，当前不代表新平台路线 |
+| [`planning/项目部署核心.md`](planning/项目部署核心.md) | 历史参考（旧定位） | 旧平台定位/核心功能/扩展性说明；产品定位以 README/PROJECT_DESCRIPTION 为准 |
+| [`planning/攻方最终落地能力说明.md`](planning/攻方最终落地能力说明.md) | 历史参考（旧专业能力） | 旧攻方能力体系定义（保留为 08 专业研究能力历史说明） |
+| [`planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md`](planning/ATTACK_DEFENSE_MODES_AND_TOOLCHAIN.md) | 历史参考（旧专业能力） | 旧攻防模式/工具链设计（只增不改历史）；不再主导产品路线 |
+
+---
+
+## 14. 状态与验收（Status & Acceptance）
+
+| 文档 | 状态 | 用途/维护 |
+|---|---|---|
+| [`status/CURRENT_PROJECT_STATE.md`](status/CURRENT_PROJECT_STATE.md) | **生效（唯一当前状态事实来源，P1 重写）** | 阶段状态、Git/DB 基线、关键数字（含证据文件与验证方法）、数据库关键行、能力/模块 6 态、待确认事项、复核命令 |
+| [`status/LOCAL_AI_P1_BASELINE.md`](status/LOCAL_AI_P1_BASELINE.md) | 生效（P1-01） | P1 执行前基线：Git/DB/P0 文件/P0 证据完整性、关键基线、P1 约束与检查口径 |
+| [`status/LOCAL_AI_P1_ACCEPTANCE.md`](status/LOCAL_AI_P1_ACCEPTANCE.md) | 生效（P1 最终验收报告） | P1 执行摘要、代码/文档修改清单、架构/数据/事件/权限/API/前端设计、P0 缺口处理、未解决问题/风险/待确认、自动化检查与测试结果、P1 阶段状态（只有全部通过才 `VERIFIED`） |
+| [`status/LOCAL_AI_P1_DECISION_LOG.md`](status/LOCAL_AI_P1_DECISION_LOG.md) | 生效（P1-17） | ADR-001～ADR-016：背景/证据/备选/选择/原因/影响/风险/后续阶段 |
+| [`status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md`](status/LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md) | 生效（P1-14 只读方案） | 不含明文的风险报告、`.gitignore` 检查与建议、凭据轮换手册、Git 索引/历史清理手册、本地配置迁移规划、待确认事项 |
+| [`status/evidence/`](status/evidence/) | 生效（机器证据目录） | P0 10 个 JSON（只读保留不手改）+ P1 `local_ai_p1_architecture_check.json`（脚本生成，不手改）；只放脱敏审计证据 |
+| [`status/LOCAL_AI_P0_REPOSITORY_AUDIT.md`](status/LOCAL_AI_P0_REPOSITORY_AUDIT.md) | 生效（P0 审计基线，保留） | P0 全仓只读审计（244 操作/206 路径、68 路由/61 页面/200 调用、迁移链/69 表 vs 67 ORM、HTTP 探测、卫生/凭据风险、只读保证） |
+| [`status/LOCAL_AI_P0_MODULE_INVENTORY.md`](status/LOCAL_AI_P0_MODULE_INVENTORY.md) | 生效（P0 盘点，保留） | 41 项能力按 7 类状态与代码/接口/表/测试证据 |
+| [`status/LOCAL_AI_P0_MIGRATION_MATRIX.md`](status/LOCAL_AI_P0_MIGRATION_MATRIX.md) | 生效（P0 映射，保留） | 36 项新旧模块映射（KEEP/EXTEND/MIGRATE/MERGE/RETIRE/ISOLATE + 5 NEW）；分类统计不改 |
+| [`status/LOCAL_AI_P0_GAP_LIST.md`](status/LOCAL_AI_P0_GAP_LIST.md) | 生效（P0 缺口，P1 已追加状态表） | 20 项缺口（P0 6/P1 10/P2 4）证据/影响/建议 + **P1 处理状态表**（文档闭合/方案/待确认/后续阶段） |
+| [`status/LOCAL_AI_P0_ACCEPTANCE.md`](status/LOCAL_AI_P0_ACCEPTANCE.md) | 生效（P0 验收，8/8 VERIFIED） | P0 验收逐条核对、交付物/证据清单、复跑命令、状态分级与待确认事项 |
+| `status/LOCAL_AI_P2_ACCEPTANCE.md` … `LOCAL_AI_P12_ACCEPTANCE.md` | `PLANNED`（未到阶段，未创建） | 后续各阶段验收报告，按阶段生成；当前不存在、不占位假完成 |
+| [`status/FEATURE_ACCEPTANCE_MATRIX.md`](status/FEATURE_ACCEPTANCE_MATRIX.md)、[`status/DEVELOPMENT_GAP_ANALYSIS.md`](status/DEVELOPMENT_GAP_ANALYSIS.md)、[`status/FINAL_DECLARATION_COMPLIANCE.md`](status/FINAL_DECLARATION_COMPLIANCE.md)、[`status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md`](status/FOUR_IDENTITY_PLATFORM_IMPLEMENTATION.md) | 旧路线历史文档（保留） | 旧红蓝阶段/四身份/矩阵/差距；数字不再作为当前状态事实，不覆盖 `CURRENT_PROJECT_STATE.md` |
+| [`status/DEVELOPER_CENTER_IMPLEMENTATION.md`](status/DEVELOPER_CENTER_IMPLEMENTATION.md)、[`status/DEV_INFRA_AUDIT.md`](status/DEV_INFRA_AUDIT.md)、[`status/FULL_REPOSITORY_AUDIT.md`](status/FULL_REPOSITORY_AUDIT.md)、[`status/DOC_CURRENT_IMPLEMENTATION_AUDIT.md`](status/DOC_CURRENT_IMPLEMENTATION_AUDIT.md)、[`status/MILESTONE_PROGRESS.md`](status/MILESTONE_PROGRESS.md)、[`status/VERSION_HISTORY.md`](status/VERSION_HISTORY.md) | 历史/专项参考（保留） | 旧 Developer Center 实施/开发基础设施审计/旧全仓审计/文档审计/里程碑/版本历史；当前状态以 `CURRENT_PROJECT_STATE.md` 为准 |
+| [`status/FINAL_STATE_DOCUMENT.md`](status/FINAL_STATE_DOCUMENT.md) | 历史（只读） | 早期最终状态声明，不作为现状依据 |
+| 其余 `TASK-*.md`、`doc_*.json`、`developer-center-*.json` | 历史任务报告/快照（保留） | 历史任务实施/验收记录；当前状态不引用其数字 |
+
+---
+
+## 15. 历史归档（Archive）
+
+| 路径 | 内容 | 状态 |
+|---|---|---|
+| [`reports/phases/`](reports/phases/) | 旧 `PHASE_1_*`～`PHASE_2_*` 9 份阶段报告 | 只读存档；数字已过期，不作为当前状态依据 |
+| [`_archive/frontend-legacy-20261225/`](_archive/frontend-legacy-20261225/) | 已收敛的旧前端设计稿（项目前端界面描述/红方实时内容呈现/最终效果全说明） | 只读存档 |
+| [`_archive/`](_archive/) 下后续 `legacy-wallet-sql/` | 13 个钱包裸 SQL 的候选归档位置 | `PLANNED`（未创建；当前 13 文件仍在 `migrations/` 原位，P1 未移动/未删除/未执行；待用户确认，ADR-014） |
+| [`acceptance/`](acceptance/) | 旧阶段验收截图 | 历史存档（不代表当前新架构页面） |
+| [`工具/`](工具/) | 旧红方工具说明 | 历史专业能力资料 |
+| [`../migrations/`](../migrations/) | 13 个钱包相关裸 SQL（未纳管） | 原位保留（不执行/不删除/不移动；清单见 `architecture/LOCAL_AI_DATABASE_DESIGN.md` §9） |
+
+---
+
+## 16. 文档维护规则
+
+1. **唯一事实来源**：当前状态只以 `status/CURRENT_PROJECT_STATE.md`（+ 脱敏证据 JSON）为准；旧快照/旧报告数字不得当现状；目标架构以 `architecture/LOCAL_AI_*.md` 为准；路线/计划以 `planning/NEXT_DEVELOPMENT_ROADMAP.md` + `LOCAL_AI_TRANSFORMATION_MASTER_PLAN.md` 为准；阶段进度以 `status/LOCAL_AI_EXECUTION_TRACKER.md` 为准。
+2. **新增文档**：按类别落位并在本文件登记（文档名、状态、用途、维护要求）；不重复创建同用途主状态/主架构文档；不存在的规划文档只能标 `PLANNED` + 文件名（不写假链接）；已存在条目要确保链接目标真实存在。
+3. **阶段同步**：每阶段完成更新：`CURRENT_PROJECT_STATE.md`、`LOCAL_AI_EXECUTION_TRACKER.md`、本索引、路线/总计划状态、`LOCAL_AI_P0_GAP_LIST.md` 缺口状态、对应领域合同/API 文档，并产出 `LOCAL_AI_P{n}_ACCEPTANCE.md` 与机器证据 JSON。
+4. **P1 保留项**：P0 文档与 10 个证据 JSON 不改写；旧路线/旧阶段报告/旧资产不删除；P1 只新增/更新范围见 `LOCAL_AI_P1_BASELINE.md` 与 `LOCAL_AI_EXECUTION_TRACKER.md`。
+5. **卫生纪律**：文档/证据不得写 Token/JWT/密码/API Secret/私钥明文；脱敏证据只放 `status/evidence/` 且由脚本生成的部分不手改；敏感/历史清理按 `LOCAL_AI_SECURITY_HYGIENE_RUNBOOK.md` 待用户确认后执行。
+
+（完）

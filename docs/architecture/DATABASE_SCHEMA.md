@@ -1,5 +1,7 @@
 # 数据库结构与迁移说明（DATABASE_SCHEMA）
 
+> **P1 基线提示（2026-12-26，`TASK-LOCAL-AI-P1-001`）**：本文档为 2026-12-26 12:25（迁移 `0034_workflow_engine`、64 表）生成的**旧版现状快照**，其中迁移 head/表数/操作数等数字已过期，**不再作为当前事实来源**。当前真实基线：迁移 head `0035_execution_control`、实际 **69 表** / ORM **67 模型**（证据 `docs/status/evidence/local_ai_p0_database_inventory.json`、`docs/status/CURRENT_PROJECT_STATE.md`）；面向新领域的数据库设计、逻辑实体/ER、迁移与回滚策略、`network_evidence` 处置与 13 个裸 SQL 清单以 `docs/architecture/LOCAL_AI_DATABASE_DESIGN.md` 为准；本文档逐列细节仅作旧表现状参考，待后续阶段按真实库刷新。P1 未修改数据库、未新增迁移。
+
 > 生成方式：对**当前真实库** `test_database.db` 执行 `PRAGMA table_info` / `PRAGMA foreign_key_list` + 读取 `backend/db/models.py` 的 ORM 元数据，逐表导出（**不是**从旧文档抄写，脚本为 `scripts/audit/gen_database_schema_doc.py`）。
 > 生成时点：2026-12-26 12:25 · 迁移 head：`0034_workflow_engine` · 库中实际表：**64 张**
 > 上一版本文档停留在 `0019` / 38 张表，已整体重写；数字一律以本页实测为准。

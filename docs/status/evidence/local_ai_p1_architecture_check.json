@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "task": "TASK-LOCAL-AI-P1-001",
+  "phase": "P1",
+  "check_name": "local_ai_p1_architecture_check",
+  "generated_at": "2026-12-26T07:27:29.538819+00:00",
+  "repo": "MyRemote-Admin-1.0-main",
+  "git": {
+    "baseline_head": "8831e4e773438fb69c04cc88c779551ddb940e2a",
+    "current_head": "8831e4e773438fb69c04cc88c779551ddb940e2a",
+    "branch": "main"
+  },
+  "mode": "read-only (no DB writes, no business-code changes, no secrets printed)",
+  "reuse_p0_evidence": {
+    "note": "P0 audit script executes top-level scan on import; P1 reuses P0 evidence JSON instead of re-running/re-implementing repository scans. P0 evidence files are required unchanged.",
+    "p0_evidence_files": [
+      "docs/status/evidence/local_ai_p0_backend_inventory.json",
+      "docs/status/evidence/local_ai_p0_frontend_inventory.json",
+      "docs/status/evidence/local_ai_p0_database_inventory.json",
+      "docs/status/evidence/local_ai_p0_repo_hygiene.json",
+      "docs/status/evidence/local_ai_p0_codebase_metrics.json",
+      "docs/status/evidence/local_ai_p0_http_probe.json",
+      "docs/status/evidence/local_ai_p0_module_inventory.json",
+      "docs/status/evidence/local_ai_p0_migration_matrix.json",
+      "docs/status/evidence/local_ai_p0_gap_list.json",
+      "docs/status/evidence/local_ai_p0_summary.json"
+    ]
+  },
+  "overall": "PASS",
+  "summary": {
+    "total_checks": 24,
+    "passed": 24,
+    "failed": 0,
+    "failed_check_ids": []
+  },
+  "checks": [
+    {
+      "id": "baseline_files",
+      "title": "基线关键文件/目录存在",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "checked 36 baseline paths"
+      ]
+    },
+    {
+      "id": "p0_docs_and_evidence_complete",
+      "title": "P0 文档/证据 JSON/脚本完整",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "10 P0 evidence JSON + 5 P0 docs + 3 P0 scripts"
+      ]
+    },
+    {
+      "id": "p0_artifacts_unchanged",
+      "title": "P0 文档/证据 JSON/脚本未被 P1 修改",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P0 docs/evidence/scripts unchanged vs 8831e4e"
+      ]
+    },
+    {
+      "id": "p0_migration_matrix_preserved",
+      "title": "P0 36 项迁移映射与分类统计保留",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "rows=36 counts={\"EXTEND\": 16, \"ISOLATE\": 12, \"KEEP\": 4, \"MIGRATE\": 3, \"RETIRE\": 1}"
+      ]
+    },
+    {
+      "id": "p0_gap_list_p1_status",
+      "title": "P0 20 项缺口与 P1 处理状态表",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P0 gap JSON 20 items; P1 status table appended without touching P0 JSON"
+      ]
+    },
+    {
+      "id": "product_docs_unified",
+      "title": "产品定位在核心文档统一",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "product names unified in README/docs README/PROJECT_DESCRIPTION/PROJECT_ARCHITECTURE/ROADMAP/CURRENT_STATE/legacy frontend IA"
+      ]
+    },
+    {
+      "id": "links_valid",
+      "title": "核心/P1 文档内部链接无失效",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "checked 138 relative markdown links across 22 docs"
+      ]
+    },
+    {
+      "id": "docs_index_registers_new_docs",
+      "title": "docs/README 登记全部新文档与分类",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "docs/README registers 14 P1/new docs and all P0 entries"
+      ]
+    },
+    {
+      "id": "old_red_blue_preserved",
+      "title": "旧红蓝/前端/业务文件未删除未改",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P0 inventory route files=30, pages=61; legacy key paths exist; business diff empty=True"
+      ]
+    },
+    {
+      "id": "eleven_domains_defined",
+      "title": "11 个核心领域职责/实体/依赖完整",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "D01-D11 domains with entities/lifecycle/dependencies checked"
+      ]
+    },
+    {
+      "id": "logical_entities_assigned",
+      "title": "逻辑实体均有归属与复用映射",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "checked 50 logical entities / reused tables in database + domain design"
+      ]
+    },
+    {
+      "id": "old_tables_mapped_to_new_entities",
+      "title": "旧表与新实体的归属/映射完整",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "old tables mapped/assigned in DB design; P0 36-row matrix intact"
+      ]
+    },
+    {
+      "id": "test_tasks_old_purpose_preserved",
+      "title": "test_tasks 保持旧业务用途且无 AI 表混入",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "test_tasks remains legacy business table; models.py unchanged; no planned AI tables exist"
+      ]
+    },
+    {
+      "id": "event_contract_complete",
+      "title": "统一事件合同（Envelope/trace/类型/兼容/脱敏）",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "22 envelope fields + 21 event types + legacy compatibility/redaction/trace rules checked"
+      ]
+    },
+    {
+      "id": "permission_matrix_complete",
+      "title": "权限矩阵覆盖 8 类 AI 资源与现有 RBAC 复用",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "4 scopes × 8 resources × 8 ops + RBAC reuse/agent/secret/dependency rules checked; protected backend files unchanged"
+      ]
+    },
+    {
+      "id": "api_contract_complete",
+      "title": "API 合同规范与现状/规划区分",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "API contract rules + 9 logical entries + existing/planned distinctions + backend unchanged checked"
+      ]
+    },
+    {
+      "id": "frontend_ia_complete",
+      "title": "前端 11 导航 IA 与状态口径",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "11 top nav labels + 6 status enums + legacy->target mapping checked; frontend code unchanged"
+      ]
+    },
+    {
+      "id": "development_monitor_positioned",
+      "title": "development-monitor 独立辅助定位",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "development-monitor positioning (dev-time auxiliary, no SQLite merge / no duplicate queue or model registry) checked"
+      ]
+    },
+    {
+      "id": "unimplemented_not_claimed_implemented",
+      "title": "未实现的 P3–P10 能力未被伪装为已实现",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "no AI core routes/tables exist in P0 evidence; docs mark core AI capabilities PLANNED/NOT_EXIST; no fake implementation"
+      ]
+    },
+    {
+      "id": "p2_p12_not_started",
+      "title": "P2–P12 阶段状态保持 NOT_STARTED",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P2-P12 NOT_STARTED in tracker/current state/roadmap"
+      ]
+    },
+    {
+      "id": "db_design_complete",
+      "title": "数据库设计/ER/隔离/迁移回滚/network_evidence/13 SQL",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "DB design sections/ER/isolation/migration rollback/network_evidence/13 SQL list checked; zero migrations"
+      ]
+    },
+    {
+      "id": "security_hygiene_runbook",
+      "title": "安全卫生手册无明文且不越界清理",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "hygiene runbook content checked; no JWT pattern in P1 docs; sensitive files still present untouched; config/scripts unchanged"
+      ]
+    },
+    {
+      "id": "p1_change_scope",
+      "title": "P1 改动仅限文档/脚本/README",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P1 working-tree changes=24 (docs/scripts/README only); out_of_scope=0"
+      ]
+    },
+    {
+      "id": "p1_acceptance_report",
+      "title": "P1 验收报告存在且章节完整",
+      "status": "PASS",
+      "failure_count": 0,
+      "failures": [],
+      "details": [
+        "P1 acceptance report sections checked"
+      ]
+    }
+  ]
+}

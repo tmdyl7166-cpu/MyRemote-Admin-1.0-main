@@ -171,3 +171,36 @@
 4. 涉及 AI 核心能力的缺口（G-03~G-08、G-11），没有真实接口/真实数据/前端呈现/自动化测试/关键路径证明前，只能标记“设计完成”或 `IMPLEMENTED`，不能标 `VERIFIED`/`INTEGRATED`。
 
 完整逐项 JSON 见 `docs/status/evidence/local_ai_p0_gap_list.json`。
+
+---
+
+## 5. P1 处理状态（2026-12-26，`TASK-LOCAL-AI-P1-001` 追加；P0 正文与证据 JSON 保持原样不改）
+
+> 状态口径：`CLOSED_IN_P1` = 该缺口在 P1 要求范围内已通过文档/决策闭合（不代表后续阶段功能已实现）；`DECIDED_PENDING_CONFIRM` = P1 已选方案/出清单，实施或删除类操作待用户确认；`DEFERRED_TO_Pn` = 归属后续阶段，P1 只给合同/设计，未实现。P0 原始分类/严重度/阶段总数（P0 6 / P1 10 / P2 4；20 项）保持不变。
+
+| 缺口 | P0 严重度 | P0 目标阶段 | P1 处理结果 | P1 状态 | 证据/落盘 |
+|---|---|---|---|---|---|
+| G-01 产品定义文档入口红蓝主导 | P1 | P1 | README、docs/README、PROJECT_ARCHITECTURE、PROJECT_DESCRIPTION、CURRENT_PROJECT_STATE、NEXT_DEVELOPMENT_ROADMAP、前端 IA 已统一为 Local AI Development & Research Platform；旧红蓝归入 08 专业研究能力（保留未删）；`backend/main.py` 标题/`package.json`/前端旧导航代码按 P1 边界留待 P2 | `CLOSED_IN_P1`（文档/定位；代码入口 P2） | README.md、docs/architecture/PROJECT_*.md、LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md、ADR-001、P2 计划 |
+| G-02 状态文档与代码/DB 漂移 | P1 | P1 | `CURRENT_PROJECT_STATE.md` 按 0035_execution_control / 69 表 / 67 ORM / 244 操作 / 206 路径 / 68 路由 / 61 页面 / 62 导航 / 200 调用 重写；旧快照数字标过期；关键数字注明日期/证据/验证方法；`DATABASE_SCHEMA.md` 顶部加基线提示；`api_endpoints` 185 旧快照留待下次真实启动重扫核对 | `CLOSED_IN_P1` | CURRENT_PROJECT_STATE.md §2–§3、LOCAL_AI_P1_BASELINE.md、local_ai_p0_*.json |
+| G-03 本地模型中心/Provider 缺失 | P0 | P3/P4 | P1 只定义 D02/D03 领域实体/表/API/存储/Secret 边界与阶段合同；不实现 GGUF/llama.cpp、不建空表/假接口 | `DEFERRED_TO_P3_P4` | LOCAL_AI_DOMAIN_MODEL.md、DATABASE_DESIGN §3.2–§3.3、API_CONTRACT §7、ADR-008/009 |
+| G-04 Agent 引擎/Orchestrator 缺失 | P0 | P5 | P1 只定义 D04 实体/绑定/权限公式/运行时链路/API 合同；不实现 Agent/Orchestrator | `DEFERRED_TO_P5` | DOMAIN_MODEL D04、PLATFORM_ARCHITECTURE §4、PERMISSION_MATRIX、API_CONTRACT §7 |
+| G-05 DAG 工作流能力不足 | P0 | P6 | 保留现有 4 节点引擎与旧行为；P1 定义 P6 扩展边界与 ADR-005（不重写、不提前改代码/表） | `DEFERRED_TO_P6` | ADR-005、PLATFORM_ARCHITECTURE、MASTER_PLAN P6、WORKFLOW_ENGINE_ARCHITECTURE.md（现状保留） |
+| G-06 统一能力档案缺失 | P1 | P7 | P1 定义 `CapabilityProfile` 唯一事实来源、旧 `capability_catalog` → legacy 来源迁移映射与 ADR-006；P1 不建表/不迁移数据 | `DEFERRED_TO_P7` | ADR-006、DOMAIN_MODEL D06、DATABASE_DESIGN §3.5、API_CONTRACT §7 |
+| G-07 知识库/向量索引缺失 | P0 | P8 | P1 定义 D07 实体/表/存储边界（不入 Git）/API/ADR-009；不实现知识库/Embedding/向量索引 | `DEFERRED_TO_P8` | DOMAIN_MODEL D07、DATABASE_DESIGN §3.7、API_CONTRACT §7、ADR-009 |
+| G-08 AI 开发工作台闭环缺失 | P2 | P2/P7 | P1 定义导航 07（P2 壳）与 P7 闭环合同：计划→Diff→确认→备份→应用→测试→回滚，复用项目画像/审批/执行控制/证据；未实现代码 | `DEFERRED_TO_P2_P7` | FRONTEND_INFORMATION_ARCHITECTURE 07、MASTER_PLAN P7、ADR-003/011 |
+| G-09 专业研究能力包不完整 | P1 | P9 | P1 确定旧专业能力包化（ADR-011）、08 区现状/目标状态与 P9 整理范围；未删除/未改旧代码；preview 保持如实 | `DEFERRED_TO_P9`（P2 先导航归位） | ADR-011、FRONTEND IA 08/旧 IA 现状、MASTER_PLAN P9 |
+| G-10 统一事件模型/跨模块 trace_id 缺失 | P1 | P1/P10 | P1 交付统一 Event Envelope（22 字段）、21 类事件、trace/span 规则、旧 8 表兼容字段、脱敏规则与 ADR-007；P10 才实现事件生产/查询 | `CLOSED_IN_P1`（合同）；实现 `DEFERRED_TO_P10` | LOCAL_AI_EVENT_CONTRACT.md、ADR-007、PLATFORM_ARCHITECTURE §4 |
+| G-11 能力评估中心缺失 | P1 | P10/P11 | P1 定义 D11 评估实体/表/API 合同与阶段；不建表/不实现评估 | `DEFERRED_TO_P10_P11` | DOMAIN_MODEL D11、DATABASE_DESIGN §3.11、API_CONTRACT §7、MASTER_PLAN P10/P11 |
+| G-12 隔离执行环境未验证 | P1 | P10 | P1 记录 `ENABLE_ISOLATED_EXECUTION=false` 未验证事实；当前能力/页面标 `UNAVAILABLE`；P10 才做真实隔离/Python/Node/浏览器验证，禁止伪造通过 | `DEFERRED_TO_P10`（未验证状态如实登记） | CURRENT_PROJECT_STATE §5、PLATFORM_ARCHITECTURE、MASTER_PLAN P10、GAP 原文证据 |
+| G-13 Windows 部署/升级/备份恢复缺失 | P1 | P12 | P1 定义 P12 范围/验收（安装/诊断/升级/备份/恢复/首次密钥向导）+ 安全手册本地配置迁移规划；未写部署脚本 | `DEFERRED_TO_P12` | MASTER_PLAN P12、ROADMAP P12、SECURITY_HYGIENE_RUNBOOK §5 |
+| G-14 Git 跟踪 node_modules/构建产物 | P0 | P1（卫生） | P1 只读核对并输出风险报告、`.gitignore` 规则检查与建议规则、Git 索引清理操作手册（§3/§6）；P1 不修改 `.gitignore`、不执行 `git rm --cached`、不删本地文件；待用户确认（H-03） | `DECIDED_PENDING_CONFIRM`（未清理） | SECURITY_HYGIENE_RUNBOOK §1/§3/§6/§7、ADR-016、local_ai_p0_repo_hygiene.json |
+| G-15 Git 跟踪疑似 JWT/Session/弱 SECRET_KEY/脚本硬编码凭据 | P0 | P1（安全） | P1 只读核对（未读/未输出明文）并输出风险报告、凭据轮换手册（SECRET_KEY/账号令牌/4 个 token/session 文件处置/`smoke_live_api.py` 改法）、Git 历史清理手册；P1 未轮换/未删文件/未改代码/未清历史；待用户确认（H-01/H-02/H-04/H-05） | `DECIDED_PENDING_CONFIRM`（未轮换/未清理） | SECURITY_HYGIENE_RUNBOOK §1/§4/§6/§7、ADR-008/016、ADR-016 证据 |
+| G-16 `network_evidence` 无 ORM | P2 | P1 | P1 决策方案 A：P2 补 `NetworkEvidence` ORM 映射，无需新迁移（表已在 0001 创建；当前 0 行/17 列）；未改 `models.py`、未删表；若用户选择删除需另立迁移/备份/确认 | `DECIDED_PENDING_CONFIRM`（方案 A；P2 实施） | DATABASE_DESIGN §8、ADR-013、LOCAL_AI_P1_BASELINE.md |
+| G-17 13 个裸 SQL 未纳管 | P2 | P1/P12 | P1 完成 13 文件逐文件清单（表/用途/风险/处置建议）写入数据库设计 §9 + ADR-014；原位保留、不执行、不删除、不移动；建议待用户确认后归档 `docs/_archive/legacy-wallet-sql/` | `DECIDED_PENDING_CONFIRM`（未归档/未执行） | DATABASE_DESIGN §9、ADR-014、SECURITY_HYGIENE_RUNBOOK §1/§7 |
+| G-18 根目录遗留文件/运行产物 | P2 | P1 卫生清理 | P1 列出根目录遗留与运行产物清单（runbook §1/R-05）并给归档/清理建议；P1 未删除/未移动任何文件（根文档/备份/日志/venv/node_modules/var/evidence 全部保留）；待用户确认 | `DECIDED_PENDING_CONFIRM`（未清理） | SECURITY_HYGIENE_RUNBOOK §1/§6/§7、ADR-016、local_ai_p0_repo_hygiene.json |
+| G-19 前端无后端页面/preview/未引用页 | P1 | P2 | P1 在目标 IA 中逐项标注状态与 P2 处理约束（10 无后端调用页面/12 preview/1 未引用页保持现状不删除、不包装为 READY）；P1 不改前端代码 | `DEFERRED_TO_P2` | LOCAL_AI_FRONTEND_INFORMATION_ARCHITECTURE.md §3–§4、旧 IA 现状说明、CURRENT_PROJECT_STATE §5 |
+| G-20 已实现子系统业务表主库空行 | P2 | P6/P7/P10 等 | P1 在状态/数据库设计中记录空表事实与初始化策略（用真实操作/真实配置产生数据，不预置假数据/不造演示数据）；P1 不写库不造数 | `DEFERRED_TO_PHASES`（无假数据策略已记录） | CURRENT_PROJECT_STATE §4–§5、DATABASE_DESIGN §4/§10、MASTER_PLAN §4.1 |
+
+**P1 统计**：20 项全部登记 P1 处理状态；P1 文档/合同范围闭合的缺口：G-01（文档/定位，代码入口 P2）、G-02、G-10（合同）；方案/清单已定待用户确认：G-14、G-15、G-16、G-17、G-18；归属后续阶段：G-03、G-04、G-05、G-06、G-07、G-08、G-09、G-11、G-12、G-13、G-19、G-20。P0 原始 20 项与严重度统计不变；P1 不执行未确认的清理/轮换/删除，也不提前实现后续阶段能力。
+
+（P1 状态表结束）
